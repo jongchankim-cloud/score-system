@@ -289,7 +289,7 @@
   .guest-extra input[type=text], .guest-extra input[type=number] { width:100%; padding:8px; border:1.5px solid var(--border); border-radius:6px; font-size:13px; font-family:'Noto Sans KR',sans-serif; outline:none; }
   @media (max-width:640px) { .guest-extra { grid-template-columns:60px 1fr; } }
   /* 이름 검색으로 찾은 학생 행을 잠깐 강조 */
-  .score-input-row.row-flash { background:var(--orange-light); transition:background 0.3s; }
+  .score-input-row.row-flash, .mock-input-row.row-flash { background:var(--orange-light); transition:background 0.3s; }
   .score-input-row .student-name { font-size:13px; font-weight:500; color:var(--navy); line-height:1.4; word-break:break-all; padding-right:4px; }
   .score-input-row input { padding:8px; border:1.5px solid var(--border); border-radius:6px; font-size:13px; font-family:'Noto Sans KR',sans-serif; color:var(--navy); text-align:center; outline:none; width:100%; transition:border-color 0.2s; }
   .score-input-row input:focus { border-color:var(--gold); background:var(--white); }
@@ -792,9 +792,19 @@
     <div class="section-card">
       <div class="section-head">
         <h3>모의고사 점수 입력</h3>
-        <button class="btn btn-primary btn-sm" id="mock-save-btn" onclick="saveMockScores()" style="display:none">전체 저장</button>
+        <div style="display:flex;gap:8px;align-items:center">
+          <span class="autosave-hint" id="mock-autosave-hint" style="display:none">칸에서 나가면 자동 저장돼요</span>
+          <button class="btn btn-primary btn-sm" id="mock-save-btn" onclick="saveMockScores()" style="display:none">전체 저장</button>
+        </div>
       </div>
       <div class="section-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label>학생 이름 검색 (전체 반)</label>
+            <input type="text" id="mock-student-search" placeholder="이름 입력 후 Enter" oninput="searchMockStudent()" onkeydown="if(event.key==='Enter')searchMockStudent()">
+            <div id="mock-student-result" style="font-size:12px;margin-top:6px"></div>
+          </div>
+        </div>
         <div class="form-row">
           <div class="form-group"><label>반 선택</label><select id="mock-score-class" onchange="loadMockExams()"><option value="">반을 선택하세요</option></select></div>
           <div class="form-group"><label>모의고사 선택</label><select id="mock-score-exam" onchange="loadMockScoreInputs()"><option value="">모의고사를 선택하세요</option></select></div>
@@ -3052,14 +3062,18 @@ function scoreRowEl(weekId, sid) {
 
 // 학생 이름 아래 작은 글씨: 저장 중… / 저장됨 ✓ / 저장 안 됨 · 눌러서 다시 시도
 function setAutoStatus(weekId, sid, state) {
-  const el = scoreRowEl(weekId, sid)?.querySelector('.autosave-st');
+  paintAutoStatus(scoreRowEl(weekId, sid)?.querySelector('.autosave-st'), state, () => retryScoreAutoSave(weekId, sid));
+}
+
+// 점수 입력 탭·모의고사 탭이 함께 쓴다
+function paintAutoStatus(el, state, retry) {
   if (!el) return;
   clearTimeout(el._t);
   const text = { saving: '저장 중…', saved: '저장됨 ✓', failed: '저장 안 됨 · 눌러서 다시 시도',
     range: '만점 초과라 저장 안 함', reverted: '저장된 값으로 되돌림' }[state] || '';
   el.className = 'autosave-st ' + state;
   el.textContent = text;
-  el.onclick = state === 'failed' ? () => retryScoreAutoSave(weekId, sid) : null;
+  el.onclick = state === 'failed' ? retry : null;
   if (state === 'saved' || state === 'reverted') {
     el._t = setTimeout(() => { el.className = 'autosave-st'; el.textContent = ''; }, 2500);
   }
@@ -6412,8 +6426,8 @@ async function loadMockExams() {
   const exams = sortByTestDate(await api(`mock_exams?class_id=eq.${classId}&order=id.desc&select=*`));
   if (seq !== _mockLoadSeq) return;   // 그 사이 다른 반을 골랐다
   exams.forEach(e => { const opt = document.createElement('option'); opt.value = e.id; opt.textContent = e.label || e.exam_date; sel.appendChild(opt); });
-  // 최근 회차 자동 선택
-  if (exams.length > 0) { sel.value = exams[0].id; loadMockScoreInputs(); }
+  // 최근 회차 자동 선택. 표를 다 그린 뒤에 끝나야 이름 검색이 그 학생 행으로 이동할 수 있다.
+  if (exams.length > 0) { sel.value = exams[0].id; await loadMockScoreInputs(); }
 }
 
 // 모의고사를 추가·삭제한 뒤 점수 입력 섹션의 시험 드롭다운을 다시 채운다.
@@ -6449,10 +6463,13 @@ async function loadMockScoreInputs() {
   if (!classId || !examId) return;
   const card = document.getElementById('mock-score-card');
   const container = document.getElementById('mock-score-inputs');
+  // 방금 칸에서 빠져나오며 시작된 자동 저장이 끝난 뒤에 새로 읽어야 방금 입력한 값이 보인다
+  await flushMockAutoSave();
   // 이전 반·시험 행을 먼저 내린다 — 설정을 받는 동안 옛 행이 보이다가 갑자기 바뀌면 화면이 튄다
   const seq = ++_mockLoadSeq;
   holdTableHeight(container);
   container.innerHTML = '<div class="mini-loading"><span class="spinner-sm"></span>불러오는 중...</div>';
+  container.dataset.examId = '';
   card.style.display = 'block';
 
   // 시험별 항목 설정 + 비교 그룹 불러오기
@@ -6718,7 +6735,7 @@ function renderMockInputs(classId, examId, scoreMap) {
     const total = sumScores(items.map((it, idx) => itemVal(sc, it.key) ?? (idx === 0 ? legacyScore : null)));
     const absent = !!sc.absent;
     return `<div class="mock-input-row${absent ? ' absent-on' : ''}" data-student-id="${st.id}" data-student-name="${escapeAttr(st.name)}">
-      <span class="student-name">${escapeHtml(st.name)}</span>
+      <span class="student-name">${escapeHtml(st.name)}<span class="autosave-st"></span></span>
       <span class="total-cell">${absent ? '미응시' : total}</span>
       <input type="checkbox" class="inp-mock-absent" ${absent ? 'checked' : ''} title="봐야 했는데 안 본 학생" onchange="onMockAbsentToggle(this)">
       ${itemInputs}
@@ -6730,9 +6747,18 @@ function renderMockInputs(classId, examId, scoreMap) {
     applyMockAbsentState(row, row.querySelector('.inp-mock-absent').checked, false);
   });
   mockDirty = false;
+  // 자동 저장: 이 표가 어느 시험 것인지 적어 두고(저장 중 시험을 바꿔도 다른 표에 표시가 가지 않게),
+  // 기준값은 DB에서 읽은 값(캐시) — 항목 설정 저장 뒤 다시 그릴 때 넘어온 '입력 중 값'을 저장된 값으로 보지 않는다
+  container.dataset.examId = String(examId);
+  const dbMap = mockScoreCache[examId] || scoreMap;
+  _mockAutoBase[examId] = {};
+  _mockAutoRange.clear();
+  students.forEach(st => { _mockAutoBase[examId][st.id] = mockFieldsOf(dbMap[st.id] || null, items); });
+  ensureMockAutoSave();
   updateMockVisibilityInfo();
   updateMockRangeWarn();
   document.getElementById('mock-save-btn').style.display = 'block';
+  document.getElementById('mock-autosave-hint').style.display = '';
 }
 
 // 미응시 = 점수 없음. 체크하면 점수 칸을 잠그고(clear=true면 값도 비움) 총점을 '미응시'로 표시.
@@ -6768,6 +6794,9 @@ function setAllMockAbsent(on) {
   });
   mockDirty = true;
   updateMockVisibilityInfo();
+  // 버튼으로 바꾼 칸은 change가 나지 않으므로 직접 자동 저장에 넣는다 (바뀐 학생만 실제로 저장된다)
+  const examId = parseInt(document.getElementById('mock-score-inputs').dataset.examId);
+  if (examId) rows.forEach(row => queueMockAutoSave(examId, row));
 }
 
 // 학부모에게 이 시험이 보이는 학생 수. 점수도 미응시도 없으면 시험 자체가 안 보인다.
@@ -6808,9 +6837,15 @@ function updateMockRangeWarn() {
 }
 
 async function saveMockScores() {
+  await flushMockAutoSave();
   const examId = parseInt(document.getElementById('mock-score-exam').value);
   const rows = document.querySelectorAll('#mock-score-inputs .mock-input-row');
   if (!rows.length) return;
+  // 화면의 표와 선택된 시험이 다르면(불러오기 실패 뒤 옛 표가 남은 경우) 저장하지 않는다
+  if (document.getElementById('mock-score-inputs').dataset.examId !== String(examId)) {
+    showToast('❌ 화면의 표와 선택된 모의고사가 달라 저장을 중단했어요. 시험을 다시 선택해주세요.', 4000);
+    return;
+  }
   if (!confirmRangeIssues(collectRangeIssues('#mock-score-inputs .mock-input-row', '.inp-mock-item', mockActiveItems()))) return;
   // 활성 항목 컬럼 + 기존 score(항목 합계)를 함께 저장한다.
   // score를 계속 채워두면 학부모 화면이 항목 컬럼 없이도 총점·평균을 그대로 계산할 수 있다.
@@ -6858,9 +6893,244 @@ async function saveMockScores() {
     if (failed.length > 0) { showToast(`❌ ${failed.length}건 저장 실패`); return; }
     delete mockScoreCache[examId];
     mockDirty = false;
+    // 자동 저장 기준값도 지금 화면(= 방금 저장한 값)으로 맞춘다
+    { const items = mockActiveItems(); _mockAutoBase[examId] = {}; _mockAutoRange.clear();
+      document.querySelectorAll('#mock-score-inputs .mock-input-row').forEach(row => {
+        _mockAutoBase[examId][row.dataset.studentId] = mockScreenOfRow(row, items);
+        delete _mockAutoFailed[`${examId}:${row.dataset.studentId}`];
+      }); }
     refreshMockGroupInfo();
     showToast('✅ 모의고사 점수가 저장됐어요!');
   } catch(e) { showToast('❌ 오류 발생: ' + e.message); }
+}
+
+// ── 모의고사 자동 저장 (2026-11-29) ─────────────────────────
+// 점수 입력 탭 자동 저장과 같은 방식: 칸에서 빠져나가는 순간(체크박스는 누르는 순간) 그 학생의 바뀐 칸만 저장한다.
+// 저장 직전 DB 값을 다시 읽어 그사이 다른 곳에서 같은 칸을 바꿨으면 묻고, 실패하면 이름 아래 '눌러서 다시 시도'.
+// 학생마다 저장을 한 줄로 세워(앞 저장이 끝나야 다음 저장) 새 행이 두 번 만들어지지 않게 한다.
+// score(항목 합계)는 항목이나 미응시가 바뀔 때 화면 합계로 함께 맞춘다(전체 저장과 같은 규칙 — 학부모 화면 총점·평균용).
+const MOCK_SCALAR_FIELDS = { memo: '메모', absent: '미응시' };
+let _mockAutoBase = {};      // examId → { studentId → 마지막으로 DB와 맞춘 값(mockFieldsOf 모양) }
+let _mockAutoChains = {};    // studentId → 진행 중인 저장(Promise)
+let _mockAutoPending = 0;
+let _mockAutoFailed = {};    // `${examId}:${studentId}` → 다시 시도할 정보
+const _mockAutoRange = new Set(); // 만점 초과로 저장을 보류한 행
+let _mockAutoGroupTimer = null;
+let _mockAutoListening = false;
+
+function mockFieldsOf(sc, items) {
+  const absent = !!(sc && sc.absent);
+  const o = { memo: sc ? (sc.memo ?? null) : null, absent, items: {}, retest: {} };
+  items.forEach(it => {
+    const v = sc ? itemVal(sc, it.key) : null;
+    o.items[it.key] = (v === null || v === undefined || v === '') ? null : parseFloat(v);
+    // 화면과 같은 기준: 재시험 체크는 커트 미달 항목에만 보이고 체크된다
+    o.retest[it.key] = !!(sc && !absent && sc.retest_pass && sc.retest_pass[it.key] === true && isBelowCut(o.items[it.key], it.cut));
+  });
+  return o;
+}
+
+function mockScreenOfRow(row, items) {
+  const absent = !!row.querySelector('.inp-mock-absent')?.checked;
+  const s = { memo: (row.querySelector('.mock-memo')?.value || '').trim(), absent, items: {}, retest: {} };
+  items.forEach(it => {
+    const inp = row.querySelector(`.inp-mock-item[data-key="${it.key}"]`);
+    s.items[it.key] = !absent && inp && inp.value !== '' ? parseFloat(inp.value) : null;   // 미응시는 점수 없음
+    const chk = row.querySelector(`.retest-chk.show .inp-retest[data-key="${it.key}"]`);
+    s.retest[it.key] = !absent && !!(chk && chk.checked);
+  });
+  return s;
+}
+
+function mockDiff(base, screen, items) {
+  const d = { scalars: [], items: [], retest: [] };
+  Object.keys(MOCK_SCALAR_FIELDS).forEach(f => { if (!scoreValEq(base ? base[f] : null, screen[f])) d.scalars.push(f); });
+  items.forEach(it => {
+    if (!scoreValEq(base ? base.items[it.key] : null, screen.items[it.key])) d.items.push(it.key);
+    if (!!(base && base.retest[it.key]) !== !!screen.retest[it.key]) d.retest.push(it.key);
+  });
+  d.any = d.scalars.length + d.items.length + d.retest.length > 0;
+  return d;
+}
+
+// 내가 고친 칸 중, 화면을 연 뒤 다른 곳(다른 PC·분석지 원점수 자동 입력 등)에서 바뀐 칸
+function mockConflicts(d, base, screen, db, items) {
+  if (!db) return [];
+  const now = mockFieldsOf(db, items);
+  const labelOf = k => (items.find(it => it.key === k) || {}).label || '항목';
+  const out = [];
+  d.scalars.forEach(f => {
+    if (!scoreValEq(now[f], base ? base[f] : null) && !scoreValEq(now[f], screen[f])) out.push({ f, label: MOCK_SCALAR_FIELDS[f], db: now[f], mine: screen[f] });
+  });
+  d.items.forEach(k => {
+    if (!scoreValEq(now.items[k], base ? base.items[k] : null) && !scoreValEq(now.items[k], screen.items[k])) out.push({ k, label: labelOf(k), db: now.items[k], mine: screen.items[k] });
+  });
+  return out;
+}
+
+function fmtMockVal(c, v) { return c.f === 'absent' ? (v ? '미응시' : '응시') : fmtScoreVal(v); }
+
+// DB에 행이 없으면 새로 만들고(POST, 화면 값 전부), 있으면 바뀐 칸만 PATCH. item_scores·retest_pass는 DB 값 위에 바뀐 키만 합친다.
+function mockWritePlan(d, screen, db, items, examId, sid) {
+  const isExtra = k => !MOCK_ITEM_KEYS.includes(k);
+  const vals = items.map(it => screen.items[it.key]).filter(v => v !== null && v !== undefined);
+  const total = vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) * 1000) / 1000 : null;
+  if (!db) {
+    const body = { student_id: sid, exam_id: examId, memo: screen.memo ?? '', absent: !!screen.absent, score: total };
+    items.forEach(it => { if (!isExtra(it.key)) body[it.key] = screen.items[it.key]; });
+    const extras = items.filter(it => isExtra(it.key));
+    if (extras.length) { body.item_scores = {}; extras.forEach(it => { body.item_scores[it.key] = screen.items[it.key]; }); }
+    const rp = {}; items.forEach(it => { if (screen.retest[it.key]) rp[it.key] = true; });
+    body.retest_pass = Object.keys(rp).length ? rp : null;
+    return { method: 'POST', path: 'mock_scores', body };
+  }
+  const body = {};
+  d.scalars.forEach(f => { body[f] = f === 'memo' ? (screen.memo ?? '') : !!screen.absent; });
+  d.items.filter(k => !isExtra(k)).forEach(k => { body[k] = screen.items[k]; });
+  const extraChanged = d.items.filter(isExtra);
+  if (extraChanged.length) {
+    const bag = { ...(db.item_scores || {}) };
+    extraChanged.forEach(k => { bag[k] = screen.items[k]; });
+    body.item_scores = bag;
+  }
+  if (d.items.length || d.scalars.includes('absent')) body.score = total;
+  if (screen.absent) { if (db.retest_pass) body.retest_pass = null; }
+  else if (d.retest.length) {
+    const rp = { ...(db.retest_pass || {}) };
+    d.retest.forEach(k => { if (screen.retest[k]) rp[k] = true; else delete rp[k]; });
+    body.retest_pass = Object.keys(rp).length ? rp : null;
+  }
+  if (!Object.keys(body).length) return null;
+  return { method: 'PATCH', path: `mock_scores?id=eq.${db.id}`, body };
+}
+
+function ensureMockAutoSave() {
+  if (_mockAutoListening) return;
+  const c = document.getElementById('mock-score-inputs');
+  if (!c) return;
+  c.addEventListener('change', e => {
+    if (!e.target.matches('.inp-mock-item, .inp-mock-absent, .inp-retest, .mock-memo')) return;
+    const row = e.target.closest('.mock-input-row');
+    const examId = parseInt(c.dataset.examId);
+    if (row && examId) queueMockAutoSave(examId, row);
+  });
+  window.addEventListener('beforeunload', e => {
+    if (_mockAutoPending > 0 || Object.keys(_mockAutoFailed).length) { e.preventDefault(); e.returnValue = ''; }
+  });
+  _mockAutoListening = true;
+}
+
+function mockRowEl(examId, sid) {
+  const c = document.getElementById('mock-score-inputs');
+  if (!c || c.dataset.examId !== String(examId)) return null;
+  return c.querySelector(`.mock-input-row[data-student-id="${sid}"]`);
+}
+
+function setMockAutoStatus(examId, sid, state) {
+  paintAutoStatus(mockRowEl(examId, sid)?.querySelector('.autosave-st'), state, () => retryMockAutoSave(examId, sid));
+}
+
+function syncMockDirty() { mockDirty = _mockAutoRange.size > 0; }
+
+function queueMockAutoSave(examId, row) {
+  const sid = parseInt(row.dataset.studentId);
+  const name = row.dataset.studentName || '';
+  const items = mockActiveItems();
+  const screen = mockScreenOfRow(row, items);   // 지금 화면 값을 바로 떠 둔다 — 저장 중에 화면이 바뀌어도 이 값을 보낸다
+  const key = `${examId}:${sid}`;
+  // 만점 초과·0점 미만은 오타일 가능성이 커서 저장하지 않고 표시만 한다 (고치면 그때 저장)
+  if (items.some(it => scoreRangeIssue(screen.items[it.key], it.max))) {
+    _mockAutoRange.add(key); syncMockDirty();
+    setMockAutoStatus(examId, sid, 'range');
+    return;
+  }
+  _mockAutoRange.delete(key); syncMockDirty();
+  setMockAutoStatus(examId, sid, 'saving');
+  _mockAutoPending++;
+  const run = () => autoSaveMockRow(examId, sid, name, screen, items);
+  _mockAutoChains[sid] = (_mockAutoChains[sid] || Promise.resolve()).then(run, run)
+    .catch(() => mockAutoSaveFailed(examId, sid, name))
+    .finally(() => { _mockAutoPending--; });
+}
+
+function retryMockAutoSave(examId, sid) {
+  const row = mockRowEl(examId, sid);
+  if (row) queueMockAutoSave(examId, row);
+}
+
+function mockAutoSaveFailed(examId, sid, name) {
+  _mockAutoFailed[`${examId}:${sid}`] = { examId, sid, name };
+  setMockAutoStatus(examId, sid, 'failed');
+  showToast(`❌ ${name} 모의고사 점수 저장 실패 — 이름 아래 '눌러서 다시 시도'를 눌러주세요.`, 4500);
+}
+
+async function autoSaveMockRow(examId, sid, name, screen, items) {
+  const key = `${examId}:${sid}`;
+  const baseMap = _mockAutoBase[examId] || (_mockAutoBase[examId] = {});
+  const base = baseMap[sid] || mockFieldsOf(null, items);
+  const d = mockDiff(base, screen, items);
+  if (!d.any) { delete _mockAutoFailed[key]; setMockAutoStatus(examId, sid, 'idle'); return; }
+  setMockAutoStatus(examId, sid, 'saving');
+
+  // 저장 직전 DB 값을 다시 읽는다 — 화면을 연 뒤 다른 곳에서 같은 칸을 바꿨는지 확인
+  const got = await apiReqRetry(`mock_scores?exam_id=eq.${examId}&student_id=eq.${sid}&select=*`, 'GET');
+  if (!got.ok || !Array.isArray(got.data)) { mockAutoSaveFailed(examId, sid, name); return; }
+  const db = got.data[0] || null;
+
+  const conflicts = mockConflicts(d, base, screen, db, items);
+  if (conflicts.length) {
+    const lines = conflicts.map(c => ` · ${c.label}: 지금 저장된 값 ${fmtMockVal(c, c.db)} / 내가 입력한 값 ${fmtMockVal(c, c.mine)}`).join('\n');
+    if (!confirm(`⚠️ ${name} 학생의 모의고사 칸을 그사이 다른 곳에서 바꿨어요.\n\n${lines}\n\n[확인] 내가 입력한 값으로 덮어쓰기\n[취소] 저장된 값으로 되돌리기`)) {
+      // 충돌 난 칸만 DB 값으로 되돌리고, 나머지 바뀐 칸은 다시 저장한다
+      baseMap[sid] = mockFieldsOf(db, items);
+      const row = mockRowEl(examId, sid);
+      if (row) {
+        const now = baseMap[sid];
+        conflicts.forEach(c => {
+          if (c.k) {
+            const inp = row.querySelector(`.inp-mock-item[data-key="${c.k}"]`);
+            if (inp) { inp.value = now.items[c.k] ?? ''; onMockScoreInput(inp); }
+          } else if (c.f === 'memo') row.querySelector('.mock-memo').value = now.memo ?? '';
+          else if (c.f === 'absent') {
+            row.querySelector('.inp-mock-absent').checked = now.absent;
+            items.forEach(it => { const inp = row.querySelector(`.inp-mock-item[data-key="${it.key}"]`); if (inp) inp.value = now.items[it.key] ?? ''; });
+            applyMockAbsentState(row, now.absent, false);
+            row.querySelectorAll('.inp-mock-item').forEach(inp => onMockScoreInput(inp));
+          }
+        });
+        updateMockVisibilityInfo();
+        setMockAutoStatus(examId, sid, 'reverted');
+        // 되돌린 칸 말고도 바뀐 칸이 남아 있을 때만 다시 저장한다 ('저장된 값으로 되돌림' 표시가 바로 지워지지 않게)
+        if (mockDiff(baseMap[sid], mockScreenOfRow(row, items), items).any) queueMockAutoSave(examId, row);
+      }
+      return;
+    }
+  }
+
+  const plan = mockWritePlan(d, screen, db, items, examId, sid);
+  if (!plan) { baseMap[sid] = JSON.parse(JSON.stringify(screen)); setMockAutoStatus(examId, sid, 'saved'); return; }
+  const res = await apiReqRetry(plan.path, plan.method, plan.body, plan.method === 'POST' ? 'return=representation' : 'return=minimal');
+  if (!res.ok) { mockAutoSaveFailed(examId, sid, name); return; }
+
+  baseMap[sid] = JSON.parse(JSON.stringify(screen));
+  delete _mockAutoFailed[key];
+  // 항목 설정을 바꿔 표를 다시 그릴 때 쓰는 캐시도 최신으로 맞춘다
+  if (mockScoreCache[examId]) {
+    const written = plan.method === 'POST' && Array.isArray(res.data) ? res.data[0] : plan.body;
+    mockScoreCache[examId][sid] = { ...(mockScoreCache[examId][sid] || {}), ...(db || {}), ...(written || {}) };
+  }
+  setMockAutoStatus(examId, sid, 'saved');
+  if (d.items.length || d.scalars.includes('absent')) {
+    clearTimeout(_mockAutoGroupTimer);
+    _mockAutoGroupTimer = setTimeout(() => { if (mockRowEl(examId, sid)) refreshMockGroupInfo(); }, 2500);
+  }
+}
+
+// 진행 중인 자동 저장이 끝날 때까지 기다린다 (반·시험을 바꾸거나 전체 저장하기 전에)
+async function flushMockAutoSave(maxMs = 10000) {
+  const chains = Object.values(_mockAutoChains);
+  if (!chains.length || _mockAutoPending === 0) return;
+  await Promise.race([Promise.allSettled(chains), new Promise(r => setTimeout(r, maxMs))]);
 }
 
 async function loadMockList() {
@@ -11183,6 +11453,82 @@ function focusScoreStudentRow(studentId) {
   setTimeout(() => row.classList.remove('row-flash'), 1800);
   const first = row.querySelector('.inp-item:not(:disabled)');
   if (first) first.focus({ preventScroll: true });
+}
+
+// ── 모의고사 탭 학생 검색 (이름으로 반·시험 자동 선택, 2026-11-29) — 점수 입력 탭 searchScoreStudent와 같은 방식
+let _mockSearchTimer = null;
+let _mockSearchDone = { q: '', classId: '' };   // 같은 검색이 이미 반영돼 있으면 표를 다시 그리지 않는다(한글 확정 input 이벤트)
+let _mockSearchList = [];
+async function searchMockStudent() {
+  const q = document.getElementById('mock-student-search').value.trim();
+  const resultEl = document.getElementById('mock-student-result');
+  if (!q) { resultEl.innerHTML = ''; _mockSearchDone = { q: '', classId: '' }; clearTimeout(_mockSearchTimer); return; }
+  if (q === _mockSearchDone.q && document.getElementById('mock-score-class').value === _mockSearchDone.classId) {
+    clearTimeout(_mockSearchTimer);
+    return;
+  }
+  clearTimeout(_mockSearchTimer);
+  _mockSearchTimer = setTimeout(async () => {
+    resultEl.innerHTML = '<span style="color:var(--gray)">검색 중...</span>';
+    const students = await api(`students?name=ilike.*${encodeURIComponent(q)}*&is_active=eq.true&select=id,name,class_id`) || [];
+    if (!students.length) { resultEl.innerHTML = '<span style="color:var(--gray)">검색 결과가 없습니다.</span>'; return; }
+    _mockSearchList = students;
+    const classMap = {};
+    classes.forEach(c => { classMap[c.id] = c.name; });
+    if (students.length === 1) {
+      const st = students[0];
+      resultEl.innerHTML = `<span style="color:var(--green);font-weight:600">${escapeHtml(st.name)} — ${escapeHtml(classMap[st.class_id] || '반 미지정')}</span>`;
+      _mockSearchDone = { q, classId: String(st.class_id) };
+      await selectMockClass(st.class_id, st.id);
+    } else {
+      _mockSearchDone = { q, classId: document.getElementById('mock-score-class').value };
+      resultEl.innerHTML = students.map(st =>
+        `<button class="btn btn-sm" style="background:var(--light-gray);color:var(--navy);margin:3px 3px 0 0" onclick="pickMockStudent(${st.class_id},${st.id})">${escapeHtml(st.name)} · ${escapeHtml(classMap[st.class_id] || '반 미지정')}</button>`
+      ).join('');
+    }
+  }, 300);
+}
+
+async function pickMockStudent(classId, studentId) {
+  const name = (_mockSearchList.find(x => x.id === studentId) || {}).name || '';
+  document.getElementById('mock-student-result').innerHTML = `<span style="color:var(--green);font-weight:600">${escapeHtml(name)} 반 선택됨</span>`;
+  _mockSearchDone = { q: document.getElementById('mock-student-search').value.trim(), classId: String(classId) };
+  await selectMockClass(classId, studentId);
+}
+
+// 검색한 학생의 반을 연다(최근 모의고사 자동 선택). 이미 그 반 표가 떠 있으면 다시 불러오지 않고 그 학생 행으로만 이동한다.
+async function selectMockClass(classId, studentId) {
+  if (!classId) return;
+  const sel = document.getElementById('mock-score-class');
+  const container = document.getElementById('mock-score-inputs');
+  const loaded = sel.value === String(classId) && container.querySelector('.mock-input-row')
+    && container.dataset.examId === document.getElementById('mock-score-exam').value;
+  const hasRow = studentId && container.querySelector(`.mock-input-row[data-student-id="${parseInt(studentId)}"]`);
+  if (loaded && studentId && !hasRow) {
+    await flushMockAutoSave();
+    await loadMockScoreInputs();
+  } else if (!loaded) {
+    sel.value = classId;
+    await loadMockExams();
+  }
+  if (!studentId) return;
+  if (!focusMockStudentRow(studentId) && document.getElementById('mock-score-exam').options.length <= 1) {
+    document.getElementById('mock-student-result').insertAdjacentHTML('beforeend', ' <span style="color:var(--gray)">· 이 반에는 등록된 모의고사가 없어요</span>');
+  }
+}
+
+// 찾은 학생 행을 화면 가운데로 가져오고 잠깐 강조한 뒤, 첫 점수 칸에 커서를 둔다 (점수 입력 탭 focusScoreStudentRow와 같은 이유로 검색칸 입력을 먼저 끝낸다)
+function focusMockStudentRow(studentId) {
+  const row = document.querySelector(`#mock-score-inputs .mock-input-row[data-student-id="${studentId}"]`);
+  if (!row) return false;
+  const search = document.getElementById('mock-student-search');
+  if (search && document.activeElement === search) search.blur();
+  row.scrollIntoView({ block: 'center' });
+  row.classList.add('row-flash');
+  setTimeout(() => row.classList.remove('row-flash'), 1800);
+  const first = row.querySelector('.inp-mock-item:not(:disabled)');
+  if (first) first.focus({ preventScroll: true });
+  return true;
 }
 
 // ── 조교 메모 ─────────────────────────────────────────────
