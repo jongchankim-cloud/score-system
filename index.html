@@ -920,6 +920,7 @@
           currentStudent = loginData.student;
           document.getElementById("input-pin").value = "";
           await showResult();
+          openPendingPaper(); // 문제 번호 링크로 들어왔는데 로그인이 필요했던 경우
         } catch (e) {
           err.textContent = "오류가 발생했습니다. 잠시 후 다시 시도해주세요.";
           err.classList.add("show");
@@ -1495,14 +1496,15 @@
       // 링크는 누를 때마다 새로 받는다 (5분 뒤 만료 — 문자·카톡으로 퍼져도 곧 열리지 않게).
       // 새 창을 먼저 열어 두고 주소를 나중에 넣어야 휴대폰 사파리의 팝업 차단에 걸리지 않는다.
       // report: 모의고사는 시험 id, 주차 시험지는 'w주차id' (parent-login GET ?report=)
-      async function openReportLink(report, btn, msgId, what) {
+      // extra: 주차 문제지처럼 같은 report에 덧붙일 조건 (예: "&part=paper")
+      async function openReportLink(report, btn, msgId, what, extra = "") {
         const msg = document.getElementById(msgId);
         if (msg) msg.textContent = "";
         if (btn) btn.disabled = true;
         const w = window.open("", "_blank");
         try {
           const res = await fetch(
-            `${PARENT_LOGIN_URL}?report=${encodeURIComponent(report)}`,
+            `${PARENT_LOGIN_URL}?report=${encodeURIComponent(report)}${extra}`,
             { method: "GET" },
           );
           const data = res.ok ? await res.json() : null;
@@ -1526,14 +1528,62 @@
       // ── 주차 시험지 (학생별 스캔 PDF, 2026-11-22) ──
       // parent-login이 '학부모에게 공개'된 이 반 주차 중 이 학생 파일이 있는 주차 id만 weekReports로 보낸다.
       // 서버가 아직 이 값을 안 보내면(배포 전) 버튼이 생기지 않는다.
+      // 2026-11-30: 주차 문제지(반 전체가 같이 보는 한 개)가 있으면 weekPaperPdfs에 그 주차 id가 오고 '문제지 보기'도 띄운다.
       function weekReportButtonHtml(weekId) {
-        if (!(Array.isArray(loginData?.weekReports) && loginData.weekReports.includes(weekId))) return "";
-        return `<button class="btn btn-primary" style="margin-top:14px" onclick="openWeekReport(${weekId}, this)">📄 시험지 보기</button>
+        const hasReport = Array.isArray(loginData?.weekReports) && loginData.weekReports.includes(weekId);
+        const hasPaper = Array.isArray(loginData?.weekPaperPdfs) && loginData.weekPaperPdfs.includes(weekId);
+        if (!hasReport && !hasPaper) return "";
+        return `${hasReport ? `<button class="btn btn-primary" style="margin-top:14px" onclick="openWeekReport(${weekId}, this)">📄 시험지 보기</button>` : ""}
+        ${hasPaper ? `<button class="btn btn-secondary" onclick="openWeekPaper(${weekId}, this)">📄 문제지 보기</button>` : ""}
         <div class="mock-report-msg" id="week-report-msg"></div>`;
       }
 
       function openWeekReport(weekId, btn) {
         return openReportLink(`w${weekId}`, btn, "week-report-msg", "시험지");
+      }
+
+      function openWeekPaper(weekId, btn) {
+        return openReportLink(`w${weekId}`, btn, "week-report-msg", "문제지", "&part=paper");
+      }
+
+      // ── 시험지 PDF 안의 문제 번호 링크: /?qp=w<주차id>&p=<쪽> (2026-11-30) ──
+      // 문제지를 학생 파일마다 붙이지 않고 주차에 한 개만 두면서, 문제 번호 링크가 이 화면을 거쳐 문제지를 연다.
+      // 로그인(세션)을 확인한 뒤 그 주차 문제지의 5분짜리 링크를 받아 그 쪽(#page=)으로 이동한다.
+      // 주소에서는 바로 지운다 — 새로고침·뒤로 가기로 돌아왔을 때 다시 문제지로 튕기지 않게.
+      let _pendingPaper = (() => {
+        try {
+          const sp = new URLSearchParams(location.search);
+          const w = sp.get("qp") || "";
+          if (!/^w\d{1,9}$/.test(w)) return null;
+          const p = parseInt(sp.get("p"), 10);
+          return { week: w, page: p > 0 && p < 1000 ? p : 1 };
+        } catch (e) {
+          return null;
+        }
+      })();
+      if (_pendingPaper) {
+        try { history.replaceState(null, "", location.pathname); } catch (e) {}
+      }
+
+      async function openPendingPaper() {
+        const p = _pendingPaper;
+        if (!p) return;
+        _pendingPaper = null;
+        const section = document.getElementById("result-section");
+        const note = document.createElement("div");
+        note.className = "notice-card";
+        note.innerHTML = `<span class="notice-icon" aria-hidden="true"></span><div><div class="notice-title">문제지를 여는 중…</div></div>`;
+        if (section) section.prepend(note);
+        try {
+          const res = await fetch(`${PARENT_LOGIN_URL}?report=${encodeURIComponent(p.week)}&part=paper`, { method: "GET" });
+          const data = res.ok ? await res.json() : null;
+          if (!data || !data.url) throw new Error(String(res.status));
+          note.remove();
+          location.href = `${data.url}#page=${p.page}`;
+        } catch (e) {
+          note.className = "notice-card warning";
+          note.innerHTML = `<span class="notice-icon" aria-hidden="true"></span><div><div class="notice-title">문제지를 열지 못했어요</div><div class="notice-body">아직 공개되지 않았거나 문제지가 정리(삭제)됐을 수 있어요. 선생님께 문의해 주세요.</div></div>`;
+        }
       }
 
       // ── 주차 채점 결과 글 (2026-11-22, supabase/week-results.sql) ──
@@ -2200,6 +2250,7 @@
           loginData = await res.json();
           currentStudent = loginData.student;
           await showResult();
+          openPendingPaper();
           return true;
         } catch (e) {
           return false;
