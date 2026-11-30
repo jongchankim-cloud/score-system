@@ -450,6 +450,24 @@
         color: rgba(255, 255, 255, 0.5);
         font-size: 13px;
       }
+      /* 모의고사 총점 커트 (2026-11-30) */
+      .score-item.total .total-cut {
+        font-size: 11px;
+        color: rgba(255, 255, 255, 0.6);
+        font-weight: 400;
+        margin-top: 3px;
+      }
+      .score-item.total .total-cut-miss {
+        display: block;
+        width: fit-content;
+        margin: 4px 0 0 auto;
+        padding: 2px 8px;
+        border-radius: 10px;
+        background: var(--red-light, #fdecea);
+        color: var(--red, #c0392b);
+        font-size: 11px;
+        font-weight: 700;
+      }
       .meta-grid {
         display: grid;
         grid-template-columns: 1fr 1fr;
@@ -1395,6 +1413,16 @@
 
         const myTotal = rowTotal(s);
         const totalMax = mockItems.reduce((a, it) => a + (it.max || 0), 0);
+        // 총점 커트(관리자 화면 모의고사 항목 설정의 '총점 커트라인', item_config.totalCut · 2026-11-30)
+        const totalCutRaw = examInfo?.item_config?.totalCut;
+        const totalCut =
+          totalCutRaw === undefined ||
+          totalCutRaw === null ||
+          totalCutRaw === "" ||
+          isNaN(parseFloat(totalCutRaw))
+            ? null
+            : parseFloat(totalCutRaw);
+        const totalBelow = myTotal !== null && isBelowCut(myTotal, totalCut);
 
         // 석차 계산
         const sorted = validScores.slice().sort((a, b) => b - a);
@@ -1424,9 +1452,9 @@
       <div class="card-header"><h2>모의고사 점수</h2></div>
       <div class="card-body">
         ${itemsHtml}
-        <div class="score-item total" style="border-radius:12px;margin-bottom:10px">
-          <div class="score-label">총점</div>
-          <div><span class="score-value" style="color:white">${myTotal === null ? "-" : myTotal}</span><span class="score-max"> / ${totalMax}</span></div>
+        <div class="score-item total${totalBelow ? " total-below" : ""}" style="border-radius:12px;margin-bottom:10px">
+          <div class="score-label">총점${totalCut !== null ? `<div class="total-cut">커트 ${totalCut}점</div>` : ""}</div>
+          <div style="text-align:right"><span class="score-value" style="color:white">${myTotal === null ? "-" : myTotal}</span><span class="score-max"> / ${totalMax}</span>${totalBelow ? `<div class="total-cut-miss">커트 미달</div>` : ""}</div>
         </div>
         <div class="meta-grid">
           <div class="meta-item">

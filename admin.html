@@ -460,6 +460,14 @@
   .item-config-add { margin-top:2px; }
   .item-config-hint { font-size:11px; color:var(--gray); margin-top:6px; line-height:1.6; }
   .item-config-total { font-size:12px; color:var(--gray); margin-top:8px; }
+  .item-config-sum { display:grid; grid-template-columns:52px 1fr 90px 90px 34px; gap:8px; align-items:center; margin-top:6px; padding-top:8px; border-top:1px dashed var(--border); }
+  .item-config-sum .cfg-sum-label { font-size:13px; font-weight:600; color:var(--navy); }
+  .item-config-sum .cfg-sum-label small { font-weight:400; color:var(--gray); margin-left:6px; }
+  .item-config-sum .cfg-sum-max { font-size:12px; color:var(--gray); text-align:center; }
+  .item-config-sum input.cfg-total-cut { padding:7px 8px; border:1.5px solid var(--border); border-radius:6px; font-size:13px; font-family:'Noto Sans KR',sans-serif; color:var(--navy); outline:none; width:100%; text-align:center; }
+  .item-config-sum input.cfg-total-cut:focus { border-color:var(--gold); }
+  .mock-input-row .total-cell.below-cut { color:var(--red); }
+  .mock-total-cut-head { color:var(--red); font-weight:500; }
   .item-config-total strong { color:var(--navy); }
   .cfg-cut-share { display:flex; align-items:center; gap:6px; flex-wrap:wrap; font-size:12px; color:var(--navy); margin-top:8px; cursor:pointer; }
   .cfg-cut-share span { color:var(--gray); }
@@ -4150,21 +4158,36 @@ function renderClinicGradeChips(grades) {
 }
 
 // ── 클리닉 출석 체크 (2026-11) ─────────────────────────────
-// 배정표 이름 앞 동그라미를 한 번 누르면 '왔음'(scores.clinic_attend = true)으로 바로 저장한다. 한 주에 한 번.
-// 두 요일에 배정된 학생은 칩이 두 개지만 같은 행이라 함께 바뀐다. 이 값은 성적 문자 발송 탭 '전체 공지'의 '클리닉 미참석만 선택'에 쓰인다.
+// 배정표 이름 앞 동그라미를 한 번 누르면 '왔음'으로 바로 저장한다.
+// 요일별(2026-11-30): 토·일 두 요일에 배정된 학생은 칩이 두 개이고, 요일마다 따로 체크한다
+// — 토요일에 왔다가 남은 걸 하러 일요일에 또 오는 학생. scores.clinic_attend_days = { '토': true, ... }.
+// scores.clinic_attend는 '이번 주 한 번이라도 옴'으로 함께 맞춘다(성적 문자 발송 탭 '클리닉 미참석만 선택'·학생 출결이 쓴다).
+// 옛 데이터(요일 기록 없이 clinic_attend = true)는 배정된 요일 모두 왔음으로 보인다(예전 화면과 같게).
+// 요일이 없는 칩(요일·시간 미기재 명단)은 이번 주 전체 출석(clinic_attend)이다.
 const _clinicAttendBusy = new Set();
 
-function clinicAttendBox(sid) {
-  const on = !!_clinicMemoRows[sid]?.attend;
-  return `<span class="clinic-att${on ? ' on' : ''}" data-att-sid="${parseInt(sid)}" role="button" tabindex="0"`
-    + ` title="클리닉 출석 — 누르면 '왔음' 표시, 다시 누르면 취소" onclick="toggleClinicAttend(${parseInt(sid)})"`
-    + ` onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleClinicAttend(${parseInt(sid)})}">✓</span>`;
+function clinicAttendOn(sid, day) {
+  const r = _clinicMemoRows[sid];
+  if (!r) return false;
+  if (!day || !r.days) return !!r.attend;
+  return r.days[day] === true;
+}
+
+function clinicAttendBox(sid, day) {
+  const s = parseInt(sid), d = day || '';
+  const on = clinicAttendOn(s, d);
+  const call = `toggleClinicAttend(${s}, '${d}')`;
+  return `<span class="clinic-att${on ? ' on' : ''}" data-att-sid="${s}" data-att-day="${attrEsc(d)}" role="button" tabindex="0"`
+    + ` title="${d ? `${d}요일 ` : ''}클리닉 출석 — 누르면 '왔음' 표시, 다시 누르면 취소" onclick="${call}"`
+    + ` onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${call}}">✓</span>`;
 }
 
 function updateClinicAttendCounts() {
   const countOf = root => {
-    const sids = new Set(Array.from(root.querySelectorAll('.clinic-att[data-att-sid]')).map(x => x.dataset.attSid));
-    return { all: sids.size, on: [...sids].filter(x => _clinicMemoRows[x]?.attend).length };
+    const boxes = Array.from(root.querySelectorAll('.clinic-att[data-att-sid]'));
+    const keys = [...new Set(boxes.map(b => `${b.dataset.attSid}|${b.dataset.attDay || ''}`))];
+    const onKeys = keys.filter(k => { const [s, d] = k.split('|'); return clinicAttendOn(s, d); });
+    return { all: keys.length, on: onKeys.length, people: new Set(onKeys.map(k => k.split('|')[0])).size };
   };
   document.querySelectorAll('#clinic-schedule-body .clinic-grid tbody tr').forEach(tr => {
     const el = tr.querySelector('.clinic-att-count'); if (!el) return;
@@ -4174,45 +4197,61 @@ function updateClinicAttendCounts() {
   document.querySelectorAll('#clinic-schedule-body .clinic-card').forEach(card => {
     const el = card.querySelector('.clinic-att-total'); if (!el) return;
     const c = countOf(card);
-    el.textContent = c.all ? ` · 출석 ${c.on}명` : '';
+    el.textContent = c.all ? ` · 출석 ${c.people}명` : '';
   });
 }
 
-function setClinicAttendUI(sid, on, busy) {
-  document.querySelectorAll(`[data-att-sid="${sid}"]`).forEach(b => { b.classList.toggle('on', on); b.classList.toggle('busy', !!busy); });
-  document.querySelectorAll(`[data-chip-sid="${sid}"]`).forEach(c => c.classList.toggle('came', on));
+function setClinicAttendUI(sid, busy) {
+  document.querySelectorAll(`[data-att-sid="${sid}"]`).forEach(b => { b.classList.toggle('on', clinicAttendOn(sid, b.dataset.attDay || '')); b.classList.toggle('busy', !!busy); });
+  document.querySelectorAll(`[data-chip-sid="${sid}"]`).forEach(c => c.classList.toggle('came', clinicAttendOn(sid, c.dataset.chipDay || '')));
   if (String(_clinicMemoEditId) === String(sid)) renderClinicMemoAttend();
   updateClinicAttendCounts();
 }
 
-async function toggleClinicAttend(sid) {
+async function toggleClinicAttend(sid, day) {
   const row = _clinicMemoRows[sid];
   if (!row || _clinicAttendBusy.has(sid)) return;
-  const prev = !!row.attend, want = !prev;
+  const prev = { attend: !!row.attend, days: row.days ? { ...row.days } : null };
+  let days = row.days ? { ...row.days } : null, attend;
+  if (day) {
+    // 옛 데이터(요일 기록 없이 '왔음')는 지금 보이는 대로(배정된 요일 모두 왔음) 옮긴 뒤 이 요일만 바꾼다
+    if (!days) { days = {}; if (row.attend) (row.assignedDays || []).forEach(d => { days[d] = true; }); }
+    if (days[day] === true) delete days[day]; else days[day] = true;
+    attend = Object.values(days).some(v => v === true);
+    if (!Object.keys(days).length) days = null;
+  } else {
+    attend = !row.attend;
+    if (!attend) days = null;              // 이번 주 안 옴으로 바꾸면 요일 기록도 지운다
+  }
   _clinicAttendBusy.add(sid);
-  row.attend = want;                       // 화면은 바로 바꾸고, 저장이 실패하면 되돌린다
-  setClinicAttendUI(sid, want, true);
-  const res = await apiReqRetry(`scores?id=eq.${parseInt(sid)}`, 'PATCH', { clinic_attend: want });
+  row.attend = attend; row.days = days;    // 화면은 바로 바꾸고, 저장이 실패하면 되돌린다
+  setClinicAttendUI(sid, true);
+  const res = await apiReqRetry(`scores?id=eq.${parseInt(sid)}`, 'PATCH', { clinic_attend: attend, clinic_attend_days: days });
   _clinicAttendBusy.delete(sid);
   if (!res.ok) {
-    row.attend = prev;
-    setClinicAttendUI(sid, prev, false);
+    row.attend = prev.attend; row.days = prev.days;
+    setClinicAttendUI(sid, false);
     showToast(`❌ ${row.name} 출석 표시를 저장하지 못했어요. 다시 눌러주세요.`, 4000);
     return;
   }
-  setClinicAttendUI(sid, want, false);
-  if (scoreCache[row.weekId] && scoreCache[row.weekId][row.studentId]) scoreCache[row.weekId][row.studentId].clinic_attend = want;
+  setClinicAttendUI(sid, false);
+  const sc = scoreCache[row.weekId] && scoreCache[row.weekId][row.studentId];
+  if (sc) { sc.clinic_attend = attend; sc.clinic_attend_days = days; }
 }
 
-// 메모 창 위쪽의 출석 버튼 (배정표 동그라미와 같은 값)
+// 메모 창 위쪽의 출석 버튼 (배정표 동그라미와 같은 값) — 배정된 요일이 있으면 요일마다 하나씩
 function renderClinicMemoAttend() {
   const box = document.getElementById('clinic-memo-attend');
   const sid = _clinicMemoEditId;
   const row = sid !== null && sid !== undefined ? _clinicMemoRows[sid] : null;
   if (!box || !row) { if (box) box.innerHTML = ''; return; }
-  const on = !!row.attend;
-  box.innerHTML = `<button type="button" class="clinic-attend-btn${on ? ' on' : ''}" onclick="toggleClinicAttend(${parseInt(sid)})">`
-    + `<span class="clinic-att${on ? ' on' : ''}">✓</span>${on ? '이번 주 클리닉 왔음 (누르면 취소)' : '이번 주 클리닉 아직 안 옴 — 누르면 왔음으로 표시'}</button>`;
+  const days = row.assignedDays && row.assignedDays.length ? row.assignedDays : [''];
+  box.innerHTML = days.map(d => {
+    const on = clinicAttendOn(sid, d);
+    const what = d ? `${d}요일 클리닉` : '이번 주 클리닉';
+    return `<button type="button" class="clinic-attend-btn${on ? ' on' : ''}" onclick="toggleClinicAttend(${parseInt(sid)}, '${d}')">`
+      + `<span class="clinic-att${on ? ' on' : ''}">✓</span>${on ? `${what} 왔음 (누르면 취소)` : `${what} 아직 안 옴 — 누르면 왔음으로 표시`}</button>`;
+  }).join(' ');
 }
 
 // 이 점수 행의 학생이 클리닉 배정표에 오르는지(= 이번 주 클리닉에 와야 하는 학생).
@@ -4795,9 +4834,13 @@ async function loadClinicSchedule(force = true) {
   const weekById = {}, weekRecency = {};   // weekRecency: 작을수록 최신
   recentWeeks.forEach((w, i) => { weekById[w.id] = w; weekRecency[w.id] = i; });
   const allWeekIds = recentWeeks.map(w => w.id);
-  const allRows = allWeekIds.length
-    ? await api(`scores?week_id=in.(${allWeekIds.join(',')})&select=id,student_id,week_id,clinic_memo,clinic_target,clinic_attend,retest_pass,item_scores,homework_rate,${ITEM_KEYS.join(',')}`) || []
+  const scoreSel = `id,student_id,week_id,clinic_memo,clinic_target,clinic_attend,retest_pass,item_scores,homework_rate,${ITEM_KEYS.join(',')}`;
+  let allRows = allWeekIds.length
+    ? await api(`scores?week_id=in.(${allWeekIds.join(',')})&select=${scoreSel},clinic_attend_days`)
     : [];
+  // 요일별 출석 칸(clinic_attend_days, 2026-11-30)이 아직 없는 DB면 예전처럼 주 단위 출석만으로 그린다
+  if (!Array.isArray(allRows)) allRows = allWeekIds.length ? (await api(`scores?week_id=in.(${allWeekIds.join(',')})&select=${scoreSel}`) || []) : [];
+  if (!Array.isArray(allRows)) allRows = [];
   if (seq !== _clinicLoadSeq) return;
   // 학생이 웹사이트에서 신청한 클리닉(clinic_bookings, 2026-11). 신청이 있으면 메모의 요일·시간 대신 신청 시간으로 배치한다.
   // 표를 못 읽어도(서버 업데이트 전 등) 배정표는 메모만으로 예전처럼 그린다.
@@ -4871,7 +4914,9 @@ async function loadClinicSchedule(force = true) {
     if (!sc._bookingOnly) _clinicMemoRows[sid] = { name: st.name, cls: cls ? cls.name : '', week: g.weekOf[cls ? cls.name : ''] || '', memo: sc.clinic_memo || '',
       // 문자 보내기 구역용 — 연락처·과제%·과제평가는 창을 열 때 새로 읽는다 (이 화면의 조회엔 과제평가가 없다)
       studentId: sc.student_id, classId: weekById[sc.week_id].class_id, weekId: sc.week_id,
-      attend: sc.clinic_attend === true,     // 클리닉 출석(한 주에 한 번). 이름 앞 동그라미로 바꾼다
+      attend: sc.clinic_attend === true,     // 이번 주 클리닉에 한 번이라도 옴. 이름 앞 동그라미로 바꾼다
+      days: sc.clinic_attend_days && typeof sc.clinic_attend_days === 'object' ? { ...sc.clinic_attend_days } : null,   // 요일별 출석 { '토': true }
+      assignedDays: [],                      // 배정표에 오른 요일(아래에서 채움) — 메모 창 출석 버튼·옛 데이터 옮기기
       booking };                             // 학생이 웹사이트에서 신청한 시간 (없으면 null)
     // 과제 수행률은 이름 뒤 괄호로 표기. NULL(미기재·과제 없음)이면 붙이지 않는다.
     const hw = (sc.homework_rate === null || sc.homework_rate === undefined) ? null : sc.homework_rate;
@@ -4917,6 +4962,7 @@ async function loadClinicSchedule(force = true) {
 
     if (parsed.length) {
       const clsName = cls ? cls.name : '';
+      if (_clinicMemoRows[sid]) _clinicMemoRows[sid].assignedDays = _CLINIC_DAY_ORDER.filter(d => parsed.some(e => e.day === d));
       parsed.forEach(e => g.entries.push({ ...e, id: st.id, sid, name: st.name, hw, items: retestItems, hwOnly, cls: clsName, booking, noRow: !!sc._bookingOnly }));
     } else if (sc.clinic_target === true) {
       g.unassigned.push({ id: st.id, sid, name: st.name, memo, hw, items: retestItems, cls: cls ? cls.name : '' });
@@ -4985,7 +5031,7 @@ async function loadClinicSchedule(force = true) {
     const bookedTag = e => e.booking ? `<span class="clinic-booked" title="학생이 웹사이트에서 신청 — ${attrEsc(clinicBookingLabel(e.booking))}${e.booking.change_count ? ` (바꾼 횟수 ${e.booking.change_count})` : ''}">신청</span>` : '';
     const chip = e => e.noRow
       ? `<span class="clinic-chip" title="이번 주 점수 행이 아직 없어 메모 창·출석 체크는 점수를 입력한 뒤에 쓸 수 있어요"><span style="display:inline-block;width:20px"></span>${escapeHtml(e.name)}${bookedTag(e)}</span>`
-      : `<span class="clinic-chip${_clinicMemoRows[e.sid]?.attend ? ' came' : ''}" data-chip-sid="${e.sid}">${clinicAttendBox(e.sid)}${clinicNameLink(e.sid, e.name)}${exactTag(e)}${hwTag(e)}${itemTag(e)}${hwOnlyTag(e)}${noteTag(e)}${bookedTag(e)}</span>`;
+      : `<span class="clinic-chip${clinicAttendOn(e.sid, e.day) ? ' came' : ''}" data-chip-sid="${e.sid}" data-chip-day="${attrEsc(e.day || '')}">${clinicAttendBox(e.sid, e.day)}${clinicNameLink(e.sid, e.name)}${exactTag(e)}${hwTag(e)}${itemTag(e)}${hwOnlyTag(e)}${noteTag(e)}${bookedTag(e)}</span>`;
     // 요일을 여러 개 적은 학생("수 / 목 시간 미정")은 해당 요일 행마다 나온다 — 시간 있는 일정과 같은 규칙
     const cell = (day, key) => g.entries
       .filter(e => e.day === day && e.min === key)
@@ -5030,7 +5076,7 @@ async function loadClinicSchedule(force = true) {
     if (hasLists) html += `<div class="clinic-sec"><p class="clinic-sec-title">▸ 명단</p>`;
     if (g.unassigned.length) {
       html += `<p style="font-size:12px;color:var(--navy);margin:10px 0 0;line-height:1.8"><strong>요일·시간 미기재 (${g.unassigned.length}명):</strong> `
-        + g.unassigned.map(u => `<span class="clinic-unassigned${_clinicMemoRows[u.sid]?.attend ? ' came' : ''}" data-chip-sid="${u.sid}">` + clinicAttendBox(u.sid) + clinicNameLink(u.sid, u.name) + hwTag(u) + itemTag(u) + `</span>` + (u.memo ? ` <span style="color:var(--gray);font-size:11px">(${escapeHtml(u.memo.length > 20 ? u.memo.slice(0, 20) + '…' : u.memo)})</span>` : ''))
+        + g.unassigned.map(u => `<span class="clinic-unassigned${clinicAttendOn(u.sid, '') ? ' came' : ''}" data-chip-sid="${u.sid}" data-chip-day="">` + clinicAttendBox(u.sid, '') + clinicNameLink(u.sid, u.name) + hwTag(u) + itemTag(u) + `</span>` + (u.memo ? ` <span style="color:var(--gray);font-size:11px">(${escapeHtml(u.memo.length > 20 ? u.memo.slice(0, 20) + '…' : u.memo)})</span>` : ''))
           .join(', ') + `</p>`;
     }
     if (hasLists) html += `</div>`;
@@ -6371,6 +6417,23 @@ async function sendNoticeSms() {
 const mockScoreCache = {};
 let mockDirty = false;
 let currentMockItemConfig = DEFAULT_MOCK_ITEM_CONFIG.map(it => ({ ...it }));
+let currentMockTotalCut = null;    // 총점 커트(item_config.totalCut, 2026-11-30). 없으면 null
+
+function mockTotalCutOf(cfg) {
+  const v = cfg && cfg.totalCut;
+  return v === undefined || v === null || v === '' || isNaN(parseFloat(v)) ? null : parseFloat(v);
+}
+
+// 점수 표 한 줄의 총점 칸 — 합계, 미응시 표시, 총점 커트 미달 빨강
+function paintMockTotal(row) {
+  const cell = row.querySelector('.total-cell');
+  if (!cell) return;
+  const absent = !!row.querySelector('.inp-mock-absent')?.checked;
+  const total = sumScores(Array.from(row.querySelectorAll('.inp-mock-item')).map(i => i.value));
+  cell.textContent = absent ? '미응시' : total;
+  cell.classList.toggle('below-cut', !absent && isBelowCut(total, currentMockTotalCut));
+  cell.title = currentMockTotalCut !== null ? `총점 커트 ${currentMockTotalCut}점` : '';
+}
 let currentMockGroupId = null;      // 현재 모의고사의 비교 그룹 id
 let currentMockGroupExams = [];     // 그룹에 속한 모의고사들 [{id, class_id, item_config}]
 
@@ -6476,6 +6539,7 @@ async function loadMockScoreInputs() {
   const examRow = await api(`mock_exams?id=eq.${examId}&select=item_config,group_id`);
   if (seq !== _mockLoadSeq) return;
   currentMockItemConfig = normalizeItemConfig(examRow?.[0]?.item_config, DEFAULT_MOCK_ITEM_CONFIG);
+  currentMockTotalCut = mockTotalCutOf(examRow?.[0]?.item_config);
   _itemCfgAdopted.mock = null;
   currentMockGroupId = examRow?.[0]?.group_id || null;
   renderMockItemConfigEditor();
@@ -6504,9 +6568,11 @@ function mockActiveItems() {
 
 // 주차 편집기(renderItemConfigEditor)와 같은 규약 — 행 식별은 data-key,
 // 기본 4슬롯은 삭제 불가(물리 컬럼과 1:1), 5번째 이상만 삭제 버튼.
-function renderMockItemConfigEditor() {
+function renderMockItemConfigEditor(keepTotalDraft) {
   const el = document.getElementById('mock-item-config-editor');
   if (!el) return;
+  const draft = keepTotalDraft ? document.getElementById('mock-total-cut')?.value : undefined;
+  const totalCutVal = draft !== undefined ? draft : (currentMockTotalCut ?? '');
   el.innerHTML =
     `<div class="item-config-head"><span>사용</span><span>항목 이름</span><span>만점</span><span>커트라인</span><span></span></div>` +
     currentMockItemConfig.map((it, i) => {
@@ -6521,10 +6587,19 @@ function renderMockItemConfigEditor() {
           : `<span></span>`}
       </div>`;
     }).join('') +
+    // 총점 커트(2026-11-30): 사용 항목 합계가 이 점수보다 낮으면 점수 표·학부모 화면 총점이 빨갛게 '커트 미달'
+    `<div class="item-config-sum"><span></span><span class="cfg-sum-label">총점 커트라인 <small>사용 항목 합계 기준 · 비우면 없음</small></span>`
+      + `<span class="cfg-sum-max" id="mock-total-max"></span>`
+      + `<input type="number" class="cfg-total-cut" id="mock-total-cut" value="${escapeAttr(String(totalCutVal))}" min="0" placeholder="총점 커트"><span></span></div>` +
     `<div class="item-config-add"><button class="btn btn-light btn-sm" onclick="addMockItemConfigRow()">+ 항목 추가</button></div>` +
     `<div class="item-config-hint">항목을 삭제해도 이미 저장된 점수는 지워지지 않아요. 같은 항목을 다시 추가하면 그대로 되살아납니다.</div>`;
   updateMockItemConfigTotal();
   applyItemConfigBox('mock');
+}
+
+function readMockTotalCutFromEditor() {
+  const v = document.getElementById('mock-total-cut')?.value;
+  return v === undefined || v === '' || isNaN(parseFloat(v)) ? null : parseFloat(v);
 }
 
 // 입력 중이던 값을 먼저 읽어 반영한 뒤 행을 추가·삭제한다 (주차 편집기와 동일).
@@ -6536,14 +6611,14 @@ async function addMockItemConfigRow() {
   }
   currentMockItemConfig = readMockItemConfigFromEditor();
   currentMockItemConfig.push({ key: nextItemKey(currentMockItemConfig), label: '', max: null, cut: null, active: true });
-  renderMockItemConfigEditor();
+  renderMockItemConfigEditor(true);
 }
 
 function removeMockItemConfigRow(btn) {
   const key = btn.closest('.item-config-row')?.dataset.key;
   if (!key) return;
   currentMockItemConfig = readMockItemConfigFromEditor().filter(it => it.key !== key);
-  renderMockItemConfigEditor();
+  renderMockItemConfigEditor(true);
 }
 
 function onMockCfgActiveToggle(chk) {
@@ -6574,6 +6649,8 @@ function updateMockItemConfigTotal() {
   const items = readMockItemConfigFromEditor().filter(it => it.active);
   const totalMax = items.reduce((a, it) => a + (it.max || 0), 0);
   el.innerHTML = `사용 항목 <strong>${items.length}개</strong> · 총점 만점 <strong>${totalMax}</strong>점`;
+  const mx = document.getElementById('mock-total-max');
+  if (mx) mx.textContent = `/ ${totalMax}`;
 }
 
 async function saveMockItemConfig() {
@@ -6586,6 +6663,7 @@ async function saveMockItemConfig() {
 
   // 주차와 같은 이유로 항목·만점은 비교 그룹 전체에 맞춘다 (총점 기준 통일). 커트라인은 체크했을 때만 함께.
   const cutAll = !!document.getElementById('mock-item-config-cut-all')?.checked;
+  const totalCut = readMockTotalCutFromEditor();
   const preserved = collectCurrentMockScores();
   const classId = document.getElementById('mock-score-class').value;
   try {
@@ -6594,10 +6672,19 @@ async function saveMockItemConfig() {
       : [{ id: examId, item_config: null }];
     if (!Array.isArray(rows) || !rows.length) { showToast('❌ 비교 그룹 정보를 확인하지 못해 저장을 중단했어요.'); return; }
     const plans = groupItemConfigs(rows, examId, items, cutAll, DEFAULT_MOCK_ITEM_CONFIG);
-    const results = await Promise.all(plans.map(pl => apiRaw(`mock_exams?id=eq.${pl.id}`, 'PATCH', { item_config: { items: pl.items } })));
+    // 총점 커트도 항목 커트와 같은 규칙: 이 반·'커트도 함께' 체크·항목 설정을 한 번도 저장 안 한 반은 이번 값, 나머지 반은 그 반 값 유지
+    const rowOf = {}; rows.forEach(r => { rowOf[r.id] = r; });
+    const totalCutFor = id => {
+      const r = rowOf[id];
+      const saved = r && r.item_config && Array.isArray(r.item_config.items) && r.item_config.items.length;
+      return (cutAll || id === examId || !saved) ? totalCut : mockTotalCutOf(r.item_config);
+    };
+    const cfgFor = pl => { const tc = totalCutFor(pl.id); return tc === null ? { items: pl.items } : { items: pl.items, totalCut: tc }; };
+    const results = await Promise.all(plans.map(pl => apiRaw(`mock_exams?id=eq.${pl.id}`, 'PATCH', { item_config: cfgFor(pl) })));
     const failed = results.filter(r => !r.ok).length;
     if (failed) { showToast(`❌ 항목 설정 저장 실패 (${failed}개 반)`); refreshMockGroupInfo(); return; }
     currentMockItemConfig = normalizeItemConfig({ items }, DEFAULT_MOCK_ITEM_CONFIG);
+    currentMockTotalCut = totalCut;
     _itemCfgAdopted.mock = null;
     renderMockItemConfigEditor();
     const base = mockScoreCache[examId] ? JSON.parse(JSON.stringify(mockScoreCache[examId])) : {};
@@ -6701,7 +6788,7 @@ function renderMockScoreHeader() {
   if (!header) return;
   header.innerHTML =
     `<span>이름</span>` +
-    `<span style="text-align:center">총점<br><small style="font-weight:400">/${totalMax}</small></span>` +
+    `<span style="text-align:center">총점<br><small style="font-weight:400">/${totalMax}</small>${currentMockTotalCut !== null ? `<br><small class="mock-total-cut-head" title="총점 커트라인">커트 ${currentMockTotalCut}</small>` : ''}</span>` +
     `<span style="text-align:center">미응시</span>` +
     items.map(it => `<span style="text-align:center">${escapeHtml(it.label) || '-'}<br><small style="font-weight:400">/${it.max ?? ''}</small></span>`).join('') +
     `<span style="text-align:center">메모</span>`;
@@ -6736,7 +6823,7 @@ function renderMockInputs(classId, examId, scoreMap) {
     const absent = !!sc.absent;
     return `<div class="mock-input-row${absent ? ' absent-on' : ''}" data-student-id="${st.id}" data-student-name="${escapeAttr(st.name)}">
       <span class="student-name">${escapeHtml(st.name)}<span class="autosave-st"></span></span>
-      <span class="total-cell">${absent ? '미응시' : total}</span>
+      <span class="total-cell${!absent && isBelowCut(total, currentMockTotalCut) ? ' below-cut' : ''}"${currentMockTotalCut !== null ? ` title="총점 커트 ${currentMockTotalCut}점"` : ''}>${absent ? '미응시' : total}</span>
       <input type="checkbox" class="inp-mock-absent" ${absent ? 'checked' : ''} title="봐야 했는데 안 본 학생" onchange="onMockAbsentToggle(this)">
       ${itemInputs}
       <input type="text" class="mock-memo" value="${escapeAttr(sc.memo ?? '')}" placeholder="" oninput="mockDirty=true">
@@ -6769,11 +6856,7 @@ function applyMockAbsentState(row, absent, clear) {
     if (absent && clear) { inp.value = ''; inp.classList.remove('below-cut'); }
     if (absent) syncRetestVisibility(inp);  // 미응시는 재시험 대상 판정에서 제외
   });
-  const cell = row.querySelector('.total-cell');
-  if (!cell) return;
-  cell.textContent = absent
-    ? '미응시'
-    : sumScores(Array.from(row.querySelectorAll('.inp-mock-item')).map(i => i.value));
+  paintMockTotal(row);
 }
 
 function onMockAbsentToggle(inputEl) {
@@ -6824,8 +6907,7 @@ function onMockScoreInput(inputEl) {
   syncRetestVisibility(inputEl);
   const row = inputEl.closest('.mock-input-row');
   if (!row) return;
-  const cell = row.querySelector('.total-cell');
-  if (cell) cell.textContent = sumScores(Array.from(row.querySelectorAll('.inp-mock-item')).map(i => i.value));
+  paintMockTotal(row);
   updateMockVisibilityInfo();
 }
 
