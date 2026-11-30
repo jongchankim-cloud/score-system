@@ -23,6 +23,9 @@
 // v21 (2026-11-22): week_results(주차 채점 결과 글 — 단어·해석 / 객관식·어법·서술형) 허용 목록 추가.
 //     스키마: supabase/week-results.sql. 관리자 화면 점수 입력 탭 '채점 결과 (GPT 글)'이 조회·업서트·삭제한다.
 // v22 (2026-11-23): week_papers(문제지·답지 docx에서 꺼낸 문항별 본문) 허용 목록 추가. 스키마: supabase/week-papers.sql.
+// v23 (2026-11-30): 보관함 정리 — ① 주차 문제지를 학생 파일마다 붙이지 않고 주차에 한 번만 w{주차id}/paper.pdf 로 둔다
+//     (경로 허용, list 결과에 papers, 주차 폴더 remove 때 함께 삭제) ② 용량 집계 rpc/report_storage_usage(POST) 허용.
+//     스키마: supabase/report-storage-cleanup.sql
 
 const SUPABASE_URL = Deno.env.get("SB_URL")!;
 const SERVICE_ROLE = Deno.env.get("SB_SERVICE_ROLE")!;
@@ -49,7 +52,10 @@ const READ_ONLY_TABLES = new Set(["data_history"]);
 
 // 모의고사 분석지 보관함 (v16)
 const REPORT_BUCKET = "mock-reports";
-const REPORT_PATH_RE = /^w?\d+\/\d+\.pdf$/;   // {시험id}/{학생id}.pdf · w{주차id}/{학생id}.pdf (v19)
+// {시험id}/{학생id}.pdf · w{주차id}/{학생id}.pdf (v19) · w{주차id}/paper.pdf 주차 문제지 (v23)
+const REPORT_PATH_RE = /^(?:\d+\/\d+|w\d+\/(?:\d+|paper))\.pdf$/;
+// PostgREST rpc 중 부를 수 있는 함수 (v23). 표 허용 목록과 따로 둔다.
+const ALLOWED_RPC = new Set(["report_storage_usage"]);
 const REPORT_PREVIEW_SEC = 300; // 관리자 미리보기 링크 유효 시간
 
 const CORS = {
@@ -110,7 +116,10 @@ async function listExamReports(folder: number | string) {
       updated_at: o.updated_at || o.created_at || null,
       size: o.metadata?.size ?? null,
     }));
-  return { status: 200, data: files };
+  // 주차 문제지 (v23) — 학생 목록과 섞이지 않게 따로 돌려준다
+  const p = r.data.find((o: any) => o.name === "paper.pdf");
+  const paper = p ? { updated_at: p.updated_at || p.created_at || null, size: p.metadata?.size ?? null } : null;
+  return { status: 200, data: files, paper };
 }
 
 async function handleStorage(s: any): Promise<Response> {
@@ -124,12 +133,14 @@ async function handleStorage(s: any): Promise<Response> {
     const folders = [...ids.map(String), ...wids.map((n: number) => `w${n}`)];
     if (!folders.length || folders.length > 50) return jres({ error: "bad_exam_ids" }, 400);
     const out: Record<string, unknown> = {};
+    const papers: Record<string, unknown> = {};
     for (const f of folders) {
-      const r = await listExamReports(f);
+      const r: any = await listExamReports(f);
       if (r.status >= 400) return jres({ error: "storage_error", detail: r.data }, r.status);
       out[f] = r.data;
+      if (r.paper) papers[f] = r.paper;
     }
-    return jres({ files: out });
+    return jres({ files: out, papers });
   }
 
   // 업로드용 서명 주소 (같은 경로가 있으면 덮어쓴다)
@@ -163,9 +174,10 @@ async function handleStorage(s: any): Promise<Response> {
       const id = Number(isWeek ? s.week_id : s.exam_id);
       if (!Number.isInteger(id) || id <= 0) return jres({ error: "bad_exam_id" }, 400);
       const folder = isWeek ? `w${id}` : String(id);
-      const r = await listExamReports(folder);
+      const r: any = await listExamReports(folder);
       if (r.status >= 400) return jres({ error: "storage_error", detail: r.data }, r.status);
       paths = (r.data as any[]).map((f) => `${folder}/${f.student_id}.pdf`);
+      if (r.paper) paths.push(`${folder}/paper.pdf`);   // 주차 문제지도 함께 (v23)
     } else {
       if (!Array.isArray(s.paths) || !s.paths.length || s.paths.length > 500 || s.paths.some(badPath)) {
         return jres({ error: "bad_path" }, 400);
@@ -225,7 +237,15 @@ Deno.serve(async (req) => {
   }
 
   const table = tableOf(path);
-  if (!ALLOWED_TABLES.has(table)) {
+  // rpc/<함수> — 허용한 함수만, 읽기 전용 집계라 POST만 (v23)
+  if (table === "rpc") {
+    const fn = (path.split("?")[0].split("/")[1] || "").trim();
+    if (!ALLOWED_RPC.has(fn) || method.toUpperCase() !== "POST") {
+      return new Response(JSON.stringify({ error: "rpc_not_allowed", fn }), {
+        status: 403, headers: { ...CORS, "Content-Type": "application/json" },
+      });
+    }
+  } else if (!ALLOWED_TABLES.has(table)) {
     return new Response(JSON.stringify({ error: "table_not_allowed", table }), {
       status: 403, headers: { ...CORS, "Content-Type": "application/json" },
     });

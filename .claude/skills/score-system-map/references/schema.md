@@ -64,6 +64,14 @@
 - 파일은 분석지와 같은 비공개 보관함 `mock-reports`의 `w{weeks.id}/{students.id}.pdf`. admin-api v19가 `w` 경로를 허용하고
   storage `list`에 `week_ids`(결과 키 'w{id}'), `remove`에 `week_id`를 받는다. parent-login은 공개된 본인 반 주차 중 파일이 있는 것을
   `weekReports`(주차 id 목록)로 알려 주고 `GET ?report=w<주차id>`로 5분짜리 링크를 준다. `deleteWeek`는 그 주차 파일도 지운다(실패 무시).
+- **주차 문제지 (2026-11-30)**: 예전엔 학생 파일마다 맨 뒤에 붙였으나(학생 수만큼 중복 저장) 이제 주차에 한 개 `w{weeks.id}/paper.pdf`.
+  학생 파일의 분석지 문제 번호에는 성적 화면 주소 `/?qp=w<주차id>&p=<쪽>` URI 링크(admin `wtPaperLink`, 업로드한 관리자 화면의 origin)를 단다.
+  index.html `openPendingPaper`가 로그인 뒤 parent-login `GET ?report=w<id>&part=paper`로 5분 링크를 받아 `#page=`로 연다.
+  parent-login은 `weekPaperPdfs`(주차 id 목록)도 보내 '문제지 보기' 버튼을 띄운다. admin-api v23: 경로 허용, list 결과 `papers`, 주차 폴더 remove 때 함께 삭제.
+  11-30 이전에 올린 학생 파일은 문제지가 그대로 붙어 있다(다시 올리면 새 방식).
+- **보관함 용량 · 정리 (2026-11-30, `supabase/report-storage-cleanup.sql`)**: DB 함수 `report_storage_usage()`(security definer, service_role만)가
+  storage.objects를 버킷·폴더별 `{bucket, folder, files, bytes, newest}`로 센다. admin-api v23이 `rpc/report_storage_usage`(POST)만 허용.
+  관리자 '반 관리' 탭 맨 아래 칸이 폴더(시험) 단위로 골라 `remove exam_id|week_id`로 지운다. 공개 스위치·점수·채점 결과 글은 건드리지 않는다.
 - 스캔 쪽 → 학생 맞추기는 Edge Function `name-reader`(supabase/functions/name-reader, verify_jwt true, 관리자 비밀번호 확인): 쪽 윗부분 사진 ≤10장 + 반 명단 `{id,name}`을 Gemini(`GEMINI_API_KEY`, counsel-draft와 같은 키)에 보내 `{page, read, student_id|null, confidence}`를 돌려준다. 명단 밖 번호는 버리고 빠진 쪽은 low. DB에는 아무것도 쓰지 않는다.
 
 ## 주차 채점 결과 글 (2026-11-22, `supabase/week-results.sql`)

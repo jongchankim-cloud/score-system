@@ -9,6 +9,8 @@
 //  DELETE               → 쿠키 삭제 (로그아웃)
 //  GET ?report=<시험id> (쿠키) → 공개된 본인 모의고사 분석지 PDF의 5분짜리 서명 링크 { url }
 //  GET ?report=w<주차id> (쿠키) → 공개된 본인 주차 시험지(스캔 PDF)의 5분짜리 서명 링크 { url } (2026-11-22)
+//  GET ?report=w<주차id>&part=paper (쿠키) → 공개된 이 반 주차 문제지(w<주차id>/paper.pdf, 주차에 한 개)의 서명 링크 { url } (2026-11-30)
+//                                  학생 시험지 안의 문제 번호 링크가 성적 화면(/?qp=w<주차id>&p=<쪽>)을 거쳐 여기로 온다
 //  GET ?result=w<주차id> (쿠키) → 공개된 본인 주차 채점 결과 글 { results: { vocab?, omr? }, explain? } (2026-11-22, supabase/week-results.sql)
 //                                  explain: 그 주차 문제지·답지(docx)의 해석 구문 해설 { 문장 번호: 본문 조각 } (2026-11-23)
 //  GET ?paper=w<주차id>&k=<종류>&n=<번호> (쿠키) → 공개된 주차 문제지(docx에서 꺼낸 본문)에서 그 문항의 문제·지문·해설 { key, q, p, a } (2026-11-23, supabase/week-papers.sql)
@@ -198,17 +200,22 @@ async function publishedReportExamIds(student: any): Promise<number[]> {
 // 학부모 화면에 '시험지 보기' 버튼을 띄울 주차 id 목록 (2026-11-22, supabase/week-tests.sql).
 // 조교가 '학부모에게 공개'(weeks.report_published)를 켠 이 반 주차 중 이 학생 파일(w{주차id}/{학생id}.pdf)이 있는 것만.
 // 컬럼이 아직 없거나 오류가 나도 로그인은 그대로 되도록 빈 목록으로 넘긴다.
-async function publishedWeekReportIds(student: any): Promise<number[]> {
+// 2026-11-30: 주차 문제지(w<id>/paper.pdf)도 같은 서명 요청으로 확인해 paperPdfs로 함께 돌려준다 ('문제지 보기' 버튼).
+async function publishedWeekFiles(student: any): Promise<{ reports: number[]; paperPdfs: number[] }> {
   try {
     const pub = await rest(
       `weeks?class_id=eq.${student.class_id}&report_published=is.true&select=id`,
     );
-    if (!Array.isArray(pub) || !pub.length) return [];
-    const paths = pub.map((w: any) => `w${w.id}/${student.id}.pdf`);
+    if (!Array.isArray(pub) || !pub.length) return { reports: [], paperPdfs: [] };
+    const ids: number[] = pub.map((w: any) => w.id);
+    const paths = [...ids.map((id) => `w${id}/${student.id}.pdf`), ...ids.map((id) => `w${id}/paper.pdf`)];
     const signed = await signReports(paths, 60);
-    return pub.map((w: any) => w.id).filter((id: number) => signed[`w${id}/${student.id}.pdf`]);
+    return {
+      reports: ids.filter((id) => signed[`w${id}/${student.id}.pdf`]),
+      paperPdfs: ids.filter((id) => signed[`w${id}/paper.pdf`]),
+    };
   } catch {
-    return [];
+    return { reports: [], paperPdfs: [] };
   }
 }
 
@@ -335,6 +342,7 @@ async function loadStudentData(student: any) {
     }
   }
 
+  const weekFiles = await publishedWeekFiles(student);
   return {
     student: { id: student.id, name: student.name, class_id: student.class_id, classes: student.classes },
     weeks,
@@ -346,7 +354,8 @@ async function loadStudentData(student: any) {
     mockRankScores,
     mockGroupExamMap,
     mockReports: await publishedReportExamIds(student),
-    weekReports: await publishedWeekReportIds(student),
+    weekReports: weekFiles.reports,
+    weekPaperPdfs: weekFiles.paperPdfs,
     weekResults: await publishedWeekResults(student),
     weekPapers: await publishedWeekPaperIds(student),
   };
@@ -439,7 +448,8 @@ Deno.serve(async (req) => {
         `weeks?id=eq.${weekId}&class_id=eq.${st.class_id}&report_published=is.true&select=id`,
       );
       if (!Array.isArray(wk) || !wk.length) return json({ error: "report_not_found" }, 404);
-      const path = `w${weekId}/${st.id}.pdf`;
+      // 주차 문제지: 반 전체가 같은 파일 한 개 (2026-11-30)
+      const path = new URL(req.url).searchParams.get("part") === "paper" ? `w${weekId}/paper.pdf` : `w${weekId}/${st.id}.pdf`;
       const signed = await signReports([path], REPORT_LINK_SEC);
       if (!signed[path]) return json({ error: "report_not_found" }, 404);
       return json({ url: signed[path] });

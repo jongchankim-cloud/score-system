@@ -361,6 +361,15 @@
   .mrep-warn { color:var(--orange); font-weight:600; }
   .mrep-muted { color:var(--gray); }
   .mrep-progress { font-size:12px; color:var(--navy); margin-top:8px; }
+  /* 보관함 용량 · 정리 (반 관리 탭) */
+  .stg-bar { height:12px; border-radius:6px; background:var(--light-gray); overflow:hidden; margin:6px 0 4px; }
+  .stg-bar > div { height:100%; border-radius:6px; }
+  .stg-tools { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin:12px 0 8px; font-size:12px; color:var(--navy); }
+  .stg-tools select { font-size:12px; padding:5px 8px; }
+  .stg-list { max-height:420px; overflow-y:auto; border:1px solid var(--light-gray); border-radius:8px; }
+  .stg-list .data-table td { padding:6px 10px; font-size:12px; }
+  .stg-list tr.stg-sel td { background:var(--red-light); }
+  .stg-foot { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-top:10px; font-size:13px; color:var(--navy); }
   .mrep-fill { display:block; font-size:12px; color:var(--navy); margin:4px 0 8px; cursor:pointer; }
   .mrep-result { font-size:12px; line-height:1.7; background:var(--cream); border:1px solid var(--border); border-radius:8px; padding:8px 12px; margin-bottom:10px; }
   .mrep-preview { margin-top:12px; border:1px solid var(--border); border-radius:10px; padding:10px; background:var(--white); }
@@ -929,6 +938,16 @@
         <div id="class-list"><div class="mini-loading"><span class="spinner-sm"></span>불러오는 중...</div></div>
       </div>
     </div>
+    <!-- 분석지·시험지 보관함 용량 · 정리 (2026-11-30). 함수: '// ── 보관함 용량 · 정리' 블록 -->
+    <div class="section-card">
+      <div class="section-head">
+        <h3>분석지·시험지 보관함 (용량 · 정리)</h3>
+        <button class="btn btn-light btn-sm" onclick="loadStorageUsage()">새로 고침</button>
+      </div>
+      <div class="section-body">
+        <div id="storage-usage"><div class="mini-loading"><span class="spinner-sm"></span>불러오는 중...</div></div>
+      </div>
+    </div>
   </div>
 
 </div>
@@ -1469,7 +1488,7 @@ function switchTab(tabId) {
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
   document.getElementById(tabId).classList.add('active');
   event.target.classList.add('active');
-  if (tabId === 'tab-class') loadClassList();
+  if (tabId === 'tab-class') { loadClassList(); loadStorageUsage(); }
   if (tabId === 'tab-memo') loadMemos();
   if (tabId === 'tab-clinic-schedule') loadClinicSchedule(false);
   if (tabId === 'tab-student') refreshWithdrawnCard();
@@ -7323,7 +7342,8 @@ async function loadWeekTestPanel() {
   const students = (studentCache[classId] || []).map(s => ({ id: s.id, name: s.name }));
   const fileInfo = {};
   (listRes.data.files[`w${weekId}`] || []).forEach(f => { fileInfo[`w${weekId}/${f.student_id}.pdf`] = f; });
-  _wtCtx = { weekId, classId, students, fileInfo, published: wk[0].report_published === true };
+  // 주차 문제지 w{id}/paper.pdf (2026-11-30, admin-api v23부터 papers로 온다)
+  _wtCtx = { weekId, classId, students, fileInfo, published: wk[0].report_published === true, paper: listRes.data.papers?.[`w${weekId}`] || null };
   document.getElementById('week-test-drop').style.display = '';
   renderWeekTestStatus();
   if (_wtDoc) renderWeekTestReview();
@@ -7358,11 +7378,13 @@ function renderWeekTestStatus() {
       </div>
       <div class="mrep-actions">
         ${have.length ? `<button class="btn btn-light btn-sm" onclick="toggleWeekTestList()">${_wtListOpen ? '목록 접기' : '학생별 목록'}</button>` : ''}
-        ${have.length ? `<button class="btn btn-danger btn-sm" onclick="deleteAllWeekTests()">모두 삭제</button>` : ''}
+        ${have.length || ctx.paper ? `<button class="btn btn-danger btn-sm" onclick="deleteAllWeekTests()">모두 삭제</button>` : ''}
         ${pubBtn}
       </div>
     </div>
     ${_wtListOpen && have.length ? `<div class="mrep-list"><table class="data-table"><tbody>${rows}</tbody></table></div>` : ''}
+    ${ctx.paper ? `<div class="mrep-summary" style="font-size:12px"><div>문제지 <span class="mrep-ok">올림</span> <span class="mrep-muted">${ctx.paper.updated_at ? escapeHtml(new Date(ctx.paper.updated_at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })) : ''} · ${mrepSize(ctx.paper.size)} · 반 전체가 같이 보는 한 개</span></div>
+      <div class="mrep-actions"><button class="btn btn-light btn-sm" onclick="openStoredWeekTest('w${ctx.weekId}/paper.pdf')">보기</button> <button class="btn btn-danger btn-sm" onclick="deleteWeekTestPaper()">삭제</button></div></div>` : ''}
     <div class="mrep-note">올리기만 해서는 학부모에게 보이지 않아요. 검수 후 '학부모에게 공개'를 누르면 이 주차 점수 화면에 '시험지 보기' 버튼이 생깁니다.</div>`;
 }
 
@@ -7403,12 +7425,23 @@ async function deleteAllWeekTests() {
   const ctx = _wtCtx;
   if (!ctx || _wtBusy) return;
   const have = ctx.students.filter(st => ctx.fileInfo[wtPathOf(st.id, ctx)]).length;
-  if (!have) return;
-  if (!confirm(`이 주차에 올라간 시험지 ${have}명을 모두 삭제할까요?\n학부모 화면의 '시험지 보기'도 사라지고, 되돌릴 수 없어요.`)) return;
+  if (!have && !ctx.paper) return;
+  if (!confirm(`이 주차에 올라간 시험지 ${have}명${ctx.paper ? '과 문제지' : ''}를 모두 삭제할까요?\n학부모 화면의 '시험지 보기'도 사라지고, 되돌릴 수 없어요.`)) return;
   const r = await reportStorage({ op: 'remove', week_id: ctx.weekId }).catch(() => null);
   if (!r?.ok) { showToast('❌ 시험지를 삭제하지 못했어요. 다시 시도해 주세요.', 4000); return; }
   showToast(`🗑 시험지 ${r.data?.removed ?? have}개를 삭제했어요.`);
   _wtLastResult = null;
+  loadWeekTestPanel();
+}
+
+// 주차 문제지만 지운다 — 학생 시험지의 문제 번호 링크는 '문제지를 찾을 수 없어요'로 바뀐다
+async function deleteWeekTestPaper() {
+  const ctx = _wtCtx;
+  if (!ctx?.paper || _wtBusy) return;
+  if (!confirm('이 주차 문제지를 삭제할까요?\n학생 시험지에서 문제 번호를 눌러도 문제지가 열리지 않게 되고, 성적 화면의 \'문제지 보기\'도 사라져요.')) return;
+  const r = await reportStorage({ op: 'remove', paths: [`w${ctx.weekId}/paper.pdf`] }).catch(() => null);
+  if (!r?.ok) { showToast('❌ 문제지를 삭제하지 못했어요.'); return; }
+  showToast('🗑 문제지를 삭제했어요.');
   loadWeekTestPanel();
 }
 
@@ -8063,7 +8096,10 @@ function wtExpectedQuestions(doc) {
   return set;
 }
 
-// ── 문제지 (선택): 분석지의 문제 번호를 누르면 이동할 쪽. 학생별 파일 맨 뒤에 붙는다.
+// ── 문제지 (선택): 분석지의 문제 번호를 누르면 열릴 쪽.
+// 2026-11-30: 예전엔 학생별 파일 맨 뒤에 붙여 학생 수만큼 같은 문제지가 저장됐다(보관함 1GB가 한 학기를 못 버팀).
+// 이제 주차에 한 번만 w{주차id}/paper.pdf 로 올리고, 학생 파일의 문제 번호에는 성적 화면 주소(/?qp=w주차id&p=쪽)
+// 링크를 단다 — 성적 화면이 로그인을 확인한 뒤 문제지를 그 쪽으로 연다(parent-login ?report=w..&part=paper).
 function wtParseQs(text) {
   const out = [];
   String(text || '').split(/[,\s]+/).forEach(part => {
@@ -8172,7 +8208,7 @@ function removeWeekTestQuestionPaper() {
 function wtQuestionPaperHtml(doc) {
   const qp = doc.qp;
   const busy = _wtBusy || doc.reading;
-  if (!qp) return `<div class="wt-qp"><strong>문제지 (선택)</strong> <span class="mrep-muted">분석지의 문제 번호를 누르면 그 문제가 있는 쪽으로 이동하게 해요. 문제지는 학생별 파일 맨 뒤에 붙어요.</span>
+  if (!qp) return `<div class="wt-qp"><strong>문제지 (선택)</strong> <span class="mrep-muted">분석지의 문제 번호를 누르면 그 문제가 있는 쪽이 열리게 해요. 문제지는 이 주차에 한 번만 올라가요(학생 파일에 붙이지 않음).</span>
     ${busy ? '' : `<label class="btn btn-light btn-sm" style="cursor:pointer;margin-left:6px">문제지 PDF 넣기<input type="file" class="wt-qp-file" accept="application/pdf,.pdf" style="display:none" onchange="addWeekTestQuestionPaper(this.files)"></label>`}</div>`;
   const expected = [...wtExpectedQuestions(doc)].sort((a, b) => a - b);
   const missing = expected.filter(q => !qp.map[q]);
@@ -8181,7 +8217,7 @@ function wtQuestionPaperHtml(doc) {
       <td style="white-space:nowrap">${n}쪽</td>
       <td><input type="text" value="${escapeAttr(wtFormatQs(qp.qs[n - 1] || []))}" placeholder="예: 1-3, 5" onchange="setWeekTestQs(${n}, this.value)" ${busy ? 'disabled' : ''}></td>
     </tr>`).join('');
-  return `<div class="wt-qp"><div class="mrep-summary" style="margin:0 0 6px"><div><strong>문제지</strong> ${escapeHtml(qp.name)} · ${qp.count}쪽 — 학생별 파일 맨 뒤에 붙고, 분석지의 문제 번호를 누르면 아래 쪽으로 이동해요.<br>
+  return `<div class="wt-qp"><div class="mrep-summary" style="margin:0 0 6px"><div><strong>문제지</strong> ${escapeHtml(qp.name)} · ${qp.count}쪽 — 이 주차에 한 번만 올라가고, 분석지의 문제 번호를 누르면 아래 쪽이 열려요.<br>
       <span class="mrep-muted">${qp.auto ? '쪽마다 문항 번호를 자동으로 찾았어요. 맞는지 확인하고, 틀리면 고쳐 주세요.' : '문제지에서 문항 번호를 글자로 찾지 못했어요(스캔본). 쪽마다 들어 있는 문항 번호를 적어 주세요.'}</span>
       ${expected.length ? `<br><span class="${missing.length ? 'mrep-warn' : 'mrep-ok'}">분석지 문제 번호 ${expected.length}개 중 ${expected.length - missing.length}개 연결${missing.length ? ` · 연결 안 됨: ${missing.join(', ')} — 그 번호가 있는 쪽 칸에 적어 주세요` : ''}</span>` : ''}</div>
       <div class="mrep-actions">${busy ? '' : `<button class="btn btn-light btn-sm" onclick="removeWeekTestQuestionPaper()">문제지 빼기</button>`}</div></div>
@@ -8225,7 +8261,27 @@ function wtAddLinks(out, page, links) {
   const existing = page.node.Annots();
   if (existing) refs.forEach(r => existing.push(r)); else page.node.set(PDFName.of('Annots'), ctx.obj(refs));
 }
-async function buildWeekTestStudentPdf(pages, srcOf, qp) {
+// 문제 번호 → 성적 화면 주소. 성적 화면(index.html)이 로그인을 확인하고 문제지(w주차id/paper.pdf)를 그 쪽으로 연다.
+// 관리자 화면과 성적 화면은 같은 사이트에 있으므로 지금 주소(origin)를 쓴다 — 미리보기 주소에서 올리면 링크도 그 주소가 된다.
+function wtPaperLink(weekId, pageNo) { return `${location.origin}/?qp=w${weekId}&p=${pageNo}`; }
+function wtAddUriLinks(out, page, links) {
+  const { PDFName, PDFString } = PDFLib;
+  const ctx = out.context;
+  const refs = links.map(l => ctx.register(ctx.obj({ Type: 'Annot', Subtype: 'Link', Rect: l.rect.map(v => Math.round(v * 100) / 100), Border: [0, 0, 0],
+    A: ctx.obj({ Type: 'Action', S: 'URI', URI: PDFString.of(l.uri) }) })));
+  const existing = page.node.Annots();
+  if (existing) refs.forEach(r => existing.push(r)); else page.node.set(PDFName.of('Annots'), ctx.obj(refs));
+}
+// 주차 문제지 한 개 (paper.pdf). 글자 PDF·가벼운 파일은 그대로, 무거운 스캔은 다시 그려 줄인다.
+async function buildWeekTestPaperPdf(qp, src) {
+  const out = await PDFLib.PDFDocument.create();
+  const all = Array.from({ length: qp.count }, (_, k) => k + 1);
+  if (wtShouldRaster(qp)) { for (const n of all) await wtRasterPage(out, qp.pdf, n); }
+  else (await out.copyPages(src, all.map(n => n - 1))).forEach(pg => out.addPage(pg));
+  return new Blob([await out.save()], { type: 'application/pdf' });
+}
+// qp: 문제지(쪽 번호 연결표 map), paperWeekId: 링크가 가리킬 주차(다른 반 학생은 그 반 주차)
+async function buildWeekTestStudentPdf(pages, srcOf, qp, paperWeekId) {
   const out = await PDFLib.PDFDocument.create();
   const placed = [];   // [{ file, pno, page }]
   const addRun = async (file, pnos) => {
@@ -8242,16 +8298,16 @@ async function buildWeekTestStudentPdf(pages, srcOf, qp) {
     await addRun(pages[i].file, pages.slice(i, j).map(p => p.pno));
     i = j;
   }
-  if (qp) await addRun(qp, Array.from({ length: qp.count }, (_, k) => k + 1));
-  const qTarget = q => { const n = qp?.map?.[q]; return n ? placed.find(x => x.file === qp && x.pno === n)?.page : null; };
   for (const x of placed) {
-    if (x.file === qp) continue;
     const info = x.file.hasText ? x.file.pageInfo?.[x.pno] : null;
     if (!info) continue;
     const links = [];
     info.links.forEach(l => { const t = placed.find(y => y.file === x.file && y.pno === l.to); if (t) links.push({ rect: l.rect, page: t.page }); });
-    if (qp) wtQuestionRects(info).forEach(r => { const t = qTarget(r.q); if (t) links.push({ rect: r.rect, page: t }); });
     if (links.length) wtAddLinks(out, x.page, links);
+    // 문제 번호 → 주차 문제지 그 쪽 (파일 밖 링크)
+    const uris = [];
+    if (qp && paperWeekId) wtQuestionRects(info).forEach(r => { const n = qp.map?.[r.q]; if (n) uris.push({ rect: r.rect, uri: wtPaperLink(paperWeekId, n) }); });
+    if (uris.length) wtAddUriLinks(out, x.page, uris);
   }
   return new Blob([await out.save()], { type: 'application/pdf' });
 }
@@ -8297,7 +8353,7 @@ async function uploadWeekTests() {
   if (!confirm(`학생 ${segs.length}명의 시험지를 올릴까요?` +
     (overwrite ? `\n이미 올라간 ${overwrite}명은 새 파일로 바뀝니다.` : '') +
     (extras.length ? `\n다른 반 학생 ${extras.length}명(${extras.map(x => `${x.name}→${x.className}`).join(', ')})은 그 반 주차로 올라가요. 그 반에서 '학부모에게 공개'를 켜야 보여요.` : '') +
-    (doc.qp ? `\n문제지 ${doc.qp.count}쪽이 학생마다 맨 뒤에 붙어요.` : '') +
+    (doc.qp ? `\n문제지 ${doc.qp.count}쪽은 이 주차에 한 번만 올라가고, 분석지 문제 번호를 누르면 열려요.` : '') +
     `\n\n올리기만 해서는 학부모에게 보이지 않아요. (공개는 따로)`)) return;
   _wtBusy = true;
   document.getElementById('week-test-upload-btn')?.setAttribute('disabled', '');
@@ -8305,7 +8361,7 @@ async function uploadWeekTests() {
   document.querySelectorAll('#week-test-review select, #week-test-review input, #week-test-review button').forEach(el => { el.disabled = true; });
   const progress = document.getElementById('week-test-progress');
   const failed = [];
-  let done = 0, doneExtra = 0, bytesTotal = 0;
+  let done = 0, doneExtra = 0, bytesTotal = 0, fatal = null;
   try {
     const srcOf = new Map();
     for (const f of doc.qp ? [...doc.files, doc.qp] : doc.files) {
@@ -8313,11 +8369,26 @@ async function uploadWeekTests() {
       wtStripLinks(src);   // 원래 링크는 떼고 학생 파일 안에서 다시 단다
       srcOf.set(f, src);
     }
+    // 문제지는 학생 파일보다 먼저, 주차마다 한 번 (다른 반 학생이 있으면 그 반 주차에도). 실패하면 학생 파일의 문제 번호 링크가
+    // 열 곳이 없으므로 아무것도 올리지 않고 멈춘다.
+    if (doc.qp) {
+      if (progress) progress.innerHTML = '<span class="spinner-sm"></span>문제지 올리는 중...';
+      const paperBlob = await buildWeekTestPaperPdf(doc.qp, srcOf.get(doc.qp));
+      if (paperBlob.size > 10 * 1024 * 1024) throw new Error(`문제지가 10MB를 넘어요 (${mrepSize(paperBlob.size)})`);
+      const weekIds = [...new Set(segs.map(sg => wtPathOf(sg.sid, ctx).split('/')[0]))];
+      for (const w of weekIds) {
+        const sign = await reportStorage({ op: 'sign_upload', path: `${w}/paper.pdf` });
+        if (!sign.ok || !sign.data?.url) throw new Error('문제지 서명 주소 실패 ' + sign.status);
+        const put = await putMockReport(sign.data.url, paperBlob);
+        if (!put.ok) throw new Error('문제지 업로드 실패 ' + put.status);
+      }
+      bytesTotal += paperBlob.size * weekIds.length;
+    }
     for (const sg of segs) {
       const st = wtStudent(sg.sid, ctx);
       if (progress) progress.innerHTML = `<span class="spinner-sm"></span>올리는 중... ${done + failed.length + 1} / ${segs.length} (${escapeHtml(st.name)})`;
       try {
-        const blob = await buildWeekTestStudentPdf(sg.pages, srcOf, doc.qp);
+        const blob = await buildWeekTestStudentPdf(sg.pages, srcOf, doc.qp, wtPathOf(st.id, ctx).split('/')[0].slice(1));
         if (blob.size > 10 * 1024 * 1024) throw new Error(`파일이 10MB를 넘어요 (${mrepSize(blob.size)})`);
         const sign = await reportStorage({ op: 'sign_upload', path: wtPathOf(st.id, ctx) });
         if (!sign.ok || !sign.data?.url) throw new Error('서명 주소 실패 ' + sign.status);
@@ -8331,14 +8402,23 @@ async function uploadWeekTests() {
       }
     }
   } catch (e) {
-    showToast('❌ PDF를 나누지 못했어요: ' + (e.message || e), 4000);
+    fatal = e.message || String(e);
     console.error('uploadWeekTests 실패:', e);
   } finally {
     _wtBusy = false;
   }
+  // 문제지를 못 올렸거나 PDF를 못 나눴으면 학생 파일도 (전부 또는 일부) 안 올라갔다 — 검토 표는 그대로 두고 다시 올리게 한다
+  if (fatal) {
+    _wtLastResult = { weekId: ctx.weekId, html: `<span class="mrep-warn">❌ 올리지 못했어요: ${escapeHtml(fatal)}</span>${done ? ` (그 전에 ${done}명은 올라감)` : ''} — 다시 '올리기'를 눌러 주세요.` };
+    doc.lastFail = failed;
+    renderWeekTestReview();
+    showToast('❌ 올리지 못했어요: ' + fatal, 4500);
+    loadWeekTestPanel();
+    return;
+  }
   _wtLastResult = { weekId: ctx.weekId, html: (failed.length
     ? `<span class="mrep-warn">❌ 시험지 ${failed.length}명 실패</span> (${failed.map(n => escapeHtml(n)).join(', ')}) · ${done}명 올림`
-    : `<span class="mrep-ok">✅ 시험지 ${done}명 올림</span> (${mrepSize(bytesTotal)})`)
+    : `<span class="mrep-ok">✅ 시험지 ${done}명 올림${doc.qp ? ' + 문제지 1개' : ''}</span> (${mrepSize(bytesTotal)})`)
     + (doneExtra ? ` · <span class="mrep-muted">그중 다른 반 ${doneExtra}명은 그 반 주차에 올림(그 반에서 공개해야 보여요)</span>` : '') };
   if (failed.length) { doc.lastFail = failed; renderWeekTestReview(); }
   else clearWeekTestReview();
@@ -10615,6 +10695,184 @@ function mockReportScoreSummary(sc) {
   if (sc.kept.length) html += `<br><span class="mrep-muted">기존 점수 유지: ${sc.kept.map(n => escapeHtml(n)).join(', ')}</span>`;
   if (sc.skipped.length) html += `<br><span class="mrep-muted">점수 안 넣음: ${sc.skipped.map(n => escapeHtml(n)).join(', ')}</span>`;
   return html;
+}
+
+// ── 보관함 용량 · 정리 (반 관리 탭, 2026-11-30) ──────────────────
+// 분석지·시험지 PDF는 비공개 보관함 'mock-reports'에 시험 단위 폴더로 쌓인다:
+//   '{mock_exams.id}' 모의고사 분석지 · 'w{weeks.id}' 주차 시험지(+ paper.pdf 주차 문제지)
+// Supabase 무료 플랜의 파일 저장 한도는 보관함 전체 합쳐 1GB라, 오래된 시험 폴더를 골라 통째로 지우게 한다.
+// - 용량은 DB 함수 report_storage_usage(supabase/report-storage-cleanup.sql)가 storage.objects를 한 번에 센다.
+// - 지우기는 기존 보관함 작업(remove exam_id / week_id)으로 폴더째 — 점수·채점 결과 글·공개 스위치는 건드리지 않는다
+//   (주차 공개 스위치는 채점 결과 글도 함께 쓰므로 끄면 안 된다). 파일이 없어지면 학부모 화면 버튼은 저절로 사라진다.
+// - 시험·주차가 이미 지워진 폴더(남은 파일)도 보여 준다.
+const STORAGE_LIMIT_BYTES = 1024 * 1024 * 1024;   // 무료 플랜 1GB
+let _stg = null;          // { rows:[{key, kind, id, files, bytes, newest, label, className, at, published, gone}], reportBytes, otherBytes }
+let _stgSel = new Set();  // 고른 폴더 key ('123' · 'w45')
+let _stgSeq = 0, _stgBusy = false, _stgMonths = 3;
+
+function stgFolderKind(folder) {
+  if (/^\d+$/.test(folder)) return { kind: 'mock', id: parseInt(folder) };
+  const m = /^w(\d+)$/.exec(folder);
+  return m ? { kind: 'week', id: parseInt(m[1]) } : null;
+}
+
+// id 목록이 길면 주소가 너무 길어지므로 나눠서 읽는다
+async function stgFetchByIds(table, ids, cols) {
+  const out = [];
+  for (let i = 0; i < ids.length; i += 150) {
+    const rows = await api(`${table}?id=in.(${ids.slice(i, i + 150).join(',')})&select=${cols}`);
+    if (Array.isArray(rows)) out.push(...rows);
+  }
+  return out;
+}
+
+async function loadStorageUsage() {
+  const el = document.getElementById('storage-usage');
+  if (!el || _stgBusy) return;
+  const seq = ++_stgSeq;
+  if (!_stg) el.innerHTML = '<div class="mini-loading"><span class="spinner-sm"></span>보관함 용량 확인 중...</div>';
+  let usage = null;
+  try { usage = await apiReq('rpc/report_storage_usage', 'POST', {}); } catch (e) { usage = null; }
+  if (seq !== _stgSeq) return;
+  if (!usage?.ok || !Array.isArray(usage.data)) {
+    _stg = null;
+    el.innerHTML = '<div class="mrep-note">보관함 용량을 아직 볼 수 없어요. 서버 설정이 끝나면 여기서 오래된 분석지·시험지를 정리할 수 있어요.</div>';
+    return;
+  }
+  const rows = [];
+  let otherBytes = 0;
+  usage.data.forEach(r => {
+    const k = r.bucket === 'mock-reports' ? stgFolderKind(r.folder) : null;
+    if (!k) { otherBytes += Number(r.bytes) || 0; return; }
+    rows.push({ key: r.folder, kind: k.kind, id: k.id, files: r.files, bytes: Number(r.bytes) || 0, newest: r.newest });
+  });
+  const mockIds = rows.filter(r => r.kind === 'mock').map(r => r.id);
+  const weekIds = rows.filter(r => r.kind === 'week').map(r => r.id);
+  let exams = [], weeks = [];
+  try {
+    [exams, weeks] = await Promise.all([
+      mockIds.length ? stgFetchByIds('mock_exams', mockIds, 'id,class_id,label,exam_date,created_at,report_published') : [],
+      weekIds.length ? stgFetchByIds('weeks', weekIds, 'id,class_id,label,test_date,created_at,report_published') : []
+    ]);
+  } catch (e) {}
+  if (seq !== _stgSeq) return;
+  const examMap = new Map(exams.map(e => [e.id, e])), weekMap = new Map(weeks.map(w => [w.id, w]));
+  rows.forEach(r => {
+    const src = r.kind === 'mock' ? examMap.get(r.id) : weekMap.get(r.id);
+    r.gone = !src;
+    r.className = src ? (classes.find(c => c.id === src.class_id)?.name || '') : '';
+    r.label = src ? (src.label || src.exam_date || src.test_date || '') : `(삭제된 ${r.kind === 'mock' ? '모의고사' : '주차'} #${r.id})`;
+    r.published = !!src?.report_published;
+    // 시험 날짜가 기준 — 날짜를 못 읽으면 마지막으로 올린 날
+    r.at = (src && testDateTime(src.exam_date || src.test_date || src.label, src.created_at)) || (r.newest ? new Date(r.newest).getTime() : null);
+  });
+  rows.sort((a, b) => (a.at ?? 0) - (b.at ?? 0));   // 오래된 것부터
+  _stg = { rows, reportBytes: rows.reduce((a, r) => a + r.bytes, 0), otherBytes };
+  [..._stgSel].forEach(k => { if (!rows.some(r => r.key === k)) _stgSel.delete(k); });
+  renderStorageUsage();
+}
+
+function renderStorageUsage() {
+  const el = document.getElementById('storage-usage');
+  if (!el || !_stg) return;
+  const total = _stg.reportBytes + _stg.otherBytes;
+  const pct = Math.min(100, Math.round(total / STORAGE_LIMIT_BYTES * 1000) / 10);
+  const color = pct >= 85 ? 'var(--red)' : pct >= 60 ? 'var(--orange)' : 'var(--green)';
+  const fmtDate = t => { if (!t) return '—'; const d = new Date(t); return `${String(d.getFullYear()).slice(2)}.${d.getMonth() + 1}.${d.getDate()}`; };
+  const selRows = _stg.rows.filter(r => _stgSel.has(r.key));
+  const selBytes = selRows.reduce((a, r) => a + r.bytes, 0);
+  const rowsHtml = _stg.rows.map(r => `<tr class="${_stgSel.has(r.key) ? 'stg-sel' : ''}">
+      <td><input type="checkbox" ${_stgSel.has(r.key) ? 'checked' : ''} ${_stgBusy ? 'disabled' : ''} onchange="toggleStorageRow('${escapeAttr(r.key)}', this.checked)"></td>
+      <td style="white-space:nowrap">${r.kind === 'mock' ? '모의고사 분석지' : '주차 시험지'}</td>
+      <td>${r.gone ? `<span class="mrep-muted">${escapeHtml(r.label)}</span>` : `<strong>${escapeHtml(r.label)}</strong> <span class="mrep-muted">${escapeHtml(r.className)}</span>`}
+        ${r.published ? ' <span class="badge badge-active">공개 중</span>' : ''}</td>
+      <td style="white-space:nowrap">${fmtDate(r.at)}</td>
+      <td style="text-align:right;white-space:nowrap">${r.files}개</td>
+      <td style="text-align:right;white-space:nowrap">${mrepSize(r.bytes)}</td>
+    </tr>`).join('');
+  el.innerHTML = `
+    <div style="font-size:13px;color:var(--navy)">사용 중 <strong>${mrepSize(total)}</strong> / 1GB (${pct}%)
+      <span class="mrep-muted">· 분석지·시험지 ${mrepSize(_stg.reportBytes)}${_stg.otherBytes ? ` · 그 밖의 파일 ${mrepSize(_stg.otherBytes)}` : ''}</span></div>
+    <div class="stg-bar"><div style="width:${pct}%;background:${color}"></div></div>
+    <div class="mrep-note">Supabase 무료 플랜은 파일을 모두 합쳐 1GB까지 저장해요. 지운 시험은 학부모·학생 화면에서 '분석지 보기'·'시험지 보기'가 사라지고 되돌릴 수 없어요. 점수와 채점 결과 글은 지워지지 않아요.</div>
+    ${_stg.rows.length ? `
+    <div class="stg-tools">
+      <select id="stg-age" onchange="_stgMonths = parseInt(this.value) || 3" ${_stgBusy ? 'disabled' : ''}>
+        ${[1, 2, 3, 6].map(m => `<option value="${m}" ${m === _stgMonths ? 'selected' : ''}>${m}개월</option>`).join('')}
+      </select>
+      <span>보다 오래된 시험</span>
+      <button class="btn btn-light btn-sm" onclick="selectOldStorage()" ${_stgBusy ? 'disabled' : ''}>고르기</button>
+      <button class="btn btn-light btn-sm" onclick="selectStorageGone()" ${_stgBusy ? 'disabled' : ''}>삭제된 시험의 남은 파일 고르기</button>
+      <button class="btn btn-light btn-sm" onclick="clearStorageSelection()" ${_stgBusy ? 'disabled' : ''}>선택 해제</button>
+    </div>
+    <div class="stg-list"><table class="data-table">
+      <thead><tr><th></th><th>종류</th><th>시험 (반)</th><th>시험 날짜</th><th style="text-align:right">파일</th><th style="text-align:right">크기</th></tr></thead>
+      <tbody>${rowsHtml}</tbody></table></div>
+    <div class="stg-foot">
+      <div id="stg-progress">${selRows.length ? `고른 시험 <strong>${selRows.length}</strong>개 · <strong>${mrepSize(selBytes)}</strong> 비우기` : '<span class="mrep-muted">지울 시험을 고르세요 (오래된 것이 위에 있어요)</span>'}</div>
+      <button class="btn btn-danger btn-sm" onclick="deleteSelectedStorage()" ${selRows.length && !_stgBusy ? '' : 'disabled'}>고른 시험 파일 삭제</button>
+    </div>` : '<div class="mrep-note" style="margin-top:8px">올라간 분석지·시험지가 없어요.</div>'}`;
+}
+
+function toggleStorageRow(key, on) {
+  if (_stgBusy) return;
+  if (on) _stgSel.add(key); else _stgSel.delete(key);
+  renderStorageUsage();
+}
+
+function selectOldStorage() {
+  if (!_stg || _stgBusy) return;
+  const months = _stgMonths;
+  const cut = new Date(); cut.setMonth(cut.getMonth() - months);
+  const picked = _stg.rows.filter(r => r.at && r.at < cut.getTime());
+  picked.forEach(r => _stgSel.add(r.key));
+  renderStorageUsage();
+  if (!picked.length) showToast(`${months}개월보다 오래된 시험이 없어요.`);
+}
+
+function selectStorageGone() {
+  if (!_stg || _stgBusy) return;
+  const picked = _stg.rows.filter(r => r.gone);
+  picked.forEach(r => _stgSel.add(r.key));
+  renderStorageUsage();
+  if (!picked.length) showToast('삭제된 시험의 남은 파일이 없어요.');
+}
+
+function clearStorageSelection() { if (_stgBusy) return; _stgSel.clear(); renderStorageUsage(); }
+
+async function deleteSelectedStorage() {
+  if (!_stg || _stgBusy) return;
+  const rows = _stg.rows.filter(r => _stgSel.has(r.key));
+  if (!rows.length) return;
+  const bytes = rows.reduce((a, r) => a + r.bytes, 0);
+  const pub = rows.filter(r => r.published).length;
+  const files = rows.reduce((a, r) => a + r.files, 0);
+  if (!confirm(`고른 시험 ${rows.length}개의 파일 ${files}개(${mrepSize(bytes)})를 삭제할까요?` +
+    (pub ? `\n그중 ${pub}개는 지금 학부모에게 공개 중이에요 — 학부모·학생 화면의 '분석지 보기'·'시험지 보기'가 사라져요.` : '') +
+    `\n\n점수와 채점 결과 글은 그대로 남지만, 지운 파일은 되돌릴 수 없어요.`)) return;
+  _stgBusy = true;
+  renderStorageUsage();
+  const failed = [];
+  let removed = 0;
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    const prog = document.getElementById('stg-progress');
+    if (prog) prog.innerHTML = `<span class="spinner-sm"></span>삭제 중... ${i + 1} / ${rows.length}`;
+    try {
+      const res = await reportStorage(r.kind === 'mock' ? { op: 'remove', exam_id: r.id } : { op: 'remove', week_id: r.id });
+      if (!res.ok) throw new Error('status ' + res.status);
+      removed += res.data?.removed ?? r.files;
+      _stgSel.delete(r.key);
+    } catch (e) {
+      failed.push(r.label);
+      console.error('보관함 정리 실패:', r.key, e);
+    }
+  }
+  _stgBusy = false;
+  showToast(failed.length
+    ? `❌ ${failed.length}개 시험 삭제 실패 (${failed.slice(0, 3).join(', ')}${failed.length > 3 ? ' 외' : ''}) · 파일 ${removed}개는 삭제됨`
+    : `🗑 시험 ${rows.length}개의 파일 ${removed}개를 삭제했어요.`, 4500);
+  loadStorageUsage();
 }
 
 // ── 학생 관리
