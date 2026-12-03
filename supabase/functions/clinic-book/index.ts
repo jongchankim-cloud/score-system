@@ -11,6 +11,7 @@
 //
 // 클리닉 필요 없음(2026-11-22 운영 요청): 그 주 시험을 모두 통과하고 과제를 기준(기본 90%) 이상 한 학생은 신청을 받지 않고,
 //   이미 신청했으면(점수가 나중에 입력된 경우) 자동 취소한다. 문자는 보내지 않고 메모의 신청 시간 줄만 지운다. isExempt 참고.
+//   2026-12-03: 같은 주 모의고사 재시험(커트 미달 · 재시험 통과 체크 없음)이 남은 학생은 클리닉 필요 없음이 아니다. mockRetestKeys 참고.
 //
 // 설정: app_settings key 'clinicBooking.v1' = { enabled, teacherPhone, hours: [{ day:'일', start:'10:00', end:'18:00' }],
 //         interval: 30|60, templates: { change, cancel, remind } }
@@ -112,6 +113,100 @@ function isExempt(itemConfig: any, row: any, hwMin: number): boolean {
   if (hw === null || hw === undefined || hw === "") return false;
   const h = parseFloat(String(hw));
   return !isNaN(h) && h >= hwMin;
+}
+
+// ── 모의고사 재시험 (2026-12-03 운영 요청) ──
+// 그 주차와 같은 주(시험일 ±3일 — 반은 한 주에 한 번 수업)에 본 그 반 모의고사에서 커트 미달(항목 커트 또는 총점 커트 item_config.totalCut)이고
+// '재시험 통과' 체크(mock_scores.retest_pass — 항목 키, 총점은 'total')가 없으면 재시험이 남은 것이다.
+// 총점은 사용 중인 항목 점수가 모두 들어온 뒤에만 본다(항목 점수 없이 옛 총점 score만 있으면 그 값). 미응시는 재시험 없음.
+// ★ admin.html mockRetestParts · loadClinicMockRetests(배정표 '모의' 배지)와 같은 규칙 — 한쪽을 바꾸면 함께 바꾼다.
+const MOCK_FIXED_ITEMS = [
+  { key: "item1_score", active: true }, { key: "item2_score", active: false },
+  { key: "item3_score", active: false }, { key: "item4_score", active: false },
+];
+const MOCK_COLS = "exam_id,student_id,absent,retest_pass,score,item1_score,item2_score,item3_score,item4_score,item_scores";
+const MOCK_NEAR_MS = 3.5 * DAY_MS;
+function numOrNull(v: unknown): number | null {
+  if (v === undefined || v === null || v === "") return null;
+  const n = parseFloat(String(v));
+  return isNaN(n) ? null : n;
+}
+// 사용 중인 모의고사 항목 [{ key, cut|null }] — admin normalizeItemConfig(DEFAULT_MOCK_ITEM_CONFIG)와 같은 규칙(설정이 없으면 '점수' 한 칸)
+function mockItems(itemConfig: any): { key: string; cut: number | null }[] {
+  const items = itemConfig && Array.isArray(itemConfig.items) ? itemConfig.items : null;
+  const out: { key: string; cut: number | null }[] = [];
+  const seen = new Set<string>();
+  const take = (src: any, key: string, defActive: boolean) => {
+    const active = src.active === undefined ? defActive : !!src.active;
+    if (active) out.push({ key, cut: numOrNull(src.cut) });
+  };
+  for (const def of MOCK_FIXED_ITEMS) {
+    seen.add(def.key);
+    const src = items ? items.find((it: any) => it && it.key === def.key) : null;
+    take(src || def, def.key, def.active);
+  }
+  if (items) {
+    for (const src of items) {
+      if (!src || typeof src.key !== "string" || !src.key || seen.has(src.key)) continue;
+      seen.add(src.key);
+      take(src, src.key, true);
+    }
+  }
+  return out;
+}
+function mockHasCut(itemConfig: any): boolean {
+  return numOrNull(itemConfig?.totalCut) !== null || mockItems(itemConfig).some((it) => it.cut !== null);
+}
+function mockRetestLeft(itemConfig: any, row: any): boolean {
+  if (!row || row.absent === true) return false;
+  const items = mockItems(itemConfig);
+  const pass = row.retest_pass || {};
+  let sum = 0, n = 0;
+  for (const it of items) {
+    const v = numOrNull(itemScore(row, it.key));
+    if (v === null) continue;
+    sum += v; n++;
+    if (it.cut !== null && v < it.cut && pass[it.key] !== true) return true;
+  }
+  const cut = numOrNull(itemConfig?.totalCut);
+  if (cut === null || pass.total === true) return false;
+  let total: number | null = null;
+  if (n && n === items.length) total = Math.round(sum * 1000) / 1000;
+  else if (!n) total = numOrNull(row.score);
+  return total !== null && total < cut;
+}
+type MockPair = { sid: number; classId: number; t: number };
+const mockKey = (p: MockPair) => `${p.sid}:${p.classId}:${p.t}`;
+// 학생·반·주차 시험일 짝마다 같은 주 모의고사 재시험이 남았는지 → 남은 짝의 mockKey 모음. 읽지 못하면 null(부르는 쪽은 취소하지 않는다)
+async function mockRetestKeys(pairs: MockPair[]): Promise<Set<string> | null> {
+  const out = new Set<string>();
+  if (!pairs.length) return out;
+  const classIds = [...new Set(pairs.map((p) => p.classId))];
+  const ex = await rest(`mock_exams?class_id=in.(${classIds.join(",")})&order=id.desc&limit=300&select=id,class_id,label,exam_date,item_config,created_at`);
+  if (ex.status >= 400 || !Array.isArray(ex.data)) return null;
+  const exams = ex.data
+    .filter((e: any) => mockHasCut(e.item_config))
+    .map((e: any) => ({ e, t: testDateOf({ test_date: e.exam_date, label: e.label, created_at: e.created_at }) }))
+    .filter((x: any) => x.t !== null);
+  const idsOf = new Map<string, number[]>();
+  const need = new Set<number>();
+  for (const p of pairs) {
+    const ids = exams.filter((x: any) => x.e.class_id === p.classId && Math.abs((x.t as number) - p.t) <= MOCK_NEAR_MS).map((x: any) => x.e.id as number);
+    if (ids.length) { idsOf.set(mockKey(p), ids); ids.forEach((id: number) => need.add(id)); }
+  }
+  if (!need.size) return out;
+  const sids = [...new Set(pairs.map((p) => p.sid))];
+  const sc = await rest(`mock_scores?exam_id=in.(${[...need].join(",")})&student_id=in.(${sids.join(",")})&select=${MOCK_COLS}`);
+  if (sc.status >= 400 || !Array.isArray(sc.data)) return null;
+  const cfgOf: Record<number, any> = {};
+  exams.forEach((x: any) => { cfgOf[x.e.id] = x.e.item_config; });
+  const rowOf: Record<string, any> = {};
+  sc.data.forEach((r: any) => { rowOf[`${r.exam_id}:${r.student_id}`] = r; });
+  for (const p of pairs) {
+    const ids = idsOf.get(mockKey(p)) || [];
+    if (ids.some((id) => mockRetestLeft(cfgOf[id], rowOf[`${id}:${p.sid}`]))) out.add(mockKey(p));
+  }
+  return out;
 }
 
 const CORS = {
@@ -345,6 +440,15 @@ async function applyAutoCancel(ctx: any, sid: number) {
   const r = await rest(`scores?student_id=eq.${sid}&week_id=eq.${ctx.week.id}&select=${PASS_COLS}&order=id.asc&limit=1`);
   const row = Array.isArray(r.data) ? r.data[0] : null;
   ctx.exempt = isExempt(ctx.week.item_config, row, ac.hwMin);
+  // 같은 주 모의고사 재시험이 남았거나 모의고사를 읽지 못하면 클리닉 필요 없음으로 보지 않는다
+  if (ctx.exempt) {
+    if (ctx.testDate === null || ctx.testDate === undefined) ctx.exempt = false;
+    else {
+      const p = { sid, classId: ctx.student.class_id, t: ctx.testDate };
+      const left = await mockRetestKeys([p]);
+      if (!left || left.has(mockKey(p))) ctx.exempt = false;
+    }
+  }
   const b = ctx.booking;
   if (ctx.exempt && b && b.status === "booked" && b.week_id === ctx.week.id && Date.parse(b.clinic_at) > Date.now()) {
     const c = await cancelForPass(b);
@@ -365,17 +469,28 @@ async function sweepPassed() {
   const weekIds = [...new Set(bk.data.map((b: any) => b.week_id))];
   const sids = [...new Set(bk.data.map((b: any) => b.student_id))];
   const [wk, sc] = await Promise.all([
-    rest(`weeks?id=in.(${weekIds.join(",")})&select=id,item_config`),
+    rest(`weeks?id=in.(${weekIds.join(",")})&select=id,class_id,label,test_date,created_at,item_config`),
     rest(`scores?week_id=in.(${weekIds.join(",")})&student_id=in.(${sids.join(",")})&select=id,student_id,week_id,${PASS_COLS}&order=id.asc`),
   ]);
   if (wk.status >= 400 || sc.status >= 400 || !Array.isArray(wk.data) || !Array.isArray(sc.data)) return { error: "read_failed" };
-  const cfg: Record<number, any> = {};
-  wk.data.forEach((w: any) => { cfg[w.id] = w.item_config; });
+  const cfg: Record<number, any> = {}, wkOf: Record<number, any> = {};
+  wk.data.forEach((w: any) => { cfg[w.id] = w.item_config; wkOf[w.id] = w; });
   const rowOf: Record<string, any> = {};
   sc.data.forEach((r: any) => { const k = `${r.student_id}:${r.week_id}`; if (!rowOf[k]) rowOf[k] = r; });
   let cancelled = 0;
-  for (const b of bk.data) {
-    if (!isExempt(cfg[b.week_id], rowOf[`${b.student_id}:${b.week_id}`], ac.hwMin)) continue;
+  const cands = bk.data.filter((b: any) => isExempt(cfg[b.week_id], rowOf[`${b.student_id}:${b.week_id}`], ac.hwMin));
+  if (!cands.length) return { enabled: true, checked: bk.data.length, cancelled };
+  // 같은 주 모의고사 재시험이 남은 학생은 취소하지 않는다. 모의고사를 못 읽으면 이번 정리는 건너뛴다(10분 뒤 다시)
+  const pairOf = (b: any): MockPair | null => {
+    const w = wkOf[b.week_id];
+    const t = w ? testDateOf(w) : null;
+    return w && t !== null ? { sid: b.student_id, classId: w.class_id, t } : null;
+  };
+  const left = await mockRetestKeys(cands.map(pairOf).filter((p: MockPair | null): p is MockPair => !!p));
+  if (!left) return { error: "mock_read_failed" };
+  for (const b of cands) {
+    const p = pairOf(b);
+    if (!p || left.has(mockKey(p))) continue;
     if (await cancelForPass(b)) cancelled++;
   }
   return { enabled: true, checked: bk.data.length, cancelled };

@@ -468,6 +468,10 @@
         font-size: 11px;
         font-weight: 700;
       }
+      .score-item.total .total-cut-miss.total-cut-pass {
+        background: var(--green-light, #e8f5e9);
+        color: var(--green, #2e7d32);
+      }
       .meta-grid {
         display: grid;
         grid-template-columns: 1fr 1fr;
@@ -1424,6 +1428,8 @@
             ? null
             : parseFloat(totalCutRaw);
         const totalBelow = myTotal !== null && isBelowCut(myTotal, totalCut);
+        // 총점 커트 미달 뒤 재시험을 통과하면(관리자 모의고사 탭 총점 밑 '재시험' 체크 → retest_pass.total, 2026-12-03)
+        const totalRetestPass = totalBelow && s.retest_pass?.total === true;
 
         // 석차 계산
         const sorted = validScores.slice().sort((a, b) => b - a);
@@ -1455,7 +1461,7 @@
         ${itemsHtml}
         <div class="score-item total${totalBelow ? " total-below" : ""}" style="border-radius:12px;margin-bottom:10px">
           <div class="score-label">총점${totalCut !== null ? `<div class="total-cut">커트 ${totalCut}점</div>` : ""}</div>
-          <div style="text-align:right"><span class="score-value" style="color:white">${myTotal === null ? "-" : myTotal}</span><span class="score-max"> / ${totalMax}</span>${totalBelow ? `<div class="total-cut-miss">커트 미달</div>` : ""}</div>
+          <div style="text-align:right"><span class="score-value" style="color:white">${myTotal === null ? "-" : myTotal}</span><span class="score-max"> / ${totalMax}</span>${totalBelow ? (totalRetestPass ? `<div class="total-cut-miss total-cut-pass">재시험 통과</div>` : `<div class="total-cut-miss">커트 미달</div>`) : ""}</div>
         </div>
         <div class="meta-grid">
           <div class="meta-item">
