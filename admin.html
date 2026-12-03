@@ -106,6 +106,8 @@
   .clinic-hwonly { display:inline-block; margin-left:3px; padding:0 4px; border-radius:4px;
     background:var(--orange-light); color:var(--orange); border:1px solid #f6d5b0;
     font-size:10px; font-weight:700; line-height:16px; text-align:center; vertical-align:1px; }
+  /* 모의고사 재시험 배지(2026-12-03) — 주차 재시험(빨강)과 같은 줄에서도 구분되게 보라색 */
+  .clinic-item.clinic-mock { background:#f3e8ff; color:#6b21a8; border-color:#d8b4fe; }
   /* 범례 — (00%)와 배지가 무엇인지 화면만 보고 알 수 없어 표 아래 붙인다 */
   .clinic-legend { font-size:11px; color:var(--gray); margin:8px 0 0; line-height:1.9; }
   /* 학년 필터 칩. 모양은 .memo-author-btn과 같지만 클래스를 반드시 따로 둔다 —
@@ -476,6 +478,7 @@
   .item-config-sum input.cfg-total-cut { padding:7px 8px; border:1.5px solid var(--border); border-radius:6px; font-size:13px; font-family:'Noto Sans KR',sans-serif; color:var(--navy); outline:none; width:100%; text-align:center; }
   .item-config-sum input.cfg-total-cut:focus { border-color:var(--gold); }
   .mock-input-row .total-cell.below-cut { color:var(--red); }
+  .mock-input-row .total-wrap { display:flex; flex-direction:column; align-items:center; gap:3px; }
   .mock-total-cut-head { color:var(--red); font-weight:500; }
   .item-config-total strong { color:var(--navy); }
   .cfg-cut-share { display:flex; align-items:center; gap:6px; flex-wrap:wrap; font-size:12px; color:var(--navy); margin-top:8px; cursor:pointer; }
@@ -1141,7 +1144,8 @@
           <label><input type="checkbox" id="cb-auto-enabled" onchange="markClinicBookingDirty()"> 시험을 모두 통과하고 과제를
             <input type="number" id="cb-auto-hw" min="0" max="100" step="1" inputmode="numeric" oninput="markClinicBookingDirty()">% 이상 한 학생은 클리닉 신청을 받지 않기</label>
           <div class="cb-auto-hint">이미 신청해 둔 학생도 점수·과제%가 입력되면 10분 안에 <strong>자동 취소</strong>됩니다(문자 없음, 메모의 신청 시간 줄도 지움). 학생 화면에는 '이번 주는 클리닉이 없어요'로 보여요.<br>
-            커트가 있는 항목이 모두 커트 이상(재시험 통과 체크한 항목은 통과로 봄)이어야 하고, 점수가 빈 항목이 있으면 적용하지 않아요. '과제 없음' 주차는 과제 기준을 넘은 것으로 봅니다.</div>
+            커트가 있는 항목이 모두 커트 이상(재시험 통과 체크한 항목은 통과로 봄)이어야 하고, 점수가 빈 항목이 있으면 적용하지 않아요. '과제 없음' 주차는 과제 기준을 넘은 것으로 봅니다.<br>
+            같은 주 모의고사에서 커트 미달(재시험 통과 체크 전)인 학생은 주차 시험을 모두 통과해도 신청을 받아요(배정표 '모의' 배지).</div>
         </div>
         <div class="form-row" style="margin-bottom:6px">
           <div class="form-group" style="max-width:260px"><label>알림 받을 선생님 번호</label><input type="text" id="cb-teacher" placeholder="01012345678" inputmode="numeric"></div>
@@ -1248,6 +1252,8 @@
     <div style="margin-bottom:16px">
       <label id="clinic-memo-retest-label" style="display:block;font-size:11px;color:var(--gray);font-weight:500;margin-bottom:5px">최근 4주 점수 · 재시험 통과 <span style="font-weight:400">(이번 주 줄만 수정 · 점수 입력 탭과 같은 값입니다)</span></label>
       <div id="clinic-memo-retest" style="font-size:13px;color:var(--navy);background:var(--light-gray);border-radius:8px;padding:10px;line-height:1.9"></div>
+      <!-- 같은 주 모의고사 재시험(배정표 '모의' 배지와 같은 값, 2026-12-03). 통과 체크는 모의고사 탭에서 -->
+      <div id="clinic-memo-mock" style="display:none;font-size:12.5px;color:#6b21a8;background:#faf5ff;border:1px solid #e9d5ff;border-radius:8px;padding:8px 12px;margin-top:8px;line-height:1.7"></div>
     </div>
     <!-- 점수 입력 탭의 과제%·과제평가와 같은 scores.homework_rate / homework_eval 값 -->
     <div style="margin-bottom:16px">
@@ -4276,7 +4282,8 @@ function renderClinicMemoAttend() {
 // 이 점수 행의 학생이 클리닉 배정표에 오르는지(= 이번 주 클리닉에 와야 하는 학생).
 // loadClinicSchedule의 분류와 같은 규칙이다 — 남은 재시험이 있거나, 메모에 일정이 있거나, 대상 체크·메모가 있는 학생.
 // 남은 재시험이 없고 메모에 일정도 없으면(과제 기한만 등) 오지 않아도 되는 학생이다. '전체 공지'의 '클리닉 미참석만 선택'에서 쓴다.
-function clinicExpectedOf(sc, itemConfig) {
+// mockLeft: 같은 주 모의고사 재시험이 남았는지(loadClinicMockRetests) — 남았으면 주차 재시험이 남은 것과 같이 본다.
+function clinicExpectedOf(sc, itemConfig, mockLeft) {
   if (!sc) return false;
   const memo = (sc.clinic_memo || '').trim();
   if (!(sc.clinic_target === true || memo !== '')) return false;
@@ -4288,13 +4295,87 @@ function clinicExpectedOf(sc, itemConfig) {
   }).filter(x => x.value !== null && !isNaN(x.value));
   const hasCut = cfgItems.some(it => it.cut !== null && it.cut !== undefined);
   const pass = sc.retest_pass || {};
-  const retestLeft = scored.some(x => isBelowCut(x.value, x.cut) && pass[x.key] !== true);
+  const retestLeft = scored.some(x => isBelowCut(x.value, x.cut) && pass[x.key] !== true) || !!mockLeft;
   const hwOnly = hasCut && scored.length > 0 && !retestLeft;
   const parsed = parseClinicMemo(memo);
   if (hwOnly && !parsed.length) return false;
   if (parsed.length) return true;
   if (sc.clinic_target === true) return true;
   return !/통과/.test(memo);
+}
+
+// ── 모의고사 재시험 → 클리닉 (2026-12-03 운영 요청) ─────────────────
+// 반의 클리닉 기준 주차와 같은 주(시험일 ±3일)에 본 그 반 모의고사에서 커트 미달(항목 커트 또는 총점 커트)이고
+// '재시험 통과' 체크(mock_scores.retest_pass — 항목 키, 총점은 'total')가 없는 학생은 주차 재시험처럼 클리닉에 남은 재시험이 있는 것으로 본다.
+// 배정표 칩의 '모의' 배지 · 재시험지 표의 '모의' 열 · 과제 클리닉(hwOnly) 판정 · 전체 공지 '클리닉 미참석만 선택'에 쓴다.
+// ±3일: 반은 한 주에 한 번 수업하므로 가장 가까운 주차의 시험이다(고1 토요일 반은 학년 공통 날짜 '수요일'로 등록된 모의고사가 3일 앞선다).
+// ★ clinic-book mockRetestLeft(자동 취소 판정)와 같은 규칙 — 한쪽을 바꾸면 함께 바꾼다.
+const CLINIC_MOCK_ABBR = '모의';
+const CLINIC_MOCK_NEAR_MS = 3.5 * 86400000;
+
+// 한 학생의 모의고사 한 회에서 남은 재시험 ['총점 62 (커트 70)', …]. 미응시·점수 없음이면 []
+function mockRetestParts(exam, row) {
+  if (!exam || !row || row.absent) return [];
+  const items = normalizeItemConfig(exam.item_config, DEFAULT_MOCK_ITEM_CONFIG).filter(it => it.active);
+  const pass = row.retest_pass || {};
+  const out = [];
+  let sum = 0, n = 0;
+  items.forEach(it => {
+    const raw = itemVal(row, it.key);
+    const v = raw === null || raw === undefined || raw === '' ? NaN : parseFloat(raw);
+    if (isNaN(v)) return;
+    sum += v; n++;
+    if (isBelowCut(v, it.cut) && pass[it.key] !== true) out.push(`${(it.label || '항목').trim()} ${v} (커트 ${it.cut})`);
+  });
+  // 총점은 사용 중인 항목 점수가 모두 들어온 뒤에만 본다 — 객관식만 먼저 넣은 학생을 미달로 보지 않게.
+  // 항목 점수 없이 옛 총점(score)만 있는 행은 그 값을 쓴다.
+  const cut = mockTotalCutOf(exam.item_config);
+  let total = null;
+  if (n && n === items.length) total = Math.round(sum * 1000) / 1000;
+  else if (!n && row.score !== null && row.score !== undefined && row.score !== '') total = parseFloat(row.score);
+  if (cut !== null && total !== null && !isNaN(total) && total < cut && pass.total !== true) out.push(`총점 ${total} (커트 ${cut})`);
+  return out;
+}
+
+// basis: { class_id: 클리닉 기준 주차 } → { student_id: [{ label: 시험 이름, parts: [...] }] }.
+// 못 읽으면 {} — 배지만 빠지고 배정표는 예전처럼 그린다.
+async function loadClinicMockRetests(basis) {
+  const classIds = Object.keys(basis || {}).filter(cid => basis[cid]);
+  if (!classIds.length) return {};
+  try {
+    const ex = await apiReq(`mock_exams?class_id=in.(${classIds.join(',')})&order=id.desc&limit=300&select=id,class_id,label,exam_date,item_config,created_at`);
+    if (!ex.ok || !Array.isArray(ex.data)) return {};
+    const near = ex.data.filter(e => {
+      const w = basis[e.class_id];
+      if (!w) return false;
+      const wt = testDateTime(w.test_date || w.label, w.created_at);
+      const et = testDateTime(e.exam_date || e.label, e.created_at);
+      return wt !== null && et !== null && Math.abs(et - wt) <= CLINIC_MOCK_NEAR_MS;
+    });
+    // 커트가 하나도 없는 시험은 재시험이 생길 수 없으므로 점수를 읽지 않는다
+    const withCut = near.filter(e => mockTotalCutOf(e.item_config) !== null
+      || normalizeItemConfig(e.item_config, DEFAULT_MOCK_ITEM_CONFIG).some(it => it.active && it.cut !== null && it.cut !== undefined));
+    if (!withCut.length) return {};
+    const needsExtra = withCut.some(e => normalizeItemConfig(e.item_config, DEFAULT_MOCK_ITEM_CONFIG).some(it => it.active && !MOCK_ITEM_KEYS.includes(it.key)));
+    const sc = await apiReq(`mock_scores?exam_id=in.(${withCut.map(e => e.id).join(',')})&select=exam_id,student_id,absent,retest_pass,score,${MOCK_ITEM_KEYS.join(',')}${needsExtra ? ',item_scores' : ''}`);
+    if (!sc.ok || !Array.isArray(sc.data)) return {};
+    const examById = {};
+    withCut.forEach(e => { examById[e.id] = e; });
+    const out = {};
+    sc.data.forEach(r => {
+      const e = examById[r.exam_id];
+      const parts = mockRetestParts(e, r);
+      if (parts.length) (out[r.student_id] = out[r.student_id] || []).push({ label: e.label || e.exam_date || '모의고사', parts });
+    });
+    return out;
+  } catch (e) {
+    console.warn('모의고사 재시험을 읽지 못했어요', e);
+    return {};
+  }
+}
+
+function clinicMockText(list) {
+  return (list || []).map(m => `${m.label}: ${m.parts.join(', ')}`).join(' / ');
 }
 
 function clinicNameLink(sid, name) {
@@ -4324,6 +4405,13 @@ function openClinicMemoEdit(sid) {
   loadClinicMemoRetest(sid);
   loadClinicMemoHomework(sid);
   renderClinicMemoAttend();
+  const mockEl = document.getElementById('clinic-memo-mock');
+  if (row.mock && row.mock.length) {
+    mockEl.innerHTML = `<span class="clinic-item clinic-mock" style="margin-left:0">${escapeHtml(CLINIC_MOCK_ABBR)}</span> 모의고사 재시험 남음 — `
+      + row.mock.map(m => `<strong>${escapeHtml(m.label)}</strong> ${escapeHtml(m.parts.join(', '))}`).join(' · ')
+      + `<br><span style="color:var(--gray);font-size:11.5px">통과하면 모의고사 탭에서 그 점수 밑 '재시험'을 체크하세요 (배정표 '모의' 배지가 사라져요)</span>`;
+    mockEl.style.display = '';
+  } else { mockEl.style.display = 'none'; mockEl.innerHTML = ''; }
   document.getElementById('clinic-memo-modal').style.display = 'flex';
   ta.focus();
 }
@@ -4915,6 +5003,11 @@ async function loadClinicSchedule(force = true) {
     return hasClinic(sc) && w && !staleClassIds.has(w.class_id)
       && latestWeek[w.class_id] && latestWeek[w.class_id].id === sc.week_id;
   });
+  // 같은 주 모의고사에서 재시험이 남은 학생 — 칩에 '모의' 배지(주차 재시험 배지와 같은 줄)
+  const mockBasis = {};
+  Object.keys(latestWeek).forEach(cid => { if (!staleClassIds.has(latestWeek[cid].class_id)) mockBasis[cid] = latestWeek[cid]; });
+  const mockLeftOf = await loadClinicMockRetests(mockBasis);
+  if (seq !== _clinicLoadSeq) return;
 
 
   // 탭(학년, 보성여고는 따로) → { 배치된 항목, 미기재 명단, 근거 주차 }
@@ -4964,6 +5057,10 @@ async function loadClinicSchedule(force = true) {
     const retestItems = scored
       .filter(x => isBelowCut(x.value, x.cut) && pass[x.key] !== true)
       .map(x => abbrOf[x.key]);
+    // 모의고사 재시험은 '모의' 한 칸으로 붙인다(아래 hwOnly 판정·재시험지 표에도 그대로 들어간다)
+    const mockLeft = mockLeftOf[sc.student_id] || [];
+    if (mockLeft.length) retestItems.push(CLINIC_MOCK_ABBR);
+    if (_clinicMemoRows[sid]) _clinicMemoRows[sid].mock = mockLeft;
     // 남은 재시험이 없는 학생(미달이 없었든, 미달 항목을 전부 재시험 통과했든)도 메모에 요일·시간이
     // 적혀 있으면 배정표에 올린다 — 과제 클리닉처럼 재시험과 무관한 클리닉이 있다(2026-09 운영 요청).
     // 예전엔 재시험이 없으면 무조건 표에서 빼서 과제 클리닉 학생이 배정표에 아예 뜨지 않았다.
@@ -4982,18 +5079,23 @@ async function loadClinicSchedule(force = true) {
     if (parsed.length) {
       const clsName = cls ? cls.name : '';
       if (_clinicMemoRows[sid]) _clinicMemoRows[sid].assignedDays = _CLINIC_DAY_ORDER.filter(d => parsed.some(e => e.day === d));
-      parsed.forEach(e => g.entries.push({ ...e, id: st.id, sid, name: st.name, hw, items: retestItems, hwOnly, cls: clsName, booking, noRow: !!sc._bookingOnly }));
+      parsed.forEach(e => g.entries.push({ ...e, id: st.id, sid, name: st.name, hw, items: retestItems, mockInfo: clinicMockText(mockLeft), hwOnly, cls: clsName, booking, noRow: !!sc._bookingOnly }));
     } else if (sc.clinic_target === true) {
-      g.unassigned.push({ id: st.id, sid, name: st.name, memo, hw, items: retestItems, cls: cls ? cls.name : '' });
+      g.unassigned.push({ id: st.id, sid, name: st.name, memo, hw, items: retestItems, mockInfo: clinicMockText(mockLeft), cls: cls ? cls.name : '' });
     } else if (!/통과/.test(memo)) {
       // 대상 체크는 없지만 메모가 있는 학생: "올/전체 통과"는 클리닉과 무관하므로 제외하고,
       // "결석회차 영상보고 과제해주세요" 같은 나머지는 미기재 명단에 올린다
-      g.unassigned.push({ id: st.id, sid, name: st.name, memo, hw, items: retestItems, cls: cls ? cls.name : '' });
+      g.unassigned.push({ id: st.id, sid, name: st.name, memo, hw, items: retestItems, mockInfo: clinicMockText(mockLeft), cls: cls ? cls.name : '' });
     } else {
       // '통과' 메모라도 과제 인증 기한이 적혀 있으면 기한 명단에는 올린다
       const due = clinicHwDeadline(memo);
       if (due) g.hwDue.push({ sid, name: st.name, hw, due });
     }
+  });
+  // '모의'는 주차 항목 뒤에 둔다 — 범례·재시험지 표의 열 순서
+  Object.values(gradeData).forEach(g => {
+    if ([...g.entries, ...g.unassigned].some(e => (e.items || []).includes(CLINIC_MOCK_ABBR)) && !g.itemOrder.some(o => o.abbr === CLINIC_MOCK_ABBR))
+      g.itemOrder.push({ abbr: CLINIC_MOCK_ABBR, label: '모의고사' });
   });
 
   Object.keys(staleByGrade).forEach(g => {
@@ -5040,8 +5142,9 @@ async function loadClinicSchedule(force = true) {
     const abbrLabel = {};
     g.itemOrder.forEach(o => { if (!(o.abbr in abbrLabel)) abbrLabel[o.abbr] = o.label; });
     const hwTag = e => (e.hw === null || e.hw === undefined) ? '' : `<span class="clinic-hw" title="과제 수행률">${e.hw}%</span>`;
-    const itemTag = e => (e.items || []).map(ab =>
-      `<span class="clinic-item" title="${attrEsc((abbrLabel[ab] || ab) + ' 재시험 남음')}">${escapeHtml(ab)}</span>`).join('');
+    const itemTag = e => (e.items || []).map(ab => ab === CLINIC_MOCK_ABBR
+      ? `<span class="clinic-item clinic-mock" title="${attrEsc('모의고사 재시험 남음 — ' + (e.mockInfo || ''))}">${escapeHtml(ab)}</span>`
+      : `<span class="clinic-item" title="${attrEsc((abbrLabel[ab] || ab) + ' 재시험 남음')}">${escapeHtml(ab)}</span>`).join('');
     const noteTag = e => e.note ? `<span class="clinic-note">(${escapeHtml(e.note)})</span>` : '';
     const exactTag = e => e.exact ? `<span class="clinic-exact" title="메모에 적힌 실제 시각">${escapeHtml(e.exact)}</span>` : '';
     // 남은 재시험이 없는데 메모 일정으로 올라온 학생 — 재시험 배지가 없어 왜 표에 있는지 알 수 없으므로 표시한다
@@ -5066,7 +5169,7 @@ async function loadClinicSchedule(force = true) {
     const usedAbbrs = g.itemOrder.filter(o => usedSet.has(o.abbr));
     const legend = `<p class="clinic-legend"><span class="clinic-hw" style="margin-left:0">00%</span> 과제 수행률`
       + (usedAbbrs.length ? ' &nbsp;·&nbsp; 재시험 남은 항목 — ' + usedAbbrs.map(o =>
-          `<span class="clinic-item" style="margin-left:0">${escapeHtml(o.abbr)}</span> ${escapeHtml(o.label)}`).join(' &nbsp; ') : '')
+          `<span class="clinic-item${o.abbr === CLINIC_MOCK_ABBR ? ' clinic-mock' : ''}" style="margin-left:0">${escapeHtml(o.abbr)}</span> ${escapeHtml(o.abbr === CLINIC_MOCK_ABBR ? '같은 주 모의고사 (커트 미달 — 시험·점수는 이름을 눌러 메모 창에서)' : o.label)}`).join(' &nbsp; ') : '')
       + (g.entries.some(e => e.hwOnly) ? ` &nbsp;·&nbsp; <span class="clinic-hwonly" style="margin-left:0">과제</span> 남은 재시험은 없고 메모에 일정만 적힌 학생 (과제 클리닉 등)` : '')
       + (g.entries.some(e => e.booking) ? ` &nbsp;·&nbsp; <span class="clinic-booked" style="margin-left:0">신청</span> 학생이 웹사이트에서 신청한 시간 (메모보다 우선)` : '')
       + (timed.some(e => e.exact) ? ` &nbsp;·&nbsp; <span class="clinic-exact" style="margin-left:0">2:45</span> 30분 단위가 아닌 시각 (앞쪽 30분 칸에 표시)` : '')
@@ -6386,13 +6489,16 @@ async function pickNoticeClinicMissed() {
     });
     const rowOf = {};
     rows.forEach(sc => { const w = weekById[sc.week_id]; if (w && basis[w.class_id] && basis[w.class_id].id === w.id) rowOf[sc.student_id] = sc; });
+    // 같은 주 모의고사 재시험이 남은 학생은 배정표처럼 '와야 하는 학생'으로 본다
+    const mockLeftOf = await loadClinicMockRetests(basis);
+    if (seq !== _noticeLoadSeq) return;
     const missed = new Set();
     _noticeTargets.forEach(t => {
       const w = basis[t.classId];
       const sc = rowOf[t.id];
       const bk = w ? bookingOf[`${t.id}:${w.id}`] : null;
       t.clinic = { week: w ? (w.label || w.test_date || '') : '', memo: bk ? clinicBookingLabel(bk) : ((sc && sc.clinic_memo) || '').trim(),
-                   expected: !!(w && (bk || clinicExpectedOf(sc, w.item_config))), attended: !!(sc && sc.clinic_attend === true) };
+                   expected: !!(w && (bk || clinicExpectedOf(sc, w.item_config, (mockLeftOf[t.id] || []).length > 0))), attended: !!(sc && sc.clinic_attend === true) };
       if (t.clinic.expected && !t.clinic.attended && noticePhone(t)) missed.add(t.id);
     });
     const weekLines = classIds.map(cid => {
@@ -6449,9 +6555,15 @@ function paintMockTotal(row) {
   if (!cell) return;
   const absent = !!row.querySelector('.inp-mock-absent')?.checked;
   const total = sumScores(Array.from(row.querySelectorAll('.inp-mock-item')).map(i => i.value));
+  const below = !absent && isBelowCut(total, currentMockTotalCut);
   cell.textContent = absent ? '미응시' : total;
-  cell.classList.toggle('below-cut', !absent && isBelowCut(total, currentMockTotalCut));
+  cell.classList.toggle('below-cut', below);
   cell.title = currentMockTotalCut !== null ? `총점 커트 ${currentMockTotalCut}점` : '';
+  const lab = row.querySelector('.total-wrap .retest-chk');
+  if (lab) {
+    lab.classList.toggle('show', below);
+    if (!below) { lab.querySelector('.inp-retest').checked = false; lab.classList.remove('passed'); }
+  }
 }
 let currentMockGroupId = null;      // 현재 모의고사의 비교 그룹 id
 let currentMockGroupExams = [];     // 그룹에 속한 모의고사들 [{id, class_id, item_config}]
@@ -6840,9 +6952,11 @@ function renderMockInputs(classId, examId, scoreMap) {
     }).join('');
     const total = sumScores(items.map((it, idx) => itemVal(sc, it.key) ?? (idx === 0 ? legacyScore : null)));
     const absent = !!sc.absent;
+    const totalBelow = !absent && isBelowCut(total, currentMockTotalCut);
+    // 총점 커트 미달이면 총점 밑에도 '재시험' 체크(retest_pass.total, 2026-12-03) — 클리닉 배정표 '모의' 배지가 이 체크로 사라진다
     return `<div class="mock-input-row${absent ? ' absent-on' : ''}" data-student-id="${st.id}" data-student-name="${escapeAttr(st.name)}">
       <span class="student-name">${escapeHtml(st.name)}<span class="autosave-st"></span></span>
-      <span class="total-cell${!absent && isBelowCut(total, currentMockTotalCut) ? ' below-cut' : ''}"${currentMockTotalCut !== null ? ` title="총점 커트 ${currentMockTotalCut}점"` : ''}>${absent ? '미응시' : total}</span>
+      <div class="total-wrap"><span class="total-cell${totalBelow ? ' below-cut' : ''}"${currentMockTotalCut !== null ? ` title="총점 커트 ${currentMockTotalCut}점"` : ''}>${absent ? '미응시' : total}</span>${retestCheckbox('total', totalBelow, retest.total === true)}</div>
       <input type="checkbox" class="inp-mock-absent" ${absent ? 'checked' : ''} title="봐야 했는데 안 본 학생" onchange="onMockAbsentToggle(this)">
       ${itemInputs}
       <input type="text" class="mock-memo" value="${escapeAttr(sc.memo ?? '')}" placeholder="" oninput="mockDirty=true">
@@ -7028,6 +7142,10 @@ function mockFieldsOf(sc, items) {
     // 화면과 같은 기준: 재시험 체크는 커트 미달 항목에만 보이고 체크된다
     o.retest[it.key] = !!(sc && !absent && sc.retest_pass && sc.retest_pass[it.key] === true && isBelowCut(o.items[it.key], it.cut));
   });
+  // 총점 재시험(retest_pass.total) — 화면과 같은 기준: 총점이 총점 커트 미달일 때만 체크로 본다
+  const vals = items.map(it => o.items[it.key]).filter(v => v !== null && !isNaN(v));
+  const total = vals.length ? vals.reduce((a, b) => a + b, 0) : (sc && sc.score !== null && sc.score !== undefined ? parseFloat(sc.score) : null);
+  o.retest.total = !!(sc && !absent && sc.retest_pass && sc.retest_pass.total === true && isBelowCut(total, currentMockTotalCut));
   return o;
 }
 
@@ -7040,6 +7158,8 @@ function mockScreenOfRow(row, items) {
     const chk = row.querySelector(`.retest-chk.show .inp-retest[data-key="${it.key}"]`);
     s.retest[it.key] = !absent && !!(chk && chk.checked);
   });
+  const tchk = row.querySelector('.retest-chk.show .inp-retest[data-key="total"]');
+  s.retest.total = !absent && !!(tchk && tchk.checked);
   return s;
 }
 
@@ -7050,6 +7170,7 @@ function mockDiff(base, screen, items) {
     if (!scoreValEq(base ? base.items[it.key] : null, screen.items[it.key])) d.items.push(it.key);
     if (!!(base && base.retest[it.key]) !== !!screen.retest[it.key]) d.retest.push(it.key);
   });
+  if (!!(base && base.retest.total) !== !!screen.retest.total) d.retest.push('total');
   d.any = d.scalars.length + d.items.length + d.retest.length > 0;
   return d;
 }
@@ -7082,6 +7203,7 @@ function mockWritePlan(d, screen, db, items, examId, sid) {
     const extras = items.filter(it => isExtra(it.key));
     if (extras.length) { body.item_scores = {}; extras.forEach(it => { body.item_scores[it.key] = screen.items[it.key]; }); }
     const rp = {}; items.forEach(it => { if (screen.retest[it.key]) rp[it.key] = true; });
+    if (screen.retest.total) rp.total = true;
     body.retest_pass = Object.keys(rp).length ? rp : null;
     return { method: 'POST', path: 'mock_scores', body };
   }
