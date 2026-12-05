@@ -676,8 +676,8 @@
           <div id="wp-status"></div>
           <div id="wp-input" style="display:none">
             <div class="wr-input-actions">
-              <label class="btn btn-gold btn-sm">문제지·답지 docx 고르기<input type="file" id="wp-file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" style="display:none" onchange="onWpFile(this.files)"></label>
-              <span class="mrep-muted" style="font-size:12px">문제지 뒤에 답지('ANSWER KEY')가 이어진 Word 파일 · 문항별로 나눠 글자로 미리 보여 준 뒤 올려요</span>
+              <label class="btn btn-gold btn-sm">문제지·답지 docx · PDF 고르기<input type="file" id="wp-file" accept=".docx,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" style="display:none" onchange="onWpFile(this.files)"></label>
+              <span class="mrep-muted" style="font-size:12px">문제지 뒤에 답지('ANSWER KEY')가 이어진 Word 파일 또는 PDF(글자가 들어 있는 것 — 스캔본은 안 돼요) · 문항별로 나눠 글자로 미리 보여 준 뒤 올려요</span>
             </div>
             <div id="wp-msg" style="font-size:12px;margin-top:4px"></div>
           </div>
@@ -9662,7 +9662,7 @@ async function uploadWr() {
   }
 }
 
-// ── 문제지·답지 (docx, 2026-11-23) ─────────────────────────────
+// ── 문제지·답지 (docx, 2026-11-23 · PDF, 2026-12) ─────────────────
 // 학생이 '틀린 문제 보기'에서 번호를 누르면 그 문제(지문이 앞 블록에 있으면 지문도)와 정답·해설을 글자로 보여 준다.
 // 조교가 문제지·답지 docx(한 파일 — 문제지 뒤에 'ANSWER KEY')를 고르면 본문을 꺼내 문항별로 나누고,
 // 밑줄·윗첨자·굵게와 지문 상자(표)를 살린 '본문 조각'(nodes)으로 week_papers(주차별 한 행)에 둔다. 그림·보관함은 쓰지 않는다.
@@ -9811,38 +9811,53 @@ function wdNode(el, clean) {
 }
 
 // docx 본문 → 문항·지문·해설
+// 2026-12: PDF도 받으면서 나누는 규칙은 wpAnalyzeEls 하나로 모았다. docx는 문단·표를 아래 '요소' 모양으로 바꿔 넘긴다.
+//   요소: { isP, isTbl, first(첫 줄 글자), plain()(전체 글자), shaded(바탕색 있는 상자), node(clean)(본문 조각) }
 function wdAnalyze(xml) {
   const dom = new DOMParser().parseFromString(xml, 'application/xml');
   const body = dom.getElementsByTagNameNS(WD_NS, 'body')[0];
   if (!body) throw new Error('no_body');
-  const els = wdFlat(body);
+  const els = wdFlat(body).map(el => ({
+    isP: el.localName === 'p', isTbl: el.localName === 'tbl',
+    first: wdFirstText(el), plain: () => wdPlain(el),
+    shaded: el.localName === 'tbl' && wdShaded(el), node: clean => wdNode(el, clean),
+  }));
+  return wpAnalyzeEls(els, {});
+}
+
+// 요소 목록 → 문항·지문·해설. opts.loose(PDF): 'ANSWER KEY'가 상자 안에 있어도 받고, 해석 구문 해설이 상자가 아니라
+// '01 …' 줄로 시작해도 다음 머리 줄까지를 한 해설로 묶는다(PDF에서는 표 테두리를 못 찾을 수 있으므로).
+function wpAnalyzeEls(els, opts) {
+  const loose = !!opts?.loose;
   let title = '';
-  for (const el of els) { const t = wdFirstText(el).replace(/\s*이름\s*$/, '').trim(); if (t) { title = t.slice(0, 80); break; } }
+  for (const el of els) { const t = (el.first || '').replace(/\s*이름\s*$/, '').trim(); if (t) { title = t.slice(0, 80); break; } }
   const qBlocks = [], answers = [], explain = {};
-  let part = 'q', section = '', cur = null;
+  let part = 'q', section = '', cur = null, exCur = null, exNo = 0;
   for (const el of els) {
-    const t = wdFirstText(el);
+    const t = el.first || '';
     if (part === 'q') {
-      if (el.localName === 'p' && /^(?:ANSWER\s*KEY|정답\s*(?:및|과)\s*해설)$/i.test(t)) { part = 'a'; cur = null; continue; }
-      const a = el.localName === 'p' ? wpAnchorOf(t, false) : null;
+      if ((el.isP || loose) && /^(?:ANSWER\s*KEY|정답\s*(?:및|과)\s*해설)$/i.test(t)) { part = 'a'; cur = null; continue; }
+      const a = el.isP ? wpAnchorOf(t, false) : null;
       if (a) { cur = { ...a, els: [el], cue: t }; qBlocks.push(cur); continue; }
       if (cur) cur.els.push(el);
       continue;
     }
-    if (WD_STOP.test(t)) { section = t; cur = null; continue; }
+    if (WD_STOP.test(t)) { section = t; cur = null; exCur = null; continue; }
     if (/해석/.test(section)) {
-      const m = el.localName === 'tbl' ? t.match(/^0?(\d{1,2})\s+\S/) : null;
-      if (m) explain[m[1]] = el;
+      const m = (el.isTbl || loose) ? t.match(/^0?(\d{1,2})\s+\S/) : null;
+      // 줄로 시작하는 해설(PDF)은 '01'처럼 0을 붙였거나 바로 앞 번호 다음 번호일 때만 새 해설로 본다 (본문 속 '3 개의…' 오인 방지)
+      if (m && (el.isTbl || /^0\d\s/.test(t) || (exCur && +m[1] === exNo + 1))) { exCur = explain[m[1]] = [el]; exNo = +m[1]; continue; }
+      if (loose && exCur && el.isP) exCur.push(el);
       continue;
     }
     const a = wpAnchorOf(t, true);
     if (a) { cur = { label: a.label, no: a.no, els: [el] }; answers.push(cur); continue; }
     if (cur) cur.els.push(el);
   }
-  const nodesOf = (els, clean) => els.map(e => wdNode(e, clean)).filter(Boolean);
+  const nodesOf = (els, clean) => els.map(e => e.node(clean)).filter(Boolean);
   qBlocks.forEach(b => {
     b.nodes = nodesOf(b.els, true);
-    b.hasPassage = b.els.some(e => e.localName === 'tbl' && (wdShaded(e) || wdPlain(e).length >= 300));
+    b.hasPassage = b.els.some(e => e.isTbl && (e.shaded || e.plain().length >= 300));
     b.cueAbove = /위\s*글|윗\s*글|위\s*내용|위의\s*글|underlined|밑줄\s*친\s*㉠/.test(b.cue);
   });
   const key = (l, n) => `${l}:${n}`;
@@ -9864,8 +9879,292 @@ function wdAnalyze(xml) {
   const keys = new Set(items.map(it => it.key));
   const orphan = Object.keys(ansOf).filter(k => !keys.has(k));
   const ex = {};
-  Object.keys(explain).forEach(n => { const nd = wdNode(explain[n], false); if (nd) ex[n] = [nd]; });
+  Object.keys(explain).forEach(n => {
+    const list = explain[n];
+    if (list.length === 1 && list[0].isTbl) { const nd = list[0].node(false); if (nd) ex[n] = [nd]; return; }
+    // PDF에서 상자 없이 줄로만 나온 해설 — 한 상자로 묶어 docx와 같은 모양으로
+    const inner = list.flatMap(e => { const nd = e.node(false); return !nd ? [] : nd.t === 'tbl' ? nd.rows.flat().flat() : [nd]; });
+    if (inner.length) ex[n] = [{ t: 'tbl', rows: [[inner]] }];
+  });
   return { title, items, orphan, explain: ex, answerFound: part === 'a' };
+}
+
+// ── PDF 읽기 (2026-12) ──
+// 글자가 들어 있는 PDF(Word·한글에서 PDF로 저장한 것)를 docx와 같은 '요소' 목록으로 바꾼다. 스캔본(글자 없음)은 못 읽는다.
+//  · 줄: 글자 조각을 기준선 높이로 묶는다. 쪽 가운데에 글자가 걸치지 않는 세로 틈이 있으면 두 단으로 보고 왼쪽 단 → 오른쪽 단.
+//  · 문단: 앞 줄이 단 끝까지 찼고 줄 간격이 보통이고 다음 줄이 문항 머리·선택지(①)·답지 제목이 아니면 이어 붙인다.
+//  · 꼴: 굵게 = 글꼴 이름(Bold·Black·Heavy …), 밑줄 = 글자 바로 아래 가는 선·얇은 사각형, 윗첨자 = 작고 위로 뜬 글자.
+//  · 상자: 바탕색 있는 사각형(지문 상자 → sh) · 테두리 사각형(또는 네 변 선)이 감싼 줄들을 한 상자(t:'tbl')로.
+//  · 쪽마다 같은 자리에 되풀이되는 머리말·꼬리말과 쪽 번호는 뺀다.
+const WP_PDF_BOLD = /bold|black|heavy|semibold|demibold|extrabold|[-,+]b$|bd$|-b-/i;
+
+function wpMul(m, n) {   // 아핀 변환 곱 (n 다음 m) — pdf.js Util.transform과 같은 순서
+  return [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3],
+    m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]];
+}
+function wpApply(m, x, y) { return [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]]; }
+
+// 쪽의 그림 명령에서 선·사각형을 모은다 (밑줄 · 상자 찾기용)
+async function wpPdfShapes(page) {
+  const OPS = pdfjsLib.OPS;
+  const ol = await page.getOperatorList();
+  const segs = [], rects = [];
+  let ctm = [1, 0, 0, 1, 0, 0], fill = [0, 0, 0];
+  const stack = [];
+  let pending = null;   // 마지막 constructPath의 { rects:[[x0,y0,x1,y1]], segs:[[x0,y0,x1,y1]] }
+  for (let i = 0; i < ol.fnArray.length; i++) {
+    const fn = ol.fnArray[i], a = ol.argsArray[i];
+    if (fn === OPS.save) stack.push({ ctm, fill });
+    else if (fn === OPS.restore) { const s = stack.pop(); if (s) { ctm = s.ctm; fill = s.fill; } }
+    else if (fn === OPS.transform) ctm = wpMul(ctm, a);
+    else if (fn === OPS.setFillRGBColor) fill = [a[0], a[1], a[2]];
+    else if (fn === OPS.setFillGray) fill = [a[0] * 255, a[0] * 255, a[0] * 255];
+    else if (fn === OPS.constructPath) {
+      const [ops, args] = a;
+      const p = { rects: [], segs: [] };
+      let k = 0, cx = 0, cy = 0, sx = 0, sy = 0;
+      for (const op of ops) {
+        if (op === OPS.rectangle) {
+          const [x, y, w, h] = args.slice(k, k + 4); k += 4;
+          const p1 = wpApply(ctm, x, y), p2 = wpApply(ctm, x + w, y + h);
+          p.rects.push([Math.min(p1[0], p2[0]), Math.min(p1[1], p2[1]), Math.max(p1[0], p2[0]), Math.max(p1[1], p2[1])]);
+        } else if (op === OPS.moveTo) { [cx, cy] = [args[k], args[k + 1]]; [sx, sy] = [cx, cy]; k += 2; }
+        else if (op === OPS.lineTo) {
+          const [nx, ny] = [args[k], args[k + 1]]; k += 2;
+          const p1 = wpApply(ctm, cx, cy), p2 = wpApply(ctm, nx, ny);
+          p.segs.push([p1[0], p1[1], p2[0], p2[1]]);
+          [cx, cy] = [nx, ny];
+        } else if (op === OPS.curveTo) { k += 6; } else if (op === OPS.curveTo2 || op === OPS.curveTo3) { k += 4; }
+        else if (op === OPS.closePath) {
+          if (cx !== sx || cy !== sy) { const p1 = wpApply(ctm, cx, cy), p2 = wpApply(ctm, sx, sy); p.segs.push([p1[0], p1[1], p2[0], p2[1]]); }
+          [cx, cy] = [sx, sy];
+        }
+      }
+      pending = p;
+    } else if (pending && (fn === OPS.fill || fn === OPS.eoFill || fn === OPS.stroke || fn === OPS.closeStroke ||
+      fn === OPS.fillStroke || fn === OPS.eoFillStroke || fn === OPS.closeFillStroke || fn === OPS.closeEOFillStroke)) {
+      const filled = fn !== OPS.stroke && fn !== OPS.closeStroke;
+      const white = fill[0] > 245 && fill[1] > 245 && fill[2] > 245;
+      pending.rects.forEach(r => rects.push({ r, filled, white, light: filled && !white && fill.every(c => c > 150) }));
+      pending.segs.forEach(s => segs.push(s));
+      // 채운 사각형의 네 변은 테두리처럼도 쓴다 (얇으면 밑줄)
+      pending = null;
+    } else if (fn === OPS.endPath) pending = null;
+  }
+  return { segs, rects };
+}
+
+async function wpPdfEls(pdf) {
+  const pages = [];
+  for (let n = 1; n <= pdf.numPages; n++) {
+    const page = await pdf.getPage(n);
+    const vp = page.getViewport({ scale: 1 });
+    const [tc, shapes] = await Promise.all([page.getTextContent(), wpPdfShapes(page).catch(() => ({ segs: [], rects: [] }))]);
+    const fontName = id => { try { return page.commonObjs.get(id)?.name || ''; } catch (e) { return ''; } };
+    // 빈칸만 있는 조각도 둔다(ws) — 낱말 사이 진짜 빈칸인지 알려 준다. 단 나누기·줄 만들기의 기준으로는 쓰지 않는다.
+    const items = tc.items.filter(it => it.str).map(it => {
+      const size = Math.hypot(it.transform[2], it.transform[3]) || it.height || 10;
+      return { s: it.str, ws: !it.str.trim(), x: it.transform[4], y: it.transform[5], w: it.width, size, bold: WP_PDF_BOLD.test(fontName(it.fontName)) };
+    });
+    pages.push({ n, W: vp.width, H: vp.height, items, shapes });
+  }
+  if (!pages.some(p => p.items.some(it => !it.ws))) return [];
+
+  // 머리말·꼬리말: 쪽 위아래 8% 안에서 절반 이상 쪽에 되풀이되는 줄, 그리고 쪽 번호 모양
+  const edgeKey = (p, it) => (it.y > p.H * 0.92 || it.y < p.H * 0.08) ? it.s.replace(/\d+/g, '#').trim() : null;
+  const edgeCount = {};
+  pages.forEach(p => { const seen = new Set(); p.items.forEach(it => { const k = it.ws ? null : edgeKey(p, it); if (k && !seen.has(k)) { seen.add(k); edgeCount[k] = (edgeCount[k] || 0) + 1; } }); });
+  const isNoise = (p, it) => {
+    const k = edgeKey(p, it);
+    if (!k) return false;
+    if (/^[-–(]?\s*#\s*[-–)]?$|^#\s*\/\s*#$|^page\s*#$/i.test(k)) return true;
+    return pages.length >= 2 && edgeCount[k] >= Math.max(2, Math.ceil(pages.length / 2));
+  };
+
+  const els = [];
+  for (const p of pages) {
+    const items = p.items.filter(it => !isNoise(p, it));
+    if (!items.some(it => !it.ws)) continue;
+    // 밑줄 후보: 가로로 길고 얇은 선·사각형
+    const unders = [];
+    p.shapes.segs.forEach(([x0, y0, x1, y1]) => { if (Math.abs(y0 - y1) < 0.8 && Math.abs(x1 - x0) >= 3) unders.push({ x0: Math.min(x0, x1), x1: Math.max(x0, x1), y: (y0 + y1) / 2 }); });
+    p.shapes.rects.forEach(({ r, white }) => { if (!white && r[3] - r[1] <= 1.6 && r[2] - r[0] >= 3) unders.push({ x0: r[0], x1: r[2], y: (r[1] + r[3]) / 2 }); });
+    // 상자: 바탕색 사각형 · 테두리 사각형 · 네 변 선으로 닫힌 사각형 (너무 큰 쪽 테두리는 뺌)
+    let boxes = [];
+    const addBox = (r, sh) => {
+      const w = r[2] - r[0], h = r[3] - r[1];
+      if (w < 40 || h < 10 || h > p.H * 0.6 || w > p.W * 0.98) return;
+      boxes.push({ r, sh });
+    };
+    p.shapes.rects.forEach(({ r, filled, white, light }) => { if (filled ? (light && !white) : true) addBox(r, filled && light); });
+    const hs = p.shapes.segs.filter(([x0, y0, x1, y1]) => Math.abs(y0 - y1) < 0.8 && Math.abs(x1 - x0) >= 40).map(([x0, y0, x1, y1]) => ({ x0: Math.min(x0, x1), x1: Math.max(x0, x1), y: y0 }));
+    const vs = p.shapes.segs.filter(([x0, y0, x1, y1]) => Math.abs(x0 - x1) < 0.8 && Math.abs(y1 - y0) >= 8).map(([x0, y0, x1, y1]) => ({ x: x0, y0: Math.min(y0, y1), y1: Math.max(y0, y1) }));
+    const near = (a, b, t = 2.5) => Math.abs(a - b) <= t;
+    hs.forEach(top => hs.forEach(bot => {
+      if (bot.y >= top.y - 8 || !near(top.x0, bot.x0) || !near(top.x1, bot.x1)) return;
+      const hasV = x => vs.some(v => near(v.x, x) && v.y0 <= bot.y + 2.5 && v.y1 >= top.y - 2.5);
+      if (hasV(top.x0) && hasV(top.x1)) addBox([top.x0, bot.y, top.x1, top.y], false);
+    }));
+    // 같은 자리의 바탕색 사각형 + 테두리는 하나로(바탕색 표시는 남김), 다른 상자 안에 든 상자(표의 칸)는 바깥 상자로 합친다.
+    // 큰 상자부터 남기고, 이미 남긴 상자 안에 드는 것은 버린다 (서로를 지우지 않게 한 방향으로만)
+    const inside = (b, o) => o.r[0] <= b.r[0] + 2.5 && o.r[1] <= b.r[1] + 2.5 && o.r[2] >= b.r[2] - 2.5 && o.r[3] >= b.r[3] - 2.5;
+    const same = (a, b) => [0, 1, 2, 3].every(k => near(a.r[k], b.r[k]));
+    const kept = [];
+    boxes.slice().sort((a, b) => (b.r[2] - b.r[0]) * (b.r[3] - b.r[1]) - (a.r[2] - a.r[0]) * (a.r[3] - a.r[1])).forEach(b => {
+      const host = kept.find(o => inside(b, o));
+      if (!host) kept.push({ r: b.r, sh: b.sh });
+      else if (same(host, b) && b.sh) host.sh = true;
+    });
+    boxes = kept;
+    // 상자 테두리(위·아래 변)는 밑줄이 아니다 — 상자 폭의 80% 넘게 걸치고 변 높이에 있는 선은 뺀다
+    const edgeLine = u => boxes.some(b => (near(u.y, b.r[1], 1.5) || near(u.y, b.r[3], 1.5)) && u.x1 - u.x0 >= (b.r[2] - b.r[0]) * 0.8);
+    for (let i = unders.length - 1; i >= 0; i--) if (edgeLine(unders[i]) || unders[i].x1 - unders[i].x0 > p.W * 0.6) unders.splice(i, 1);
+
+    // 두 단: 쪽 가운데 35~65% 사이에서 어떤 글자 조각도 걸치지 않는 세로 틈
+    let split = null;
+    for (let x = p.W * 0.35; x <= p.W * 0.65; x += 2) {
+      const cross = items.some(it => !it.ws && it.x < x - 1 && it.x + it.w > x + 1);
+      const left = items.filter(it => !it.ws && it.x + it.w <= x).length, right = items.filter(it => !it.ws && it.x >= x).length;
+      if (!cross && left >= 5 && right >= 5) { split = x; break; }
+    }
+    const colOf = it => (split !== null && it.x >= split) ? 1 : 0;
+    const boxOf = it => boxes.findIndex(b => it.x + it.w / 2 >= b.r[0] - 1 && it.x + it.w / 2 <= b.r[2] + 1 && it.y + it.size * 0.3 >= b.r[1] - 1 && it.y + it.size * 0.3 <= b.r[3] + 1);
+
+    // 줄 묶기 (단·상자별)
+    const groups = new Map();
+    items.forEach(it => {
+      const bi = boxOf(it);
+      const col = bi >= 0 ? (split !== null && (boxes[bi].r[0] + boxes[bi].r[2]) / 2 >= split ? 1 : 0) : colOf(it);
+      const key = `${col}|${bi}`;
+      if (!groups.has(key)) groups.set(key, { col, bi, items: [] });
+      groups.get(key).items.push(it);
+    });
+    const lineList = [];
+    groups.forEach(g => {
+      const sorted = g.items.slice().sort((a, b) => b.y - a.y || a.x - b.x);
+      const lines = [];
+      sorted.forEach(it => {
+        const ln = lines.find(l => Math.abs(l.y - it.y) < Math.max(l.size, it.size) * 0.5 ||
+          (it.size < l.size * 0.85 && it.y > l.y && it.y - l.y < l.size * 0.6));   // 윗첨자는 같은 줄
+        if (ln) { ln.items.push(it); if (it.size > ln.size) { ln.size = it.size; ln.y = it.y; } }
+        else lines.push({ y: it.y, size: it.size, items: [it], col: g.col, bi: g.bi });
+      });
+      lines.forEach(l => {
+        l.items.sort((a, b) => a.x - b.x);
+        l.x0 = l.items[0].x; l.x1 = Math.max(...l.items.map(i => i.x + i.w));
+        l.runs = wpPdfRuns(l, unders);
+        l.text = l.runs.map(r => r[0]).join('').replace(/\s+/g, ' ').trim();
+      });
+      lineList.push(...lines.filter(l => l.text));
+    });
+    // 단 순서 → 위에서 아래. 상자는 상자 맨 윗줄 자리에서 한 덩어리로.
+    const colRight = c => Math.max(...lineList.filter(l => l.col === c && l.bi < 0).map(l => l.x1), 0);
+    const units = [];
+    const seenBox = new Set();
+    lineList.slice().sort((a, b) => a.col - b.col || b.y - a.y).forEach(l => {
+      if (l.bi < 0) { units.push({ kind: 'line', line: l }); return; }
+      if (seenBox.has(l.bi)) return;
+      seenBox.add(l.bi);
+      units.push({ kind: 'box', box: boxes[l.bi], lines: lineList.filter(x => x.bi === l.bi).sort((a, b) => b.y - a.y || a.x0 - b.x0) });
+    });
+    const paras = (lines, right) => wpPdfParas(lines, right);
+    let buf = [];
+    const flush = () => { if (buf.length) { paras(buf, Math.max(...buf.map(x => x.x1))).forEach(pa => els.push(wpPdfParaEl(pa))); buf = []; } };
+    units.forEach(u => {
+      if (u.kind === 'line') {
+        if (buf.length && buf[buf.length - 1].col !== u.line.col) flush();
+        buf.push(u.line);
+        return;
+      }
+      flush();
+      const ps = paras(u.lines, u.box.r[2]).map(wpPdfParaEl);
+      if (ps.length) els.push(wpPdfBoxEl(ps, u.box.sh));
+    });
+    flush();
+  }
+  return els;
+}
+
+// 한 줄의 글자 조각 → [글자, 꼴] 목록. 조각 안 글자 자리는 폭을 글자 수로 나눠 어림한다(밑줄이 조각 일부에만 있을 때).
+function wpPdfRuns(line, unders) {
+  const out = [];
+  const push = (s, f) => { if (!s) return; const last = out[out.length - 1]; if (last && last[1] === f) last[0] += s; else out.push([s, f]); };
+  let prevEnd = null, pendingWs = null;
+  const HANGUL = /[\u3131-\u318e\uac00-\ud7a3]/;
+  line.items.forEach(it => {
+    const lastCh = (out[out.length - 1]?.[0] || '').slice(-1);
+    // 빈칸 조각은 다음 글자를 보고 정한다: 한글과 영문·숫자 사이의 좁은 빈칸(자동 간격)은 띄어쓰기가 아니다
+    if (it.ws) { if (lastCh && !/\s/.test(lastCh)) pendingWs = it.w / it.size; prevEnd = it.x + it.w; return; }
+    const mixed = lastCh && (HANGUL.test(lastCh) !== HANGUL.test(it.s[0]));
+    if (pendingWs !== null) {
+      if (!(mixed && pendingWs < 0.24) && !/^\s/.test(it.s)) push(' ', out[out.length - 1][1] & ~2);
+      pendingWs = null;
+    } else {
+      // 조각 사이 틈이 크면 빈칸. 한글과 영문·숫자 사이는 Word·한글의 '자동 간격'으로 틈이 생기므로 더 넓어야 빈칸으로 본다
+      const gap = prevEnd === null ? 0 : it.x - prevEnd;
+      if (prevEnd !== null && gap > it.size * (mixed ? 0.5 : 0.3) && lastCh && !/\s/.test(lastCh) && !/^\s/.test(it.s)) push(' ', out[out.length - 1][1] & ~2);
+    }
+    const sup = it.size < line.size * 0.8 && it.y - line.y > line.size * 0.2;
+    const chars = Array.from(it.s), cw = it.w / Math.max(1, chars.length);
+    chars.forEach((ch, k) => {
+      const cx = it.x + cw * (k + 0.5);
+      const under = /\s/.test(ch) ? false : unders.some(u => cx >= u.x0 - 0.5 && cx <= u.x1 + 0.5 && u.y <= it.y + it.size * 0.05 && u.y >= it.y - it.size * 0.3);
+      push(ch, (it.bold ? 1 : 0) | (under ? 2 : 0) | (sup ? 4 : 0));
+    });
+    prevEnd = it.x + it.w;
+  });
+  // 밑줄 친 낱말 사이 빈칸도 밑줄로 (양옆이 모두 밑줄일 때)
+  for (let i = 1; i < out.length - 1; i++) if (/^\s+$/.test(out[i][0]) && (out[i - 1][1] & 2) && (out[i + 1][1] & 2)) out[i][1] |= 2;
+  return out.filter(r => r[0]).reduce((acc, r) => { const l = acc[acc.length - 1]; if (l && l[1] === r[1]) l[0] += r[0]; else acc.push([r[0], r[1]]); return acc; }, []);
+}
+
+// 줄 → 문단. 앞 줄이 오른쪽 끝 가까이까지 찼고, 줄 간격이 보통이고, 다음 줄이 새 머리(문항·선택지·답지 제목)가 아니면 잇는다.
+function wpPdfStartsNew(text) {
+  return !!(wpAnchorOf(text, false) || wpAnchorOf(text, true) || WD_STOP.test(text) || /^(?:ANSWER\s*KEY|정답\s*(?:및|과)\s*해설)$/i.test(text) ||
+    /^[①-⑳❶-❿㉠-㉭ⓐ-ⓩ•▪■□◆◇○●※*\-–]|^\(?[A-Ea-e]\)\s|^<.*>$|^\[.*\]$/.test(text));
+}
+function wpPdfParas(lines, right) {
+  const paras = [];
+  // 줄을 이을 때는 빈칸을 넣는다. 한글이 낱말 중간에서 줄이 바뀐 경우('틀/린')를 줄 끝 모양으로 가려 보려 했으나
+  // 어절 단위 줄바꿈의 정상 빈칸까지 지워져(와야 한다 → 와야한다) 그만뒀다 — Word·한글 기본값은 어절 단위다.
+  lines.forEach((l, i) => {
+    const prev = lines[i - 1], cur = paras[paras.length - 1];
+    const join = prev && cur && !wpPdfStartsNew(l.text) &&
+      prev.y - l.y > 0 && prev.y - l.y <= Math.max(prev.size, l.size) * 1.9 &&
+      prev.x1 >= right - prev.size * 2.5 && Math.abs(l.size - prev.size) <= prev.size * 0.15;
+    if (join) {
+      const last = cur.runs[cur.runs.length - 1];
+      const glue = /[-‐]$/.test(last[0]) && /^[a-z]/.test(l.text) ? '' : ' ';
+      if (glue) cur.runs.push([glue, (last[1] & 2) && (l.runs[0]?.[1] & 2) ? last[1] : last[1] & ~2]);
+      cur.runs.push(...l.runs.map(r => [r[0], r[1]]));
+    } else paras.push({ runs: l.runs.map(r => [r[0], r[1]]) });
+  });
+  paras.forEach(p => {
+    p.runs = p.runs.reduce((acc, r) => { const l = acc[acc.length - 1]; if (l && l[1] === r[1]) l[0] += r[0]; else acc.push([r[0], r[1]]); return acc; }, []);
+    if (p.runs.length) { p.runs[0][0] = p.runs[0][0].replace(/^\s+/, ''); const z = p.runs[p.runs.length - 1]; z[0] = z[0].replace(/\s+$/, ''); }
+    p.runs = p.runs.filter(r => r[0]);
+    p.text = p.runs.map(r => r[0]).join('').replace(/\s+/g, ' ').trim();
+  });
+  return paras.filter(p => p.text);
+}
+function wpPdfParaEl(pa) {
+  return {
+    isP: true, isTbl: false, first: pa.text, plain: () => pa.text, shaded: false,
+    node: clean => (!pa.text || (clean && WD_BLANK_LINE.test(pa.text))) ? null : { t: 'p', r: pa.runs.map(r => [r[0], r[1]]) },
+  };
+}
+function wpPdfBoxEl(paraEls, sh) {
+  const text = paraEls.map(e => e.first).join(' ');
+  return {
+    isP: false, isTbl: true, first: paraEls[0].first, plain: () => text, shaded: !!sh,
+    node: clean => {
+      const nodes = paraEls.map(e => e.node(clean)).filter(Boolean);
+      if (!nodes.length) return null;
+      const n = { t: 'tbl', rows: [[nodes]] };
+      if (sh) n.sh = 1;
+      return n;
+    },
+  };
 }
 
 // 본문 조각 → HTML (★ index.html wdHtml과 같게)
@@ -10026,24 +10325,41 @@ async function onWpFile(files) {
   const weekId = _wpCtx.weekId;
   const msg = document.getElementById('wp-msg');
   clearWpReview();
-  if (!/\.docx$/i.test(f.name)) {
-    if (msg) msg.innerHTML = '<span class="mrep-warn">docx 파일을 골라 주세요.</span> 한글(hwp)·PDF는 Word 문서(.docx)로 저장한 뒤 올려 주세요.';
+  // 2026-12: PDF(글자가 들어 있는 것)도 받는다 — wpPdfEls로 줄·문단·상자·밑줄을 docx와 같은 요소로 바꿔 같은 규칙으로 나눈다
+  const isPdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
+  if (!isPdf && !/\.docx$/i.test(f.name)) {
+    if (msg) msg.innerHTML = '<span class="mrep-warn">docx 또는 PDF 파일을 골라 주세요.</span> 한글(hwp)은 Word 문서(.docx)나 PDF로 저장한 뒤 올려 주세요.';
     return;
   }
   _wpBusy = true;
   if (msg) msg.innerHTML = '<span class="mrep-progress">문제지를 읽는 중...</span>';
   try {
-    const xml = await wdUnzipText(await f.arrayBuffer(), 'word/document.xml');
-    const an = wdAnalyze(xml);
+    let an;
+    if (isPdf) {
+      await loadPdfTools();
+      const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await f.arrayBuffer()), cMapUrl: PDFJS_CMAP_URL, cMapPacked: true }).promise;
+      try {
+        const els = await wpPdfEls(pdf);
+        if (!els.length) {
+          if (msg) msg.innerHTML = '<span class="mrep-warn">PDF에서 글자를 찾지 못했어요.</span> 스캔한 PDF는 읽을 수 없어요 — Word·한글에서 \'PDF로 저장\'한 파일이나 docx를 올려 주세요.';
+          return;
+        }
+        an = wpAnalyzeEls(els, { loose: true });
+      } finally { pdf.destroy(); }
+    } else {
+      const xml = await wdUnzipText(await f.arrayBuffer(), 'word/document.xml');
+      an = wdAnalyze(xml);
+    }
     if (_wpCtx?.weekId !== weekId) return;
     if (!an.items.length) {
-      if (msg) msg.innerHTML = "<span class=\"mrep-warn\">문항을 찾지 못했어요.</span> '[어법 1]' · '3.' 같은 문항 머리가 있는 문제지 docx인지 확인해 주세요.";
+      if (msg) msg.innerHTML = `<span class="mrep-warn">문항을 찾지 못했어요.</span> '[어법 1]' · '3.' 같은 문항 머리가 있는 문제지 ${isPdf ? 'PDF' : 'docx'}인지 확인해 주세요.`;
       return;
     }
     const warnings = [];
-    if (!an.answerFound) warnings.push("답지('ANSWER KEY')를 찾지 못했어요. 문제지 뒤에 답지가 이어진 docx를 올려 주세요.");
+    if (!an.answerFound) warnings.push(`답지('ANSWER KEY')를 찾지 못했어요. 문제지 뒤에 답지가 이어진 ${isPdf ? 'PDF' : 'docx'}를 올려 주세요.`);
+    if (isPdf) warnings.push('PDF에서 읽은 문제지예요. 밑줄·굵게·지문 상자는 PDF 모양으로 짐작해 살렸으니, 아래 미리보기에서 어법 밑줄과 지문이 맞는지 확인해 주세요.');
     an.orphan.forEach(k => warnings.push(`해설만 있고 문제를 못 찾은 것: ${wpKeyName(k)}`));
-    _wpDoc = { weekId, title: an.title || f.name.replace(/\.docx$/i, ''), items: an.items, explain: an.explain, warnings, share: true };
+    _wpDoc = { weekId, title: an.title || f.name.replace(/\.(docx|pdf)$/i, ''), items: an.items, explain: an.explain, warnings, share: true };
     if (msg) msg.innerHTML = '';
     renderWpReview();
     document.getElementById('wp-review').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -10051,7 +10367,7 @@ async function onWpFile(files) {
     console.error(e);
     if (msg) msg.innerHTML = e && e.message === 'unzip_unsupported'
       ? '<span class="mrep-warn">이 브라우저에서는 docx를 읽을 수 없어요.</span> 크롬 최신 버전에서 다시 시도해 주세요.'
-      : '<span class="mrep-warn">docx를 읽지 못했어요.</span> 파일이 망가졌거나 암호가 걸려 있는지 확인해 주세요.';
+      : `<span class="mrep-warn">${isPdf ? 'PDF' : 'docx'}를 읽지 못했어요.</span> 파일이 망가졌거나 암호가 걸려 있는지 확인해 주세요.`;
   } finally {
     _wpBusy = false;
     if (_wpDoc) renderWpReview();
