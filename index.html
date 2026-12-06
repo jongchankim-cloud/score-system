@@ -210,6 +210,16 @@
       .wres-list li { padding: 1px 0; }
       .wres-list li.ok { color: var(--green); }
       .wres-list li.x { color: var(--red); }
+      /* GPT 해설(2026-12): 번호를 누르면 내 답·정답 아래에 해설 · 왜 틀렸나 · 확인 */
+      .wres-exp { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: var(--cream); font-size: 13px; line-height: 1.65; }
+      .wres-exp .wres-k { display: block; margin-bottom: 2px; }
+      .wres-exp.why { background: var(--red-light); }
+      .wres-exp.chk { background: var(--accent-light); }
+      .wres-cell { border-top: 1px dashed var(--border); padding-top: 8px; margin-top: 8px; }
+      .wres-cell:first-of-type { border-top: none; }
+      .wres-cell-h { font-size: 13px; }
+      .wres-cell-h .ok { color: var(--green); font-weight: 700; }
+      .wres-cell-h .x { color: var(--red); font-weight: 700; }
       .wres-ex { margin-top: 10px; border-top: 1px dashed var(--border); padding-top: 6px; }
       .wres-ex summary { cursor: pointer; font-size: 13px; font-weight: 700; color: var(--accent-ink); padding: 4px 0; }
       .wres-ex .wd-view { font-size: 13.5px; line-height: 1.7; margin-top: 4px; }
@@ -1790,7 +1800,16 @@
           return `<div class="wres-sec"><div class="wres-h">${escapeHtml(s.label)}${wrong.length ? ` <span class="wres-muted">틀린 문제 ${wrong.length}개</span>` : ""}</div>
             ${wrong.length ? `<div class="wres-chips">${chips}</div><div class="wres-detail" id="wres-detail-${si}"></div>` : '<div class="wres-good">모두 맞혔어요 👍</div>'}</div>`;
         });
-        return `${sum}<div class="wres-hint">문제 번호를 누르면 내 답과 정답이 보여요</div>${parts.join("")}`;
+        // 해설이 들어 있는 결과(v2)면 안내도 바꾼다
+        const hasExp = secs.some((s) => (s.items || []).some((it) => it.exp || (it.checks || []).some((c) => c.exp)));
+        return `${sum}<div class="wres-hint">문제 번호를 누르면 내 답과 정답${hasExp ? ", 해설" : ""}이 보여요</div>${parts.join("")}`;
+      }
+
+      // GPT 해설 칸 (해설 · 왜 틀렸나 · 확인). 맞은 문항이어도 해설이 있으면 보여 준다
+      function wresExpHtml(it) {
+        if (!it) return "";
+        const box = (cls, k, v) => (v ? `<div class="wres-exp ${cls}"><span class="wres-k">${k}</span>${wresTxt(v)}</div>` : "");
+        return box("", "해설", it.exp) + box("why", "왜 틀렸나", it.why) + box("chk", "확인", it.chk);
       }
 
       function showOmrItem(si, ii) {
@@ -1813,7 +1832,19 @@
         let html = `<div class="wres-detail-top"><b>${escapeHtml(sec.label)} ${escapeHtml(it.no)}번</b>${sec.type === "mc" ? "" : ` <span class="wres-pts">${wresNum(it.score)} / ${wresNum(it.max)}점</span>`}</div>`;
         if (sec.type === "mc") {
           html += `<div class="wres-row"><span class="wres-k">내 답</span><span>${it.mine ? wresTxt(it.mine) : blank}</span></div>
-            <div class="wres-row"><span class="wres-k">정답</span><span>${wresTxt(it.correct)}</span></div>`;
+            <div class="wres-row"><span class="wres-k">정답</span><span>${wresTxt(it.correct)}</span></div>${wresExpHtml(it)}`;
+        } else if (sec.type === "fill" && Array.isArray(it.checks) && it.checks.length) {
+          // 해설 결과(v2): 고쳐야 할 칸마다 정답 · 내 답 · 해설. 틀린 칸을 먼저 보여 준다
+          const cells = it.checks
+            .slice()
+            .sort((a, b) => (a.ok === true) - (b.ok === true))
+            .map(
+              (c) => `<div class="wres-cell"><div class="wres-cell-h"><span class="${c.ok ? "ok" : "x"}">${c.ok ? "✓" : "✗"}</span> <b>${wresTxt(c.num)}번</b>
+                · 정답 <b>${wresTxt(c.correct)}</b> · 내 답 ${c.blank || !c.mine ? blank : wresTxt(c.mine)}</div>${wresExpHtml(c)}</div>`,
+            )
+            .join("");
+          const extra = (it.extra || []).map((x) => `<li>${wresTxt(x)}</li>`).join("");
+          html += cells + (extra ? `<div class="wres-row col"><span class="wres-k">고치지 않아도 되는데 고친 곳</span><ul class="wres-list">${extra}</ul></div>` : "");
         } else if (sec.type === "fill") {
           const mine = (it.entries || [])
             .map((e) =>
@@ -1828,7 +1859,7 @@
         } else {
           html += `<div class="wres-row col"><span class="wres-k">내 답</span><div>${it.blank || !it.answer ? blank : wresTxt(it.answer)}</div></div>
             ${it.correct ? `<div class="wres-row col"><span class="wres-k">정답</span><div>${wresTxt(it.correct)}</div></div>` : ""}
-            ${it.note ? `<div class="wres-reason">${wresTxt(it.note)}</div>` : ""}`;
+            ${it.note ? `<div class="wres-reason">${wresTxt(it.note)}</div>` : ""}${wresExpHtml(it)}`;
         }
         if (weekHasPaper(_wresOpen.weekId)) {
           html += `<div class="wres-paper-btns">
