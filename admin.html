@@ -8676,8 +8676,11 @@ function parseVocabGrading(text) {
   starts.forEach((s, k) => {
     const end = k + 1 < starts.length ? starts[k + 1].head : lines.length;
     const headLine = s.head >= 0 ? lines[s.head].trim() : '';
-    const st = { name: headLine.split('|')[0].trim(),
-      note: headLine.split('|').slice(1).map(x => x.trim()).filter(x => x && !/^학생별\s*채점\s*분석$/.test(x)).join(' · '),
+    // '한성범(이름 잠정)' — 괄호는 이름 맞추기에서 빼고 메모로 둔다 (어법·객관식·서술형 해설과 같게)
+    const rawName = headLine.split('|')[0].trim();
+    const pn = rawName.match(/^(.+?)\s*[(（]([^)）]*)[)）]\s*$/);
+    const st = { name: pn ? pn[1].trim() : rawName,
+      note: [pn ? pn[2].trim() : '', ...headLine.split('|').slice(1).map(x => x.trim()).filter(x => x && !/^학생별\s*채점\s*분석$/.test(x))].filter(Boolean).join(' · '),
       words: [], sentences: [], stated: {}, review: '', pages: {} };
     s.scoreLines.forEach(l => {
       if (/^\s*기존\s*점수/.test(l)) return;   // 고치기 전 점수 — 지금 점수 칸과 같으니 따로 쓰지 않는다
