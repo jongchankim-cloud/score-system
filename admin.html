@@ -9836,7 +9836,8 @@ function wpAnalyzeEls(els, opts) {
   for (const el of els) {
     const t = el.first || '';
     if (part === 'q') {
-      if ((el.isP || loose) && /^(?:ANSWER\s*KEY|정답\s*(?:및|과)\s*해설)$/i.test(t)) { part = 'a'; cur = null; continue; }
+      // PDF는 자간을 띄운 제목('A N S W E R  K E Y')이 많아 빈칸을 빼고도 본다
+      if ((el.isP || loose) && /^(?:ANSWER\s*KEY|정답\s*(?:및|과)\s*해설)$/i.test(loose ? t.replace(/\s+/g, '') : t)) { part = 'a'; cur = null; continue; }
       const a = el.isP ? wpAnchorOf(t, false) : null;
       if (a) { cur = { ...a, els: [el], cue: t }; qBlocks.push(cur); continue; }
       if (cur) cur.els.push(el);
@@ -9857,7 +9858,9 @@ function wpAnalyzeEls(els, opts) {
   const nodesOf = (els, clean) => els.map(e => e.node(clean)).filter(Boolean);
   qBlocks.forEach(b => {
     b.nodes = nodesOf(b.els, true);
-    b.hasPassage = b.els.some(e => e.isTbl && (e.shaded || e.plain().length >= 300));
+    // PDF는 지문에 상자가 없는 문제지가 있어(웹에서 만든 시험지 등) 글이 긴 문항 블록도 지문을 가진 것으로 본다
+    b.hasPassage = b.els.some(e => e.isTbl && (e.shaded || e.plain().length >= 300)) ||
+      (loose && b.els.reduce((a, e) => a + e.plain().length, 0) >= 400);
     b.cueAbove = /위\s*글|윗\s*글|위\s*내용|위의\s*글|underlined|밑줄\s*친\s*㉠/.test(b.cue);
   });
   const key = (l, n) => `${l}:${n}`;
@@ -10051,7 +10054,9 @@ async function wpPdfEls(pdf) {
       });
       lines.forEach(l => {
         l.items.sort((a, b) => a.x - b.x);
-        l.x0 = l.items[0].x; l.x1 = Math.max(...l.items.map(i => i.x + i.w));
+        // 줄 끝 자리는 글자 조각으로만 잰다 (끝에 붙은 빈칸 조각 때문에 줄이 길어 보이면 문단 잇기가 틀어진다)
+        const solid = l.items.filter(i => !i.ws);
+        l.x0 = (solid[0] || l.items[0]).x; l.x1 = Math.max(...(solid.length ? solid : l.items).map(i => i.x + i.w));
         l.runs = wpPdfRuns(l, unders);
         l.text = l.runs.map(r => r[0]).join('').replace(/\s+/g, ' ').trim();
       });
@@ -10089,7 +10094,7 @@ async function wpPdfEls(pdf) {
 function wpPdfRuns(line, unders) {
   const out = [];
   const push = (s, f) => { if (!s) return; const last = out[out.length - 1]; if (last && last[1] === f) last[0] += s; else out.push([s, f]); };
-  let prevEnd = null, pendingWs = null;
+  let prevEnd = null, pendingWs = null, prevSize = null;
   const HANGUL = /[\u3131-\u318e\uac00-\ud7a3]/;
   line.items.forEach(it => {
     const lastCh = (out[out.length - 1]?.[0] || '').slice(-1);
@@ -10102,16 +10107,18 @@ function wpPdfRuns(line, unders) {
     } else {
       // 조각 사이 틈이 크면 빈칸. 한글과 영문·숫자 사이는 Word·한글의 '자동 간격'으로 틈이 생기므로 더 넓어야 빈칸으로 본다
       const gap = prevEnd === null ? 0 : it.x - prevEnd;
-      if (prevEnd !== null && gap > it.size * (mixed ? 0.5 : 0.3) && lastCh && !/\s/.test(lastCh) && !/^\s/.test(it.s)) push(' ', out[out.length - 1][1] & ~2);
+      // 글자 크기가 바뀌는 곳(지문 속 작은 번호 '1 that')은 틈이 좁아도 띄운다
+      const sizeStep = prevSize !== null && Math.abs(prevSize - it.size) > Math.max(prevSize, it.size) * 0.12 && !(it.size < line.size * 0.8 && it.y - line.y > line.size * 0.2);
+      if (prevEnd !== null && gap > it.size * (sizeStep ? 0.08 : mixed ? 0.5 : 0.3) && lastCh && !/\s/.test(lastCh) && !/^\s/.test(it.s)) push(' ', out[out.length - 1][1] & ~2);
     }
     const sup = it.size < line.size * 0.8 && it.y - line.y > line.size * 0.2;
     const chars = Array.from(it.s), cw = it.w / Math.max(1, chars.length);
     chars.forEach((ch, k) => {
       const cx = it.x + cw * (k + 0.5);
-      const under = /\s/.test(ch) ? false : unders.some(u => cx >= u.x0 - 0.5 && cx <= u.x1 + 0.5 && u.y <= it.y + it.size * 0.05 && u.y >= it.y - it.size * 0.3);
+      const under = /\s/.test(ch) ? false : unders.some(u => cx >= u.x0 - 0.5 && cx <= u.x1 + 0.5 && u.y <= it.y + it.size * 0.05 && u.y >= it.y - it.size * 0.45);
       push(ch, (it.bold ? 1 : 0) | (under ? 2 : 0) | (sup ? 4 : 0));
     });
-    prevEnd = it.x + it.w;
+    prevEnd = it.x + it.w; prevSize = it.size;
   });
   // 밑줄 친 낱말 사이 빈칸도 밑줄로 (양옆이 모두 밑줄일 때)
   for (let i = 1; i < out.length - 1; i++) if (/^\s+$/.test(out[i][0]) && (out[i - 1][1] & 2) && (out[i + 1][1] & 2)) out[i][1] |= 2;
@@ -10120,7 +10127,7 @@ function wpPdfRuns(line, unders) {
 
 // 줄 → 문단. 앞 줄이 오른쪽 끝 가까이까지 찼고, 줄 간격이 보통이고, 다음 줄이 새 머리(문항·선택지·답지 제목)가 아니면 잇는다.
 function wpPdfStartsNew(text) {
-  return !!(wpAnchorOf(text, false) || wpAnchorOf(text, true) || WD_STOP.test(text) || /^(?:ANSWER\s*KEY|정답\s*(?:및|과)\s*해설)$/i.test(text) ||
+  return !!(wpAnchorOf(text, false) || wpAnchorOf(text, true) || WD_STOP.test(text) || /^(?:ANSWERKEY|정답(?:및|과)해설)$/i.test(text.replace(/\s+/g, '')) ||
     /^[①-⑳❶-❿㉠-㉭ⓐ-ⓩ•▪■□◆◇○●※*\-–]|^\(?[A-Ea-e]\)\s|^<.*>$|^\[.*\]$/.test(text));
 }
 function wpPdfParas(lines, right) {
