@@ -239,6 +239,7 @@
       .wpv-note { font-size: 12px; color: var(--red); font-weight: 600; padding: 8px 14px 0; }
       .wpv-body { flex: 1; overflow: auto; padding: 12px 14px 32px; -webkit-overflow-scrolling: touch; }
       .wpv-sep { font-size: 12px; font-weight: 700; color: var(--accent-ink); margin: 18px 0 6px; padding-top: 10px; border-top: 1px dashed var(--border); }
+      .wpv-sep.first { margin-top: 0; padding-top: 0; border-top: none; }
       .wd-view { font-size: 14.5px; line-height: 1.75; color: var(--navy); word-break: keep-all; overflow-wrap: anywhere; }
       .wd-view .wd-p { margin: 0 0 6px; }
       .wd-view .wd-ch { padding-left: 1.35em; text-indent: -1.35em; }
@@ -1949,6 +1950,23 @@
       function paperBlocks(list) {
         return (Array.isArray(list) ? list : []).map((nodes) => `<div class="wd-view">${wdHtml(nodes)}</div>`).join("");
       }
+      // 지문으로 보여 줄 때는 그 지문이 들어 있던 문항의 머리('[어법 2] 다음 글의 밑줄 친 곳 중 …' · '※ …')를 뗀다.
+      // 지문 상자(표)가 있으면 상자부터, 없으면 앞쪽의 문항 머리·안내 문단만 뺀다 (2026-12 — '위 글' 객관식에 어법 문항 지시문이 함께 보였음)
+      function passageBlocks(list) {
+        const head = (n) => {
+          if (!n || n.t !== "p") return false;
+          const t = (Array.isArray(n.r) ? n.r : []).map((r) => r?.[0] ?? "").join("").trim();
+          return !t || /^\[[^\]]+\]|^\d{1,2}\s*[.)]\s|^※/.test(t);
+        };
+        return (Array.isArray(list) ? list : []).map((nodes) => {
+          if (!Array.isArray(nodes)) return nodes;
+          const box = nodes.findIndex((n) => n && n.t === "tbl");
+          if (box > 0) return nodes.slice(box);
+          let i = 0;
+          while (i < nodes.length - 1 && head(nodes[i])) i++;
+          return nodes.slice(i);
+        });
+      }
 
       function showPaperViewer(title, data, what) {
         const v = document.getElementById("wpv");
@@ -1959,7 +1977,9 @@
         const tab = what === "a" && hasA ? "a" : "q";
         const body =
           tab === "q"
-            ? `${paperBlocks(data.q)}${(data.p || []).length ? `<div class="wpv-sep">지문</div>${paperBlocks(data.p)}` : ""}`
+            ? (data.p || []).length
+              ? `<div class="wpv-sep first">지문</div>${paperBlocks(passageBlocks(data.p))}<div class="wpv-sep">문제</div>${paperBlocks(data.q)}`
+              : paperBlocks(data.q)
             : paperBlocks(data.a);
         v.innerHTML = `<div class="wpv-head">
             <b>${escapeHtml(title)}</b>
