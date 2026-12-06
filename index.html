@@ -226,16 +226,6 @@
       .wres-paper-btns { display: flex; gap: 6px; margin-top: 10px; }
       .wres-paper-btn { flex: 1; border: 1.5px solid var(--accent-ink); background: var(--white); color: var(--accent-ink); border-radius: 8px; padding: 8px 6px; font-size: 13px; font-weight: 700; font-family: "Noto Sans KR", sans-serif; cursor: pointer; }
       .wres-paper-btn:disabled { opacity: 0.5; cursor: default; }
-      /* 틀린 문제를 누르면 문제 본문도 같이 (2026-12) */
-      .wres-q { margin: 8px 0 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: #fbfcfe; }
-      .wres-q-h { font-size: 12px; font-weight: 700; color: var(--accent-ink); margin-bottom: 4px; }
-      .wres-q .wd-view { font-size: 14px; }
-      .wres-q-msg { font-size: 12.5px; color: var(--gray); }
-      .wres-pass { margin-top: 6px; }
-      .wres-pass > summary { cursor: pointer; font-size: 12.5px; font-weight: 700; color: var(--accent-ink); padding: 4px 0; list-style: none; }
-      .wres-pass > summary::-webkit-details-marker { display: none; }
-      .wres-pass > summary::before { content: "▸ "; }
-      .wres-pass[open] > summary::before { content: "▾ "; }
       /* 문제지·답지 보기 창 (docx 본문) */
       .wpv { display: none; position: fixed; inset: 0; z-index: 1000; background: var(--white); flex-direction: column; }
       .wpv.open { display: flex; }
@@ -1871,43 +1861,13 @@
             ${it.correct ? `<div class="wres-row col"><span class="wres-k">정답</span><div>${wresTxt(it.correct)}</div></div>` : ""}
             ${it.note ? `<div class="wres-reason">${wresTxt(it.note)}</div>` : ""}${wresExpHtml(it)}`;
         }
-        const hasPaper = weekHasPaper(_wresOpen.weekId);
-        if (hasPaper && WRES_INLINE_PAPER) {
-          // 문제 본문을 맨 위(제목 바로 밑)에 같이 — 불러오는 동안은 안내만
-          html = html.replace("</div>", `</div><div class="wres-q" id="wres-q-${si}"><div class="wres-q-msg">문제를 불러오는 중...</div></div>`);
-          html += `<div class="wres-paper-btns">
-            <button class="wres-paper-btn" onclick="openPaper(${si}, ${ii}, 'q', this)">🔍 크게 보기</button>
-            <button class="wres-paper-btn" onclick="openPaper(${si}, ${ii}, 'a', this)">💡 답지 해설</button></div>
-            <div class="mock-report-msg" id="wres-paper-msg-${si}"></div>`;
-        } else if (hasPaper) {
+        if (weekHasPaper(_wresOpen.weekId)) {
           html += `<div class="wres-paper-btns">
             <button class="wres-paper-btn" onclick="openPaper(${si}, ${ii}, 'q', this)">📄 문제 보기</button>
             <button class="wres-paper-btn" onclick="openPaper(${si}, ${ii}, 'a', this)">💡 정답·해설 보기</button></div>
             <div class="mock-report-msg" id="wres-paper-msg-${si}"></div>`;
         }
         box.innerHTML = html;
-        if (hasPaper && WRES_INLINE_PAPER) fillInlinePaper(si, ii);
-      }
-
-      // 펼친 문항 칸에 문제·지문을 채운다. 다른 문항으로 바뀌었으면 그만둔다
-      async function fillInlinePaper(si, ii) {
-        const weekId = _wresOpen?.weekId;
-        const r = await fetchPaperItem(si, ii);
-        const box = document.getElementById(`wres-detail-${si}`);
-        const q = document.getElementById(`wres-q-${si}`);
-        if (!box || !q || box.dataset.item !== String(ii) || _wresOpen?.weekId !== weekId) return;
-        if (!r || r.err) {
-          if (r?.err === "missing") q.remove();
-          else q.innerHTML = '<div class="wres-q-msg">문제를 불러오지 못했어요. 아래 \'크게 보기\'를 눌러 다시 시도해 주세요.</div>';
-          return;
-        }
-        const d = r.data;
-        if (!(d.q || []).length && !(d.p || []).length) return q.remove();
-        q.innerHTML = `<div class="wres-q-h">문제</div>${paperBlocks(d.q)}${
-          (d.p || []).length ? `<details class="wres-pass"><summary>지문 보기</summary>${paperBlocks(d.p)}</details>` : ""
-        }`;
-        const ab = box.querySelectorAll(".wres-paper-btn")[1];
-        if (ab && !(d.a || []).length) ab.disabled = true;
       }
 
       // ── 문제지·답지 (docx에서 꺼낸 본문, 2026-11-23, supabase/week-papers.sql) ──
@@ -1919,48 +1879,37 @@
         return Array.isArray(loginData?.weekPapers) && loginData.weekPapers.includes(weekId);
       }
 
-      // 틀린 문제를 누르면 문제 본문도 같이 펼친다(false면 예전처럼 '문제 보기' 버튼으로만)
-      let WRES_INLINE_PAPER = true;
-
-      // 그 문항의 문제·지문·해설 본문 { data } · 문제지에 없으면 { err:'missing' } · 실패 { err:'fail' }
-      async function fetchPaperItem(si, ii) {
+      async function openPaper(si, ii, what, btn) {
         const weekId = _wresOpen?.weekId;
         const sec = weekId && _wresCache[wresKey(weekId)]?.omr?.sections?.[si];
         const it = sec?.items?.[ii];
-        if (!it) return null;
-        const ck = `${wresKey(weekId)}:${sec.label}:${it.no}`;
-        if (_paperCache[ck]) return { data: _paperCache[ck], title: `${sec.label} ${it.no}번` };
-        try {
-          const res = await fetch(
-            `${PARENT_LOGIN_URL}?paper=w${weekId}&k=${encodeURIComponent(sec.label)}&n=${encodeURIComponent(it.no)}`,
-            { method: "GET" },
-          );
-          const j = await res.json().catch(() => null);
-          if (res.status === 404 && j?.error === "paper_item_not_found") return { err: "missing" };
-          if (!res.ok || !j) return { err: "fail" };
-          _paperCache[ck] = j;
-          return { data: j, title: `${sec.label} ${it.no}번` };
-        } catch (e) {
-          return { err: "fail" };
-        }
-      }
-
-      async function openPaper(si, ii, what, btn) {
+        if (!it) return;
         const msg = document.getElementById(`wres-paper-msg-${si}`);
         if (msg) msg.textContent = "";
-        if (btn) btn.disabled = true;
-        const r = await fetchPaperItem(si, ii);
-        if (btn) btn.disabled = false;
-        if (!r) return;
-        if (r.err === "missing") {
-          if (msg) msg.textContent = "이 문제는 문제지에 없어요.";
-          return;
+        const ck = `${wresKey(weekId)}:${sec.label}:${it.no}`;
+        let data = _paperCache[ck];
+        if (!data) {
+          if (btn) btn.disabled = true;
+          try {
+            const res = await fetch(
+              `${PARENT_LOGIN_URL}?paper=w${weekId}&k=${encodeURIComponent(sec.label)}&n=${encodeURIComponent(it.no)}`,
+              { method: "GET" },
+            );
+            const j = await res.json().catch(() => null);
+            if (res.status === 404 && j?.error === "paper_item_not_found") {
+              if (msg) msg.textContent = "이 문제는 문제지에 없어요.";
+              return;
+            }
+            if (!res.ok || !j) throw new Error(String(res.status));
+            data = _paperCache[ck] = j;
+          } catch (e) {
+            if (msg) msg.textContent = "문제를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.";
+            return;
+          } finally {
+            if (btn) btn.disabled = false;
+          }
         }
-        if (r.err) {
-          if (msg) msg.textContent = "문제를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.";
-          return;
-        }
-        showPaperViewer(r.title, r.data, what);
+        showPaperViewer(`${sec.label} ${it.no}번`, data, what);
       }
 
       // 본문 조각 → HTML (★ admin.html wdHtml과 같게)

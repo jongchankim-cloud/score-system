@@ -659,6 +659,7 @@
             <textarea id="wr-text" class="wr-text" rows="4" placeholder="GPT가 준 채점 결과 글을 통째로 붙여 넣으세요 — '단어·해석 채점 결과' 또는 '학생별 기입 답안(객관식·어법·서술형)'"></textarea>
             <div class="wr-input-actions">
               <button class="btn btn-gold btn-sm" onclick="startWrParse()">학생별로 나누기</button>
+              <button class="btn btn-light btn-sm" id="wr-roster-btn" onclick="copyGptRoster()" title="ChatGPT 문구의 [명단] 칸에 붙여 넣을 학생 이름 (같은 비교 그룹 반 포함)">ChatGPT용 명단 복사</button>
               <label class="btn btn-light btn-sm">txt 파일 고르기<input type="file" id="wr-file" accept=".txt,text/plain" multiple style="display:none" onchange="onWrFile(this.files)"></label>
               <span class="mrep-muted" style="font-size:12px">글 형식은 알아서 구분해요 · 단어·해석과 객관식·어법·서술형 파일을 한 번에 골라도 하나씩 차례로 검토해요</span>
             </div>
@@ -9119,6 +9120,35 @@ function wrRoster() {
   const cid = _wr ? _wr.classId : parseInt(document.getElementById('score-class').value);
   return (studentCache[cid] || []).map(s => ({ id: s.id, name: s.name }));
 }
+// ChatGPT 채점 문구(docs/gpt-prompts.md)의 [명단] 칸에 넣을 이름 — 이 반 + 같은 비교 그룹 반의 재원생, 이름 그대로(김유현2), 쉼표로 이어 붙임.
+// 명단이 없으면 GPT가 손글씨 이름을 잘못 읽어(11.18: 강준식 → 강근석) 조교가 하나씩 골라야 했다. 읽기만 한다.
+async function copyGptRoster() {
+  const classId = parseInt(document.getElementById('score-class').value);
+  if (!classId) { showToast('⚠️ 반을 먼저 고르세요'); return; }
+  const ids = [...new Set([classId, ...(currentGroupWeeks || []).map(w => w.class_id).filter(Boolean)])];
+  const btn = document.getElementById('wr-roster-btn');
+  if (btn) btn.disabled = true;
+  try {
+    const rows = await api(`students?class_id=in.(${ids.join(',')})&is_active=eq.true&order=name.asc&select=id,name`);
+    if (!Array.isArray(rows)) { showToast('❌ 명단을 불러오지 못했어요. 다시 눌러 주세요.'); return; }
+    if (!rows.length) { showToast('⚠️ 이 반에 재원생이 없어요'); return; }
+    const names = [...new Set(rows.map(r => String(r.name || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko'));
+    const text = names.join(', ');
+    let ok = false;
+    try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { ok = document.execCommand('copy'); } catch (e2) { ok = false; }
+      ta.remove();
+    }
+    if (ok) showToast(`📋 명단 ${names.length}명 복사${ids.length > 1 ? ` (같은 그룹 ${ids.length}개 반)` : ''} — ChatGPT 문구의 [명단] 아래에 붙여 넣으세요`, 4000);
+    else window.prompt('아래 명단을 복사해 ChatGPT 문구의 [명단] 아래에 붙여 넣으세요', text);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
 function wrStudentOf(doc, sid) {
   return wrRoster().find(s => s.id === sid) || (doc ? doc.extra.find(x => x.id === sid) : null) || null;
 }
@@ -10133,16 +10163,37 @@ async function wpPdfEls(pdf) {
   }
   if (!pages.some(p => p.items.some(it => !it.ws))) return [];
 
-  // 머리말·꼬리말: 쪽 위아래 8% 안에서 절반 이상 쪽에 되풀이되는 줄, 그리고 쪽 번호 모양
-  const edgeKey = (p, it) => (it.y > p.H * 0.92 || it.y < p.H * 0.08) ? it.s.replace(/\d+/g, '#').trim() : null;
-  const edgeCount = {};
-  pages.forEach(p => { const seen = new Set(); p.items.forEach(it => { const k = it.ws ? null : edgeKey(p, it); if (k && !seen.has(k)) { seen.add(k); edgeCount[k] = (edgeCount[k] || 0) + 1; } }); });
-  const isNoise = (p, it) => {
-    const k = edgeKey(p, it);
-    if (!k) return false;
-    if (/^[-–(]?\s*#\s*[-–)]?$|^#\s*\/\s*#$|^page\s*#$/i.test(k)) return true;
-    return pages.length >= 2 && edgeCount[k] >= Math.max(2, Math.ceil(pages.length / 2));
-  };
+  // 머리말·꼬리말: 쪽 위아래 8% 안의 줄 단위로 본다. 머리말이 글자마다 따로 조각난 PDF('시','험','범위'…)는
+  // 조각 하나씩 보면 흔한 글자만 지워지고 나머지('험범위 교 서 1~4')가 본문에 남으므로(2026-12, 11.18 본시 시험지),
+  // ① 줄 전체(숫자는 #)가 여러 쪽에 되풀이되거나 ② 줄의 조각 대부분이 되풀이 조각·쪽 번호면 줄을 통째로 뺀다.
+  const inEdge = (p, it) => it.y > p.H * 0.92 || it.y < p.H * 0.08;
+  const itemKey = it => it.s.replace(/\d+/g, '#').trim();
+  const PAGE_NO = /^[-–(]?\s*#\s*[-–)]?$|^#\s*\/\s*#$|^page\s*#$/i;
+  pages.forEach(p => {
+    p.edgeLines = [];
+    p.items.forEach(it => {
+      if (it.ws || !inEdge(p, it)) return;
+      let ln = p.edgeLines.find(l => Math.abs(l.y - it.y) < 2);
+      if (!ln) p.edgeLines.push(ln = { y: it.y, items: [] });
+      ln.items.push(it);
+    });
+    p.edgeLines.forEach(l => { l.items.sort((a, b) => a.x - b.x); l.key = l.items.map(itemKey).join('').replace(/\s+/g, ''); });
+  });
+  const itemCount = {}, lineCount = {};
+  pages.forEach(p => {
+    const si = new Set(), sl = new Set();
+    p.edgeLines.forEach(l => {
+      if (!sl.has(l.key)) { sl.add(l.key); lineCount[l.key] = (lineCount[l.key] || 0) + 1; }
+      l.items.forEach(it => { const k = itemKey(it); if (!si.has(k)) { si.add(k); itemCount[k] = (itemCount[k] || 0) + 1; } });
+    });
+  });
+  const many = (n, frac) => pages.length >= 2 && n >= Math.max(2, Math.ceil(pages.length * frac));
+  const noiseItems = new Set();
+  pages.forEach(p => p.edgeLines.forEach(l => {
+    const common = l.items.filter(it => PAGE_NO.test(itemKey(it)) || many(itemCount[itemKey(it)], 0.5)).length;
+    if (PAGE_NO.test(l.key) || many(lineCount[l.key], 1 / 3) || common >= l.items.length * 0.6) l.items.forEach(it => noiseItems.add(it));
+  }));
+  const isNoise = (p, it) => noiseItems.has(it);
 
   const els = [];
   for (const p of pages) {
@@ -10288,7 +10339,7 @@ function wpPdfRuns(line, unders) {
 // 줄 → 문단. 앞 줄이 오른쪽 끝 가까이까지 찼고, 줄 간격이 보통이고, 다음 줄이 새 머리(문항·선택지·답지 제목)가 아니면 잇는다.
 function wpPdfStartsNew(text) {
   return !!(wpAnchorOf(text, false) || wpAnchorOf(text, true) || WD_STOP.test(text) || /^(?:ANSWERKEY|정답(?:및|과)해설)$/i.test(text.replace(/\s+/g, '')) ||
-    /^[①-⑳❶-❿㉠-㉭ⓐ-ⓩ•▪■□◆◇○●※*\-–]|^\(?[A-Ea-e]\)\s|^<.*>$|^\[.*\]$/.test(text));
+    /^[①-⑳❶-❿⓫-⓴㉠-㉭ⓐ-ⓩ•▪■□◆◇○●※*\-–]|^\(?[A-Ea-e]\)\s|^<.*>$|^\[.*\]$/.test(text));
 }
 function wpPdfParas(lines, right) {
   const paras = [];
@@ -10296,8 +10347,9 @@ function wpPdfParas(lines, right) {
   // 어절 단위 줄바꿈의 정상 빈칸까지 지워져(와야 한다 → 와야한다) 그만뒀다 — Word·한글 기본값은 어절 단위다.
   lines.forEach((l, i) => {
     const prev = lines[i - 1], cur = paras[paras.length - 1];
+    // 줄 사이 2.05배까지 잇는다 — 밑줄 번호가 있는 어법 지문은 줄 간격이 1.9배를 조금 넘는다(11.18 본시 어법 2)
     const join = prev && cur && !wpPdfStartsNew(l.text) &&
-      prev.y - l.y > 0 && prev.y - l.y <= Math.max(prev.size, l.size) * 1.9 &&
+      prev.y - l.y > 0 && prev.y - l.y <= Math.max(prev.size, l.size) * 2.05 &&
       prev.x1 >= right - prev.size * 2.5 && Math.abs(l.size - prev.size) <= prev.size * 0.15;
     if (join) {
       const last = cur.runs[cur.runs.length - 1];
