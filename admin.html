@@ -8565,6 +8565,8 @@ function wrClean(s, drop = WR_VOCAB_DROP) {
 }
 // OMR 답안의 [] 메모(삽입 표시 반영 · 오른쪽 끝 잘림 …)는 옮겨 적은 사람의 메모라 지운다. 판독 불가만 짧게 남긴다.
 function wrCleanOmr(s) {
+  // '[판독 주의: 추정]'은 학생이 쓴 글자(추정)를 담고 있어 지우지 않고 '(판독 주의: …)'로 바꿔 둔다 — 학생 화면엔 추정 글자만 (wrRvClean)
+  s = String(s || '').replace(/\[\s*(판독\s*주의\s*(?:[:：][^\]]*)?)\]/g, '($1)');
   return wrClean(String(s || '').replace(/\[[^\]]*판독\s*불가[^\]]*\]/g, '\u0001'), /\[[^\]]*\]/g).replace(/\u0001/g, '[판독 불가]');
 }
 function wrNum(s) { const n = parseFloat(String(s ?? '').replace(/,/g, '')); return isFinite(n) ? n : null; }
@@ -8789,16 +8791,47 @@ function wrNorm(s) { return String(s || '').toLowerCase().replace(/[\s\-‐–.,
 function wrIsOmrExplained(text) {
   const t = String(text || '');
   return /^\s*\[\s*\d\s*\.\s*(?:어법|객관식|서답형|서술형)\s*해설\s*\]/m.test(t) &&
-    (/^\s*\d{1,2}\s*번\s*\|\s*배점/m.test(t) || /^\s*(?:서답형|서술형)\s*\d+\s*번\s*\|\s*[\d.]+\s*\/\s*\d+/m.test(t) || /^\s*\d{1,2}\s*번\s*\|\s*학생/m.test(t));
+    (/^\s*\d{1,2}\s*번\s*\|\s*배점/m.test(t) || /^\s*(?:서답형|서술형)\s*\d+\s*번\s*\|\s*(?:[\d.]+|보류)\s*\/\s*\d+/m.test(t) || /^\s*\d{1,2}\s*번\s*\|\s*학생/m.test(t));
 }
+
+// '판독 주의  두 번째 단어 철자 불확실 | important → 5점 | impotant → 4.5점' → { note, opts:[{ read, score, why }] }
+function wrParseRv(raw) {
+  const parts = String(raw || '').replace(/\n/g, ' ').split(/\s*[|│]\s*/).map(x => x.trim()).filter(Boolean);
+  const opts = [], note = [];
+  parts.forEach(p => {
+    const m = p.match(/^(.*?)\s*(?:→|->|=>|[:：]|(?:으)?로\s*(?:보면|읽으면)|이면)\s*(\d+(?:\.\d+)?)\s*점\s*(.*)$/);
+    if (m && m[1].trim()) opts.push({ read: m[1].trim().replace(/^['"‘“]|['"’”]$/g, ''), score: wrNum(m[2]), why: m[3].replace(/^[(\s]+|[)\s]+$/g, '') });
+    else note.push(p);
+  });
+  return { note: note.join(' · '), opts };
+}
+// 학생 답 안의 '(판독 주의: 추정)' 표시 — 조교가 고른 읽기(read)가 있으면 그것으로, 없으면 추정 글자만 남긴다
+function wrRvClean(s, read) {
+  return String(s || '').replace(/\(\s*판독\s*주의\s*(?:[:：]\s*([^)]*))?\)/g, (_, g) => (read !== undefined && read !== null && read !== '' ? read : (g || '').trim()))
+    .replace(/[ \t]{2,}/g, ' ').trim();
+}
+// 학생 한 명의 판독 주의 문항 { key, sec, it, cell, max, gpt } — gpt: 채점 글에 적힌 점수(보류면 0, 성적 줄엔 이 값으로 들어가 있다)
+function wrOmrPend(st) {
+  const out = [];
+  (st.sections || []).forEach(sec => (sec.items || []).forEach(it => {
+    if (sec.type === 'fill') (it.checks || []).forEach(c => {
+      if (c.rv) out.push({ key: `${sec.label}|${it.no}|${c.num}`, sec, it, cell: c, rv: c.rv, max: Math.max(1, ...c.rv.opts.map(o => o.score || 0)), gpt: c.score || 0 });
+    });
+    else if (it.rv) out.push({ key: `${sec.label}|${it.no}`, sec, it, cell: null, rv: it.rv, max: it.max ?? Math.max(0, ...it.rv.opts.map(o => o.score || 0)), gpt: it.score || 0 });
+  }));
+  return out;
+}
+function wrOmrFix(st, key) { return st.fix?.omr?.[key] || null; }
+function wrOmrDecided(st, key) { const f = wrOmrFix(st, key); return !!f && f.score !== null && f.score !== undefined && f.score !== '' && isFinite(f.score); }
 
 function parseOmrExplained(text) {
   const lines = wrLines(text);
   const out = { kind: 'omr', v: 2, title: '', students: [], warnings: [], key: { mc: {}, fill: {}, write: {} }, notes: [] };
   for (const l of lines.slice(0, 4)) { const t = l.trim(); if (t) { out.title = t.slice(0, 80); break; } }
   const blankOf = s => !String(s || '').trim() || /^(미응답|무응답|-)$/.test(String(s).trim());
-  const FIELD = /^(해설|오답\s*이유|확인|학생\s*답안|모범\s*답안|기존\s*채점\s*내역|채점\s*내역)\s*[:：]?\s+(.*)$|^(해설|오답\s*이유|확인|학생\s*답안|모범\s*답안|기존\s*채점\s*내역|채점\s*내역)\s*[:：]?\s*$/;
-  const fieldKey = f => { const k = f.replace(/\s/g, ''); return k === '해설' ? 'exp' : k === '오답이유' ? 'why' : k === '확인' ? 'chk' : k === '학생답안' ? 'answer' : k === '모범답안' ? 'correct' : 'grading'; };
+  const FIELD = /^(해설|오답\s*이유|확인|판독\s*주의|학생\s*답안|모범\s*답안|기존\s*채점\s*내역|채점\s*내역)\s*[:：]?\s+(.*)$|^(해설|오답\s*이유|확인|판독\s*주의|학생\s*답안|모범\s*답안|기존\s*채점\s*내역|채점\s*내역)\s*[:：]?\s*$/;
+  const fieldKey = f => { const k = f.replace(/\s/g, ''); return k === '해설' ? 'exp' : k === '오답이유' ? 'why' : k === '확인' ? 'chk' : k === '판독주의' ? 'rvRaw' : k === '학생답안' ? 'answer' : k === '모범답안' ? 'correct' : 'grading'; };
+  const scoreOf = v => (v === undefined || /보류/.test(v) ? null : wrNum(v));
 
   // 학생 구역 머리: 구분선 바로 다음의 '01. 이름'
   const heads = [];
@@ -8855,31 +8888,31 @@ function parseOmrExplained(text) {
       if (h) { sec = section(h[1], h[1] === '어법' ? 'fill' : h[1] === '객관식' ? 'mc' : 'write'); item = target = null; field = null; extraMode = false; continue; }
       if (!sec) continue;
       if (sec.type === 'fill') {
-        const gi = t.match(/^어법\s*(\d+)\s+(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)\s*점/);
-        if (gi) { item = { type: 'fill', no: gi[1], score: wrNum(gi[2]), max: wrNum(gi[3]), entries: [], checks: [], extra: [] }; sec.items.push(item); target = null; field = null; extraMode = false; continue; }
+        const gi = t.match(/^어법\s*(\d+)\s+(\d+(?:\.\d+)?|보류)\s*\/\s*(\d+(?:\.\d+)?)\s*점/);
+        if (gi) { item = { type: 'fill', no: gi[1], score: scoreOf(gi[2]) ?? 0, max: wrNum(gi[3]), entries: [], checks: [], extra: [] }; sec.items.push(item); target = null; field = null; extraMode = false; continue; }
         if (!item) continue;
         const sb = t.match(/^학생\s*기입\s*[:：]?\s*(.*)$/);
         if (sb) {
           if (!blankOf(sb[1])) sb[1].split(/\s+\/\s+/).forEach(p => { const e = p.trim().match(/^(\d+)\s*번?\s+(.+)$/); if (e) item.entries.push({ num: e[1], answer: wrCleanOmr(e[2]), blank: false }); });
           continue;
         }
-        const c = t.match(/^(\d+)\s*번\s*\|\s*학생\s*(.*?)\s*\|\s*정답\s*(.*?)\s*\|\s*([OXox○×?])\s*(?:·\s*(\d+(?:\.\d+)?)\s*점)?\s*$/);
+        const c = t.match(/^(\d+)\s*번\s*\|\s*학생\s*(.*?)\s*\|\s*정답\s*(.*?)\s*\|\s*([OXox○×?？])\s*(?:·\s*(\d+(?:\.\d+)?|보류)\s*점?)?\s*$/);
         if (c) {
-          target = { num: c[1], mine: blankOf(c[2]) ? '' : wrCleanOmr(c[2]), blank: blankOf(c[2]), correct: c[3].trim(), ok: /[Oo○]/.test(c[4]) ? true : /[Xx×]/.test(c[4]) ? false : null, score: c[5] !== undefined ? wrNum(c[5]) : null };
+          target = { num: c[1], mine: blankOf(c[2]) ? '' : wrCleanOmr(c[2]), blank: blankOf(c[2]), correct: c[3].trim(), ok: /[Oo○]/.test(c[4]) ? true : /[Xx×]/.test(c[4]) ? false : null, score: scoreOf(c[5]) };
           item.checks.push(target); field = null; extraMode = false; continue;
         }
         if (/^학생이\s*추가로\s*수정한\s*정상\s*표현/.test(t)) { extraMode = true; target = null; field = null; continue; }
         if (extraMode) { item.extra.push(t); continue; }
       } else if (sec.type === 'mc') {
-        const c = t.match(/^(\d{1,2})\s*번\s*\|\s*(?:배점\s*(\d+(?:\.\d+)?)\s*점\s*\|\s*)?학생\s*(.*?)\s*\|\s*정답\s*(.*?)\s*\|\s*([OXox○×?])\s*(?:\|\s*(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)\s*점)?\s*$/);
+        const c = t.match(/^(\d{1,2})\s*번\s*\|\s*(?:배점\s*(\d+(?:\.\d+)?)\s*점\s*\|\s*)?학생\s*(.*?)\s*\|\s*정답\s*(.*?)\s*\|\s*([OXox○×?？])\s*(?:\|\s*(\d+(?:\.\d+)?|보류)\s*\/\s*(\d+(?:\.\d+)?)\s*점)?\s*$/);
         if (c) {
           target = item = { no: wrNo(c[1]).replace(/^0+(?=\d)/, ''), mine: blankOf(c[3]) ? '' : wrCleanOmr(c[3]), correct: c[4].trim(), ok: /[Oo○]/.test(c[5]) ? true : /[Xx×]/.test(c[5]) ? false : null,
-            score: c[6] !== undefined ? wrNum(c[6]) : null, max: c[7] !== undefined ? wrNum(c[7]) : (c[2] !== undefined ? wrNum(c[2]) : null) };
+            score: scoreOf(c[6]), max: c[7] !== undefined ? wrNum(c[7]) : (c[2] !== undefined ? wrNum(c[2]) : null) };
           sec.items.push(item); field = null; continue;
         }
       } else {
-        const c = t.match(/^(?:서답형|서술형)\s*(\d+(?:\([A-Za-z]\))?)\s*번\s*\|\s*(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)\s*점/);
-        if (c) { target = item = { type: 'write', no: wrNo(c[1]), score: wrNum(c[2]), max: wrNum(c[3]), answer: '', correct: '', grading: '', blank: false }; sec.items.push(item); field = null; continue; }
+        const c = t.match(/^(?:서답형|서술형)\s*(\d+(?:\([A-Za-z]\))?)\s*번\s*\|\s*(\d+(?:\.\d+)?|보류)\s*\/\s*(\d+(?:\.\d+)?)\s*점/);
+        if (c) { target = item = { type: 'write', no: wrNo(c[1]), score: scoreOf(c[2]), max: wrNum(c[3]), answer: '', correct: '', grading: '', blank: false }; sec.items.push(item); field = null; continue; }
       }
       // 해설·오답 이유·확인·학생 답안·모범 답안·채점 내역 (다음 줄로 이어지면 붙인다)
       const f = t.match(FIELD);
@@ -8891,6 +8924,13 @@ function parseOmrExplained(text) {
         // 학생이 쓴 칸마다 맞음·틀림: 같은 번호의 정답 칸이 맞음이면 맞음
         it.entries.forEach(e => { const c = it.checks.find(x => x.num === e.num); e.ok = !!(c && c.ok); });
       });
+      // 판독 주의: GPT가 확실히 못 읽은 문항(정오 ?, 점수 보류, '판독 주의' 줄) — 조교가 정해야 올라간다 (wrOmrPend)
+      const rvOf = x => {
+        if (!x.rvRaw && !(s.type === 'write' ? x.score === null : x.ok === null)) return;
+        x.rv = wrParseRv(x.rvRaw || '');
+        delete x.rvRaw;
+      };
+      s.items.forEach(it => { rvOf(it); (it.checks || []).forEach(rvOf); });
       if (s.type === 'write') s.items.forEach(it => {
         it.answer = wrCleanOmr(it.answer || '');
         it.blank = blankOf(it.answer);
@@ -9056,15 +9096,23 @@ function wrVocabScores(st) {
 }
 
 function wrOmrSectionScore(st, s) {
-  const stated = st.stated[s.label];
+  const stated0 = st.stated[s.label];
+  // 판독 주의 문항: 채점 글에 적힌 점수(보류면 0) 대신 조교가 정한 점수로 바꿔 더한다(adj)
+  const pend = wrOmrPend(st).filter(p => p.sec === s);
+  const adj = wrRound(pend.reduce((a, p) => a - p.gpt + (wrOmrDecided(st, p.key) ? Number(wrOmrFix(st, p.key).score) : 0), 0));
+  const stated = stated0 && adj ? { ...stated0, score: wrRound(stated0.score + adj) } : stated0;
+  const open = pend.filter(p => !wrOmrDecided(st, p.key)).length;
   if (s.type === 'mc') {
-    const max = stated?.max ?? s.items.length;
-    const calc = s.items.length ? wrRound(s.items.filter(x => x.ok).length * max / s.items.length) : 0;
-    return { score: stated ? stated.score : calc, max, calc, stated };
+    const perItem = s.items.length > 0 && s.items.every(x => x.max !== null && x.max !== undefined);
+    const max = stated?.max ?? (perItem ? wrRound(s.items.reduce((a, x) => a + x.max, 0)) : s.items.length);
+    const base = perItem ? s.items.reduce((a, x) => a + (x.score ?? (x.ok ? x.max : 0)), 0)
+      : (s.items.length ? s.items.filter(x => x.ok).length * max / s.items.length : 0);
+    const calc = wrRound(base + adj);
+    return { score: stated ? stated.score : calc, max, calc, stated, adj, open };
   }
-  const calc = wrRound(s.items.reduce((a, x) => a + (x.score || 0), 0));
+  const calc = wrRound(s.items.reduce((a, x) => a + (x.score || 0), 0) + adj);
   const max = stated?.max ?? wrRound(s.items.reduce((a, x) => a + (x.max || 0), 0));
-  return { score: stated ? stated.score : calc, max, calc, stated };
+  return { score: stated ? stated.score : calc, max, calc, stated, adj, open };
 }
 
 // 점수 칸에 넣을 묶음(단어 · 해석 / 객관식 · 어법 · 서술형)
@@ -9083,7 +9131,7 @@ function wrCats(doc) {
 function wrCatScores(doc, st) {
   if (doc.kind === 'vocab') { const s = wrVocabScores(st); return { word: s.word, sentence: s.sentence }; }
   const o = {};
-  st.sections.forEach(s => { o[s.label] = wrOmrSectionScore(st, s).score; });
+  st.sections.forEach(s => { const r = wrOmrSectionScore(st, s); o[s.label] = r.open ? null : r.score; });
   return o;
 }
 
@@ -9364,7 +9412,7 @@ function startWrParse() {
   const tk = td && weekStartKey(td), wk = wd && weekStartKey(wd);
   doc.dateCheck = tk && wk && tk !== wk ? { text: td, week: weekLabel } : null;
   doc.dateOk = false;
-  doc.students.forEach(st => { st.fix = { words: {}, sentences: {} }; });
+  doc.students.forEach(st => { st.fix = { words: {}, sentences: {}, omr: {} }; });
   // 해설 양식(v2)은 어법 칸마다 맞음·틀림이 이미 적혀 있어 다시 매기지 않는다
   if (kind === 'omr' && doc.v !== 2) doc.students.forEach(st => st.sections.forEach(s => { if (s.type === 'fill') s.items.forEach(it => wrMarkFill(it, doc.key.fill[it.no])); }));
   wrMatchNames(doc, wrRoster());
@@ -9458,6 +9506,8 @@ function wrIssues(doc) {
       chk(s.word, st.stated.word, '단어'); chk(s.sentence, st.stated.sentence, '해석');
     } else {
       st.sections.forEach(sec => { const r = wrOmrSectionScore(st, sec); if (r.stated && Math.abs(r.calc - r.stated.score) > 0.01) warn.push(`${sec.label}: 문항 점수 합(${r.calc})과 적힌 점수(${r.stated.score})가 달라요 — 적힌 점수로 넣어요`); });
+      const open = wrOmrPend(st).filter(p => !wrOmrDecided(st, p.key)).length;
+      if (open) block.push(`판독 주의 ${open}개 — 점수를 정해 주세요`);
     }
     return { block, warn, skip: false };
   });
@@ -9523,7 +9573,8 @@ function renderWrReview() {
       <td>${state}</td></tr>`;
   }).join('');
   const missing = roster.filter(s => !used[s.id]);
-  const cards = doc.kind === 'vocab' ? doc.students.map((st, i) => wrVocabReviewCard(st, i)).join('') : '';
+  const cards = doc.students.map((st, i) => (doc.kind === 'vocab' ? wrVocabReviewCard(st, i) : wrOmrReviewCard(st, i))).join('');
+  const hasPend = doc.kind !== 'vocab' && doc.students.some(st => st.sid !== 'skip' && wrOmrPend(st).length);
   const blockN = issues.filter(x => x.block.length).length;
   const dateBlock = !!(doc.dateCheck && !doc.dateOk);
   const gate = blockN || dateBlock;
@@ -9542,7 +9593,7 @@ function renderWrReview() {
     ${missing.length ? `<div class="mrep-muted" style="font-size:12px;margin-top:4px">채점 글에 없는 이 반 학생: ${missing.slice(0, 15).map(s => escapeHtml(s.name)).join(', ')}${missing.length > 15 ? ` 외 ${missing.length - 15}명` : ''}</div>` : ''}
     ${cards}
     <div class="wt-confirm">
-      <label><input type="checkbox" id="wr-confirm" ${doc.confirmed && !gate ? 'checked' : ''} ${gate ? 'disabled' : ''} onchange="setWrConfirmed(this.checked)"> 학생 이름${doc.kind === 'vocab' ? '과 검토할 문항' : ''}을 모두 확인했어요</label>
+      <label><input type="checkbox" id="wr-confirm" ${doc.confirmed && !gate ? 'checked' : ''} ${gate ? 'disabled' : ''} onchange="setWrConfirmed(this.checked)"> 학생 이름${doc.kind === 'vocab' ? '과 검토할 문항' : hasPend ? '과 판독 주의 문항' : ''}을 모두 확인했어요</label>
       <button class="btn btn-gold btn-sm" id="wr-upload-btn" onclick="uploadWr()" ${doc.confirmed && !gate && sendN && !_wrBusy ? '' : 'disabled'}>결과 올리고 점수 넣기 (${sendN}명)</button>
       ${blockN ? `<span class="mrep-warn" style="font-size:12px">확인할 학생 ${blockN}명이 남았어요</span>` : dateBlock ? '<span class="mrep-warn" style="font-size:12px">위에서 주차 날짜를 확인해 주세요</span>' : ''}
     </div>
@@ -9562,7 +9613,7 @@ function wrWhoHtml(doc, st) {
 
 // 맨 위 '시험지를 다시 볼 학생' — 누구의 몇 쪽 몇 번을 보면 되는지. 이름을 누르면 아래 정하는 칸으로
 function wrRecheckHtml(doc) {
-  if (doc.kind !== 'vocab') return '';
+  if (doc.kind !== 'vocab') return wrOmrRecheckHtml(doc);
   const rows = [];
   doc.students.forEach((st, i) => {
     if (st.sid === 'skip') return;
@@ -9583,6 +9634,57 @@ function wrRecheckHtml(doc) {
       <span class="mrep-muted">— GPT가 글씨를 확실히 읽지 못했어요. 원본 답안을 보고 아래에서 정해 주세요.</span></div>
     <ul>${rows.map(r => `<li><button type="button" class="wr-recheck-name" onclick="scrollWrCard(${r.i})">${wrWhoHtml(doc, r.st).replace(/<\/?strong>/g, '')}</button>
       — ${r.groups.map(g => `${g.pg ? `${escapeHtml(g.pg)}: ` : ''}${g.items.map(x => `<span class="${x.done ? 'done' : ''}">${escapeHtml(x.t)}</span>${x.done ? ' ✓' : ''}`).join(', ')}`).join(' / ')}</li>`).join('')}</ul></div>`;
+}
+
+// 어법·객관식·서술형 판독 주의 — 맨 위 목록과 학생별 정하는 칸 (GPT가 '판독 주의' 줄에 적은 '읽기 → 점수' 보기를 고르거나 직접 점수)
+const wrPendLabel = p => `${p.sec.label} ${p.it.no}번${p.cell ? ` ${p.cell.num}번 칸` : ''}`;
+function wrOmrRecheckHtml(doc) {
+  const rows = doc.students.map((st, i) => ({ st, i, pend: st.sid === 'skip' ? [] : wrOmrPend(st) })).filter(r => r.pend.length);
+  if (!rows.length) return '';
+  const all = rows.flatMap(r => r.pend.map(p => wrOmrDecided(r.st, p.key)));
+  const left = all.filter(x => !x).length;
+  return `<div class="wr-recheck"><div>🔍 <strong>판독 주의 ${rows.length}명 · ${all.length}문항</strong>
+      ${left ? `<span class="mrep-warn">남은 문항 ${left}개</span>` : '<span class="mrep-ok">✓ 모두 정했어요</span>'}
+      <span class="mrep-muted">— GPT가 확실히 읽지 못했어요. 원본 답안을 보고 아래에서 점수를 정해 주세요.</span></div>
+    <ul>${rows.map(r => `<li><button type="button" class="wr-recheck-name" onclick="scrollWrCard(${r.i})">${wrWhoHtml(doc, r.st).replace(/<\/?strong>/g, '')}</button>
+      — ${r.pend.map(p => { const d = wrOmrDecided(r.st, p.key); return `<span class="${d ? 'done' : ''}">${escapeHtml(wrPendLabel(p))}</span>${d ? ' ✓' : ''}`; }).join(', ')}</li>`).join('')}</ul></div>`;
+}
+function wrOmrReviewCard(st, i) {
+  if (st.sid === 'skip') return '';
+  const pend = wrOmrPend(st);
+  if (!pend.length) return '';
+  const qs = pend.map((p, k) => {
+    const f = wrOmrFix(st, p.key) || {};
+    const read = p.cell ? p.cell.mine : p.sec.type === 'mc' ? p.it.mine : p.it.answer;
+    const correct = p.cell ? p.cell.correct : p.it.correct;
+    const ka = escapeAttr(JSON.stringify(p.key));
+    return `<div class="wr-q"><div><strong>${escapeHtml(wrPendLabel(p))}</strong> <span class="mrep-muted">(${wrFmt(p.max)}점 만점)</span></div>
+      <div class="wr-q-text"><span class="mrep-warn">판독 주의</span> ${p.rv.note ? escapeHtml(p.rv.note) : '<span class="mrep-muted">GPT가 어느 부분인지 적지 않았어요 — 원본을 보고 정해 주세요.</span>'}</div>
+      <div class="wr-q-text"><span class="mrep-muted">읽은 답</span> ${escapeHtml(read || '(빈칸)')}${correct ? ` <span class="mrep-muted">· 정답</span> ${escapeHtml(correct)}` : ''}</div>
+      <div class="wr-q-ctl">
+        ${p.rv.opts.map((o, j) => `<label><input type="radio" name="wr-${i}-p${k}" ${f.opt === j ? 'checked' : ''} onchange="setWrOmrOpt(${i}, ${ka}, ${j})"> <strong>${escapeHtml(o.read)}</strong> → ${wrFmt(o.score)}점${o.why ? ` <span class="mrep-muted">${escapeHtml(o.why)}</span>` : ''}</label>`).join('')}
+        <label>${p.rv.opts.length ? '직접' : '점수'} <input type="number" min="0" max="${p.max}" step="0.5" style="width:64px" value="${f.opt === null && f.score !== null && f.score !== undefined ? escapeAttr(String(f.score)) : ''}" placeholder="점" onchange="setWrOmrScore(${i}, ${ka}, this.value, ${p.max})">점</label>
+      </div></div>`;
+  }).join('');
+  return `<div class="wr-card" id="wr-card-${i}"><div class="wr-card-head">${wrWhoHtml(_wr, st)} — GPT가 판독 주의로 남긴 문항이에요. 시험지를 보고 점수를 정해 주세요.</div>${qs}</div>`;
+}
+function setWrOmrOpt(i, key, j) {
+  const st = _wr?.students[i];
+  const p = st && wrOmrPend(st).find(x => x.key === key);
+  const o = p && p.rv.opts[j];
+  if (!o) return;
+  st.fix.omr = st.fix.omr || {};
+  st.fix.omr[key] = { opt: j, read: o.read, score: o.score };
+  renderWrReview();
+}
+function setWrOmrScore(i, key, v, max) {
+  const st = _wr?.students[i];
+  if (!st) return;
+  st.fix.omr = st.fix.omr || {};
+  const n = String(v).trim() === '' ? null : parseFloat(v);
+  if (n !== null && (!isFinite(n) || n < 0 || n > max)) { showToast(`⚠️ 0~${max}점 사이로 넣어 주세요`); renderWrReview(); return; }
+  if (n === null) delete st.fix.omr[key]; else st.fix.omr[key] = { opt: null, read: '', score: n };
+  renderWrReview();
 }
 
 function wrVocabReviewCard(st, i) {
@@ -9722,22 +9824,42 @@ function wrOmrData(doc, st) {
     const r = wrOmrSectionScore(st, sec);
     // 해설 양식(v2)의 해설·오답 이유·확인·채점 내역은 있을 때만 싣는다 (exp · why · chk)
     const ex = (o, it) => { ['exp', 'why', 'chk'].forEach(f => { if (it[f]) o[f] = it[f]; }); return o; };
+    // 판독 주의 문항은 조교가 정한 점수·읽기로 싣고, 학생 답의 '(판독 주의: …)' 표시는 뗀다 (판독 주의 메모 rv는 학생에게 보내지 않는다)
+    const fx = key => (wrOmrDecided(st, key) ? wrOmrFix(st, key) : null);
+    // 판독 주의를 맞음(만점)으로 정했으면 GPT가 틀렸다고 보고 쓴 '오답 이유'는 싣지 않는다
+    const exF = (o, it, f, full) => { const r = ex(o, it); if (f && full) delete r.why; return r; };
     const items = sec.items.map(it => {
-      if (sec.type === 'mc') return ex({ no: it.no, mine: it.mine, correct: it.correct, ok: it.ok }, it);
+      if (sec.type === 'mc') {
+        const f = it.rv ? fx(`${sec.label}|${it.no}`) : null;
+        return exF({ no: it.no, mine: f && f.read ? f.read : wrRvClean(it.mine), correct: it.correct, ok: f ? Number(f.score) > 0 : it.ok }, it, f, f && Number(f.score) > 0);
+      }
       if (sec.type === 'fill') {
-        const o = { no: it.no, score: it.score, max: it.max, entries: it.entries.map(e => ({ num: e.num, answer: e.answer, blank: !!e.blank, ok: e.ok })), key: doc.key.fill[it.no] || [] };
-        if (it.checks?.length) o.checks = it.checks.map(c => ex({ num: c.num, mine: c.mine, blank: !!c.blank, correct: c.correct, ok: c.ok, score: c.score }, c));
+        let score = it.score;
+        const checks = (it.checks || []).map(c => {
+          const f = c.rv ? fx(`${sec.label}|${it.no}|${c.num}`) : null;
+          if (!f) return { ...c, mine: wrRvClean(c.mine) };
+          score = wrRound((score || 0) - (c.score || 0) + Number(f.score));
+          return { ...c, mine: f.read || wrRvClean(c.mine), blank: f.read ? false : c.blank, ok: Number(f.score) > 0, score: Number(f.score) };
+        });
+        const entries = it.entries.map(e => {
+          const c = checks.find(x => x.num === e.num);
+          return { num: e.num, answer: c && c.rv ? c.mine : wrRvClean(e.answer), blank: !!e.blank, ok: checks.length ? !!(c && c.ok) : e.ok };
+        });
+        const o = { no: it.no, score, max: it.max, entries, key: doc.key.fill[it.no] || [] };
+        if (checks.length) o.checks = checks.map(c => exF({ num: c.num, mine: c.mine, blank: !!c.blank, correct: c.correct, ok: c.ok, score: c.score }, c, c.rv && wrOmrDecided(st, `${sec.label}|${it.no}|${c.num}`), c.rv && c.ok));
         if (it.extra?.length) o.extra = it.extra;
         return o;
       }
       const k = doc.key.write[it.no];
-      return ex({ no: it.no, score: it.score, max: it.max, answer: it.answer, blank: !!it.blank, correct: it.correct || (k ? k.answer : ''), note: it.grading || (k ? k.note : '') }, it);
+      const f = it.rv ? fx(`${sec.label}|${it.no}`) : null;
+      return exF({ no: it.no, score: f ? Number(f.score) : it.score, max: it.max, answer: wrRvClean(it.answer, f ? f.read : undefined), blank: !!it.blank, correct: it.correct || (k ? k.answer : ''), note: it.grading || (k ? k.note : '') }, it, f, f && Number(f.score) >= (it.max || 0));
     });
     return { label: sec.label, type: sec.type, score: r.score, max: r.max, items };
   });
   const tot = st.stated['합계'];
+  const adjAll = wrRound(st.sections.reduce((a, sec) => a + (wrOmrSectionScore(st, sec).adj || 0), 0));
   return { v: doc.v === 2 ? 2 : 1, title: doc.title, notes: doc.notes, sections,
-    total: tot ? { score: tot.score, max: tot.max } : { score: wrRound(sections.reduce((a, s) => a + (s.score || 0), 0)), max: wrRound(sections.reduce((a, s) => a + (s.max || 0), 0)) } };
+    total: tot ? { score: wrRound(tot.score + adjAll), max: tot.max } : { score: wrRound(sections.reduce((a, s) => a + (s.score || 0), 0)), max: wrRound(sections.reduce((a, s) => a + (s.max || 0), 0)) } };
 }
 
 async function uploadWr() {
