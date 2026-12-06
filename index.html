@@ -231,15 +231,14 @@
       .wpv.open { display: flex; }
       .wpv-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--border); background: var(--navy); color: var(--white); }
       .wpv-head b { font-size: 15px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .wpv-tabs { display: flex; gap: 4px; }
-      .wpv-tabs button { border: 1px solid rgba(255, 255, 255, 0.5); background: transparent; color: var(--white); border-radius: 999px; padding: 5px 10px; font-size: 12.5px; font-weight: 600; font-family: "Noto Sans KR", sans-serif; cursor: pointer; }
-      .wpv-tabs button.on { background: var(--white); color: var(--navy); }
-      .wpv-tabs button:disabled { opacity: 0.4; cursor: default; }
       .wpv-close { border: none; background: transparent; color: var(--white); font-size: 20px; line-height: 1; padding: 4px 6px; cursor: pointer; }
       .wpv-note { font-size: 12px; color: var(--red); font-weight: 600; padding: 8px 14px 0; }
       .wpv-body { flex: 1; overflow: auto; padding: 12px 14px 32px; -webkit-overflow-scrolling: touch; }
       .wpv-sep { font-size: 12px; font-weight: 700; color: var(--accent-ink); margin: 18px 0 6px; padding-top: 10px; border-top: 1px dashed var(--border); }
       .wpv-sep.first { margin-top: 0; padding-top: 0; border-top: none; }
+      .wpv-sep.ans { margin-top: 26px; padding-top: 12px; border-top: 2px solid var(--accent-light); }
+      .wpv-jump { display: flex; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--border); background: var(--cream); }
+      .wpv-jump button { border: 1px solid var(--border); background: var(--white); color: var(--navy); border-radius: 999px; padding: 5px 12px; font-size: 12.5px; font-weight: 600; font-family: "Noto Sans KR", sans-serif; cursor: pointer; }
       .wd-view { font-size: 14.5px; line-height: 1.75; color: var(--navy); word-break: keep-all; overflow-wrap: anywhere; }
       .wd-view .wd-p { margin: 0 0 6px; }
       .wd-view .wd-ch { padding-left: 1.35em; text-indent: -1.35em; }
@@ -1864,8 +1863,7 @@
         }
         if (weekHasPaper(_wresOpen.weekId)) {
           html += `<div class="wres-paper-btns">
-            <button class="wres-paper-btn" onclick="openPaper(${si}, ${ii}, 'q', this)">📄 문제 보기</button>
-            <button class="wres-paper-btn" onclick="openPaper(${si}, ${ii}, 'a', this)">💡 정답·해설 보기</button></div>
+            <button class="wres-paper-btn" onclick="openPaper(${si}, ${ii}, 'q', this)">📄 문제·해설 보기</button></div>
             <div class="mock-report-msg" id="wres-paper-msg-${si}"></div>`;
         }
         box.innerHTML = html;
@@ -1968,50 +1966,65 @@
         });
       }
 
+      // 한 화면에 지문 → 문제 → 정답·해설을 이어서 (2026-12 — 예전엔 '문제'·'정답·해설' 탭을 바꿔 봤다).
+      // 맨 위 바로가기로 그 부분까지 내려가고, 휴대폰 뒤로가기·✕·Esc 모두 창만 닫고 보던 틀린 문제 목록으로 돌아온다.
+      let _wpvHist = false; // 창을 열 때 기록을 하나 넣었는지 (뒤로가기로 닫기)
       function showPaperViewer(title, data, what) {
         const v = document.getElementById("wpv");
         if (!v) return;
-        v._data = data;
-        v._title = title;
-        const hasA = (data.a || []).length > 0;
-        const tab = what === "a" && hasA ? "a" : "q";
-        const body =
-          tab === "q"
-            ? (data.p || []).length
-              ? `<div class="wpv-sep first">지문</div>${paperBlocks(passageBlocks(data.p))}<div class="wpv-sep">문제</div>${paperBlocks(data.q)}`
-              : paperBlocks(data.q)
-            : paperBlocks(data.a);
+        const parts = [];
+        if ((data.p || []).length) parts.push(["p", "지문", paperBlocks(passageBlocks(data.p))]);
+        if ((data.q || []).length) parts.push(["q", "문제", paperBlocks(data.q)]);
+        if ((data.a || []).length) parts.push(["a", "정답·해설", paperBlocks(data.a)]);
         v.innerHTML = `<div class="wpv-head">
             <b>${escapeHtml(title)}</b>
-            <div class="wpv-tabs">
-              <button class="${tab === "q" ? "on" : ""}" onclick="switchPaperTab('q')">문제</button>
-              <button class="${tab === "a" ? "on" : ""}" ${hasA ? "" : "disabled"} onclick="switchPaperTab('a')">정답·해설</button>
-            </div>
             <button class="wpv-close" onclick="closePaperViewer()" aria-label="닫기">✕</button>
           </div>
-          ${what === "a" && !hasA ? '<div class="wpv-note">이 문제는 해설이 없어요.</div>' : ""}
-          <div class="wpv-body">${body}</div>`;
+          ${parts.length > 1 ? `<div class="wpv-jump">${parts.map(([k, lb]) => `<button onclick="jumpPaperPart('${k}')">${lb}</button>`).join("")}</div>` : ""}
+          <div class="wpv-body">${parts.map(([k, lb, h], i) => `<div class="wpv-sep${i ? "" : " first"}${k === "a" ? " ans" : ""}" id="wpv-part-${k}">${lb}</div>${h}`).join("")}
+            ${(data.a || []).length ? "" : '<div class="wpv-note">이 문제는 해설이 없어요.</div>'}</div>`;
         v.classList.add("open");
         document.body.style.overflow = "hidden";
         v.querySelector(".wpv-body").scrollTop = 0;
+        if (what === "a") jumpPaperPart("a");
+        if (!_wpvHist) {
+          try {
+            history.pushState({ wpv: 1 }, "");
+            _wpvHist = true;
+          } catch (e) {}
+        }
+      }
+
+      function jumpPaperPart(k) {
+        const body = document.querySelector("#wpv .wpv-body");
+        const el = document.getElementById(`wpv-part-${k}`);
+        if (body && el) body.scrollTop = el.offsetTop - body.offsetTop - 4;
       }
 
       document.addEventListener("keydown", (e) => {
         if (e.key === "Escape" && document.getElementById("wpv")?.classList.contains("open")) closePaperViewer();
       });
+      // 휴대폰 뒤로가기: 창만 닫는다 (성적 화면을 벗어나지 않게)
+      window.addEventListener("popstate", () => {
+        if (!_wpvHist) return;
+        _wpvHist = false;
+        hidePaperViewer();
+      });
 
-      function switchPaperTab(tab) {
-        const v = document.getElementById("wpv");
-        if (v && v._data) showPaperViewer(v._title, v._data, tab);
-      }
-
-      function closePaperViewer() {
+      function hidePaperViewer() {
         const v = document.getElementById("wpv");
         if (v) {
           v.classList.remove("open");
           v.innerHTML = "";
         }
         document.body.style.overflow = "";
+      }
+      function closePaperViewer() {
+        if (_wpvHist) {
+          _wpvHist = false;
+          history.back(); // 창을 열 때 넣은 기록을 되돌린다
+        }
+        hidePaperViewer();
       }
 
       function renderChart() {
