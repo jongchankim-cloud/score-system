@@ -659,7 +659,7 @@
             <textarea id="wr-text" class="wr-text" rows="4" placeholder="GPT가 준 채점 결과 글을 통째로 붙여 넣으세요 — '단어·해석 채점 결과' 또는 '학생별 기입 답안(객관식·어법·서술형)'"></textarea>
             <div class="wr-input-actions">
               <button class="btn btn-gold btn-sm" onclick="startWrParse()">학생별로 나누기</button>
-              <button class="btn btn-light btn-sm" id="wr-roster-btn" onclick="copyGptRoster()" title="ChatGPT 문구의 [명단] 칸에 붙여 넣을 학생 이름 (같은 비교 그룹 반 포함)">ChatGPT용 명단 복사</button>
+              <button class="btn btn-light btn-sm" id="wr-roster-btn" onclick="copyGptRoster()" title="ChatGPT 채팅에 붙여 넣을 '명단: …' 한 줄 (같은 비교 그룹 반 포함)">ChatGPT용 명단 복사</button>
               <label class="btn btn-light btn-sm">txt 파일 고르기<input type="file" id="wr-file" accept=".txt,text/plain" multiple style="display:none" onchange="onWrFile(this.files)"></label>
               <span class="mrep-muted" style="font-size:12px">글 형식은 알아서 구분해요 · 단어·해석과 객관식·어법·서술형 파일을 한 번에 골라도 하나씩 차례로 검토해요</span>
             </div>
@@ -9120,7 +9120,7 @@ function wrRoster() {
   const cid = _wr ? _wr.classId : parseInt(document.getElementById('score-class').value);
   return (studentCache[cid] || []).map(s => ({ id: s.id, name: s.name }));
 }
-// ChatGPT 채점 문구(docs/gpt-prompts.md)의 [명단] 칸에 넣을 이름 — 이 반 + 같은 비교 그룹 반의 재원생, 이름 그대로(김유현2), 쉼표로 이어 붙임.
+// ChatGPT 채팅에 붙여 넣을 '명단: …' 한 줄(docs/gpt-prompts.md — 문구는 프로젝트 지침, 명단은 매번 채팅) — 이 반 + 같은 비교 그룹 반의 재원생, 이름 그대로(김유현2), 쉼표로 이어 붙임.
 // 명단이 없으면 GPT가 손글씨 이름을 잘못 읽어(11.18: 강준식 → 강근석) 조교가 하나씩 골라야 했다. 읽기만 한다.
 async function copyGptRoster() {
   const classId = parseInt(document.getElementById('score-class').value);
@@ -9133,7 +9133,7 @@ async function copyGptRoster() {
     if (!Array.isArray(rows)) { showToast('❌ 명단을 불러오지 못했어요. 다시 눌러 주세요.'); return; }
     if (!rows.length) { showToast('⚠️ 이 반에 재원생이 없어요'); return; }
     const names = [...new Set(rows.map(r => String(r.name || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko'));
-    const text = names.join(', ');
+    const text = `명단: ${names.join(', ')}`;
     let ok = false;
     try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {
       const ta = document.createElement('textarea');
@@ -9142,8 +9142,8 @@ async function copyGptRoster() {
       try { ok = document.execCommand('copy'); } catch (e2) { ok = false; }
       ta.remove();
     }
-    if (ok) showToast(`📋 명단 ${names.length}명 복사${ids.length > 1 ? ` (같은 그룹 ${ids.length}개 반)` : ''} — ChatGPT 문구의 [명단] 아래에 붙여 넣으세요`, 4000);
-    else window.prompt('아래 명단을 복사해 ChatGPT 문구의 [명단] 아래에 붙여 넣으세요', text);
+    if (ok) showToast(`📋 명단 ${names.length}명 복사${ids.length > 1 ? ` (같은 그룹 ${ids.length}개 반)` : ''} — ChatGPT 채팅 칸에 붙여 넣고 답안을 첨부하세요`, 4000);
+    else window.prompt('아래 명단을 복사해 ChatGPT 채팅 칸에 붙여 넣으세요', text);
   } finally {
     if (btn) btn.disabled = false;
   }
