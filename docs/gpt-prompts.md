@@ -166,16 +166,29 @@ They also want
 학생 기입  5 of / 7 themselves / 12 choosing / 15 what / 17 become
   5번 | 학생 of | 정답 of | O · 1점
   해설  rob A of B는 A에게서 B를 빼앗는다는 뜻이다.
+  (… 어법 1의 다섯 칸 모두)
+
+어법 2  2/5점
+학생 기입  6 which / 7 is / 10 drink / 25 keeping / 26 healthy
   3번 | 학생 미응답 | 정답 drink | X · 0점
   해설  people이 복수이므로 drink를 쓴다.
+  오답 이유  이 칸을 고치지 않았다. drink로 고쳐야 1점을 받는다.
+  10번 | 학생 drink | 정답 from drinking | X · 0점
+  해설  stop A from -ing는 A가 ~하지 못하게 막는다는 뜻이다.
+  오답 이유  from 없이 동사원형 drink를 써서 stop A from -ing 구조가 되지 않는다.
+  (… 어법 2의 다섯 칸 모두)
 학생이 추가로 수정한 정상 표현
   7번 학생 is → 원래 표현 are 유지. 선행사가 복수이므로 are가 맞다.
 
 [2. 객관식 해설]
+01번 | 배점 2점 | 학생 ①·④ | 정답 ①·④ | O | 2/2점
+해설  ①과 ④가 모두 '겁을 주는 보도 → 무력감 → 보호 행동 감소' 구조를 따른다.
+
 02번 | 배점 2점 | 학생 ②·③ | 정답 ①·③ | X | 0/2점
 해설  ①은 … ③은 …
 오답 이유  ②는 정보 부족을 원인으로 삼는다.
 확인  정답 중 ①를 놓쳤다. 두 개가 모두 일치해야 득점한다.
+(… 10번까지)
 
 [3. 서답형 해설]
 서답형 1번 | 0/5점
@@ -183,4 +196,6 @@ They also want
 모범 답안  Not only does scary news fail to motivate people, but it also makes them helpless
 기존 채점 내역  미응답으로 0점.
 해설  Not only가 문두에 오므로 도치가 필요하다.
+오답 이유  답안을 쓰지 않아 0점이다. 도치 구조와 필수 어구를 확인해야 한다.
+(… 서답형 5번까지)
 ```
