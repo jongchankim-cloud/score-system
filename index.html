@@ -248,6 +248,160 @@
       .wd-view .wd-tbl td { border: 1px solid var(--border); padding: 4px 6px; vertical-align: top; }
       .wd-view sup { font-size: 0.68em; color: var(--accent-ink); font-weight: 700; }
       .wd-view u { text-underline-offset: 3px; }
+      /* 온라인 클리닉(재시험, 2026-12) — 클리닉 신청 카드의 오프라인/온라인 고르기(oc-) · 재시험 탭(rt-) */
+      .tab-btn.rt-dot { position: relative; }
+      .tab-btn.rt-dot::after { content: ""; position: absolute; top: -5px; right: -5px; width: 11px; height: 11px; border-radius: 50%; background: var(--red); border: 2px solid var(--navy); }
+      .oc-modes { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+      .oc-mode, .oc-sess { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 12px 14px; border: 1.5px solid var(--border); border-radius: 10px; background: var(--white); color: var(--navy); font-size: 14px; line-height: 1.45; font-family: "Noto Sans KR", sans-serif; cursor: pointer; }
+      .oc-mode.on, .oc-sess.on { border-color: var(--accent-ink); background: var(--accent-light); }
+      .oc-sess { font-size: 14.5px; font-weight: 600; }
+      .oc-dot { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--border); background: var(--white); }
+      .oc-mode.on .oc-dot, .oc-sess.on .oc-dot { border-color: var(--accent-ink); background: var(--accent-ink); box-shadow: inset 0 0 0 3px var(--white); }
+      .oc-mode:disabled, .oc-sess:disabled { opacity: 0.6; cursor: default; }
+      .oc-gap { display: block; margin-top: 12px; }
+      .oc-sesss { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+      .oc-reason, .rt-note-in { display: block; width: 100%; margin-top: 6px; padding: 10px 12px; border: 1.5px solid var(--border); border-radius: 10px; font-size: 16px; font-family: "Noto Sans KR", sans-serif; color: var(--navy); background: var(--cream); resize: vertical; outline: none; line-height: 1.5; }
+      .oc-reason:focus, .rt-note-in:focus, .rt-in:focus { border-color: var(--accent-ink); background: var(--white); }
+      .oc-count { text-align: right; font-size: 11px; color: var(--gray); margin-top: 2px; }
+      .oc-state { border-radius: 10px; padding: 12px 14px; font-size: 14px; color: var(--navy); line-height: 1.6; margin-bottom: 10px; }
+      .oc-state.wait { background: var(--orange-light); }
+      .oc-state.ok { background: var(--green-light); }
+      .oc-state.no { background: var(--red-light); }
+      .oc-state-h { font-weight: 700; }
+      .oc-state.wait .oc-state-h { color: var(--orange); }
+      .oc-state.ok .oc-state-h { color: var(--green); }
+      .oc-state.no .oc-state-h, .oc-state.no .oc-state-again { color: var(--red); }
+      .oc-state-at { font-size: 16px; font-weight: 700; margin-top: 2px; }
+      .oc-state-reason, .oc-state-again { font-size: 13px; color: var(--gray); margin-top: 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
+      .rt-empty { font-size: 13.5px; color: var(--gray); text-align: center; padding: 18px 0; line-height: 1.65; }
+      .rt-empty.sm { padding: 8px 0; text-align: left; }
+      .rt-status { border-radius: 10px; padding: 12px 14px; font-size: 14px; font-weight: 600; line-height: 1.55; margin-bottom: 8px; }
+      .rt-status.ok { background: var(--accent-light); color: var(--navy); }
+      .rt-status.live { background: var(--green-light); color: var(--green); display: flex; align-items: center; gap: 10px; }
+      .rt-live-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 3px var(--white); }
+      .rt-hint { font-size: 12px; color: var(--gray); line-height: 1.65; margin-top: 8px; }
+      .rt-sub-h { font-size: 13px; font-weight: 700; color: var(--navy); margin: 14px 0 8px; }
+      .rt-subs { display: flex; flex-direction: column; gap: 6px; }
+      .rt-sub { display: flex; align-items: center; justify-content: space-between; gap: 8px; border: 1px solid var(--border); border-radius: 10px; padding: 11px 12px; font-size: 14px; color: var(--navy); background: var(--white); }
+      .rt-sub-meta { font-size: 12px; color: var(--gray); }
+      .rt-sts { display: flex; gap: 4px; flex: none; }
+      .rt-st { font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+      .rt-st.left { background: var(--light-gray); color: var(--gray); }
+      .rt-st.open { background: var(--accent-light); color: var(--accent-ink); }
+      .rt-st.pend { background: var(--orange-light); color: var(--orange); }
+      .rt-st.done { background: var(--cream); color: var(--navy); border: 1px solid var(--border); }
+      .rt-st.pass { background: var(--green-light); color: var(--green); }
+      .rt-btn2 { display: block; width: 100%; text-align: center; margin-top: 10px; padding: 12px; border: 1.5px solid var(--accent-ink); border-radius: 10px; background: var(--white); color: var(--accent-ink); font-size: 14.5px; font-weight: 700; font-family: "Noto Sans KR", sans-serif; text-decoration: none; cursor: pointer; }
+      .rt-exam { overflow: visible; } /* 남은 시간 줄이 화면 위에 붙어 있게(sticky) — .card의 overflow:hidden이면 안 붙는다 */
+      .rt-exam-head { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--navy); color: var(--white); padding: 11px 16px; border-radius: 15px 15px 0 0; }
+      .rt-exam-t { display: flex; flex-direction: column; min-width: 0; }
+      .rt-exam-t b { font-size: 15px; }
+      .rt-exam-t span { font-size: 11.5px; color: var(--accent); }
+      .rt-left { font-size: 12px; color: var(--accent); white-space: nowrap; }
+      .rt-left b { font-size: 21px; color: var(--white); font-variant-numeric: tabular-nums; margin-left: 4px; }
+      .rt-left b.warn { color: var(--orange); }
+      .rt-fixnote { background: var(--orange-light); color: var(--orange); font-size: 13px; font-weight: 600; line-height: 1.55; padding: 10px 16px; }
+      .rt-end { background: var(--red-light); color: var(--red); font-size: 13.5px; font-weight: 700; line-height: 1.55; padding: 10px 16px; }
+      .rt-qwrap { position: relative; padding: 4px 14px 10px; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+      .rt-qwrap input, .rt-qwrap textarea { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+      .rt-wm { position: absolute; inset: 0; z-index: 2; pointer-events: none; background-repeat: repeat; }
+      .rt-cover { position: absolute; inset: 0; z-index: 4; background: var(--navy); display: flex; justify-content: center; align-items: flex-start; }
+      .rt-cover[hidden], .rt-end[hidden] { display: none; }
+      .rt-cover-box { position: sticky; top: 80px; margin: 40px 16px; background: var(--white); border-radius: 12px; padding: 18px; text-align: center; color: var(--navy); display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.6; }
+      .rt-cover-box span { font-size: 12.5px; color: var(--gray); }
+      .rt-item { padding: 12px 0; border-bottom: 1px solid var(--border); }
+      .rt-item.word { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 4px 10px; align-items: center; }
+      .rt-q { display: flex; gap: 6px; align-items: baseline; font-size: 14.5px; color: var(--navy); line-height: 1.6; overflow-wrap: anywhere; }
+      .rt-n { flex: none; min-width: 22px; font-size: 12px; font-weight: 700; color: var(--accent-ink); }
+      .rt-word { font-size: 15.5px; }
+      .rt-ex { font-size: 13px; color: var(--gray); line-height: 1.55; margin: 2px 0 0 28px; }
+      .rt-src { font-size: 15px; line-height: 1.7; color: var(--navy); background: var(--cream); border-radius: 8px; padding: 10px 12px; margin: 6px 0 2px; }
+      .rt-in { display: block; width: 100%; padding: 11px 12px; border: 1.5px solid var(--border); border-radius: 10px; font-size: 16px; font-family: "Noto Sans KR", sans-serif; color: var(--navy); background: var(--white); outline: none; resize: vertical; line-height: 1.5; }
+      textarea.rt-in { margin-top: 8px; }
+      .rt-in:disabled { background: var(--light-gray); color: var(--gray); }
+      .rt-item.locked .rt-q, .rt-oxrow.locked .rt-q { color: var(--gray); }
+      .rt-lockmsg { font-size: 12px; font-weight: 700; color: var(--green); margin-top: 4px; }
+      .rt-item.word .rt-lockmsg { grid-column: 1 / -1; }
+      .rt-psg-grp { padding: 8px 0 6px; border-bottom: 1px solid var(--border); }
+      .rt-psg-h { font-size: 12px; font-weight: 700; color: var(--accent-ink); margin: 8px 0 6px; }
+      .rt-psg { font-size: 15px; line-height: 1.85; color: var(--navy); border: 1px solid var(--border); background: var(--cream); border-radius: 10px; padding: 12px 14px; margin-bottom: 8px; word-break: keep-all; overflow-wrap: anywhere; }
+      .rt-oxrow { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px dashed var(--border); }
+      .rt-oxrow .rt-q { flex: 1; min-width: 0; }
+      .rt-oxbtns { display: flex; gap: 6px; flex: none; }
+      .rt-ox { width: 50px; height: 46px; border: 1.5px solid var(--border); border-radius: 10px; background: var(--white); color: var(--navy); font-size: 18px; font-weight: 700; font-family: "Noto Sans KR", sans-serif; cursor: pointer; }
+      .rt-ox.on { background: var(--navy); border-color: var(--navy); color: var(--white); }
+      .rt-opts { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+      .rt-opt { display: flex; gap: 8px; align-items: flex-start; width: 100%; text-align: left; padding: 11px 12px; border: 1.5px solid var(--border); border-radius: 10px; background: var(--white); color: var(--navy); font-size: 14.5px; line-height: 1.55; font-family: "Noto Sans KR", sans-serif; cursor: pointer; }
+      .rt-opt.on { border-color: var(--navy); background: var(--accent-light); font-weight: 600; }
+      .rt-optn { flex: none; font-weight: 700; }
+      .rt-ox:disabled, .rt-opt:disabled, .rt-spot:disabled { cursor: default; }
+      .rt-spot { display: inline; margin: 0; padding: 0 1px; border: none; border-bottom: 2px solid var(--navy); border-radius: 0; background: transparent; color: var(--navy); font: inherit; line-height: inherit; cursor: pointer; }
+      .rt-spot sup, .rt-gu sup { font-size: 0.7em; font-weight: 700; color: var(--accent-ink); margin-right: 1px; }
+      .rt-spot.on { background: var(--orange-light); border-bottom-color: var(--orange); }
+      .rt-spot.lock { background: var(--green-light); border-bottom-color: var(--green); color: var(--green); }
+      .rt-gu.ans { background: var(--orange-light); }
+      .rt-ghint { font-size: 13px; color: var(--navy); background: var(--accent-light); border-radius: 10px; padding: 10px 12px; margin: 8px 0 4px; line-height: 1.6; }
+      .rt-ghint .err { display: block; color: var(--red); font-weight: 600; margin-top: 2px; }
+      .rt-picks-h { font-size: 12px; font-weight: 700; color: var(--gray); margin: 6px 0 2px; }
+      .rt-picks-empty { font-size: 12px; color: var(--gray); }
+      .rt-pick { display: flex; align-items: center; gap: 6px; padding: 5px 0; }
+      .rt-pick-n { flex: none; min-width: 26px; height: 26px; border-radius: 13px; padding: 0 4px; background: var(--orange-light); color: var(--orange); font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+      .rt-pick.locked .rt-pick-n { background: var(--green-light); color: var(--green); }
+      .rt-pick-w { flex: none; max-width: 32%; font-size: 14px; color: var(--navy); text-decoration: underline; overflow-wrap: anywhere; }
+      .rt-arrow { flex: none; color: var(--gray); }
+      .rt-in.sm { flex: 1; min-width: 0; padding: 9px 10px; }
+      .rt-pick-x { flex: none; border: none; background: transparent; color: var(--gray); font-size: 16px; padding: 6px 8px; cursor: pointer; }
+      .rt-ok { color: var(--green); font-weight: 700; }
+      .rt-x { color: var(--red); font-weight: 700; }
+      .rt-foot { padding: 12px 16px 16px; border-top: 1px solid var(--border); }
+      .rt-save { font-size: 12px; color: var(--gray); text-align: right; margin-bottom: 2px; }
+      .rt-save.ok { color: var(--green); }
+      .rt-save.err { color: var(--red); font-weight: 600; }
+      .rt-res { padding: 2px 0 14px; margin-bottom: 12px; border-bottom: 1px solid var(--border); }
+      .rt-res:last-child { margin-bottom: 0; padding-bottom: 0; border-bottom: none; }
+      .rt-res-h { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 15px; color: var(--navy); }
+      .rt-res-sc { font-weight: 700; font-variant-numeric: tabular-nums; }
+      .rt-cut { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+      .rt-cut.ok { background: var(--green-light); color: var(--green); }
+      .rt-cut.x { background: var(--red-light); color: var(--red); }
+      .rt-res-try { font-size: 12px; color: var(--gray); }
+      .rt-grps { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+      .rt-grp { display: flex; justify-content: space-between; font-size: 14px; color: var(--navy); background: var(--cream); border-radius: 8px; padding: 8px 12px; }
+      .rt-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+      .rt-chip { border-radius: 999px; padding: 4px 10px; font-size: 13px; font-weight: 700; }
+      .rt-chip.o { background: var(--green-light); color: var(--green); }
+      .rt-chip.x { background: var(--red-light); color: var(--red); }
+      .rt-ri { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; margin-top: 8px; font-size: 13.5px; color: var(--navy); line-height: 1.6; background: var(--white); overflow-wrap: anywhere; }
+      .rt-ri.x { border-left: 4px solid var(--red); }
+      .rt-ri.o { border-left: 4px solid var(--green); }
+      .rt-ri.p { border-left: 4px solid var(--orange); }
+      .rt-ri-top { display: flex; gap: 6px; align-items: baseline; }
+      .rt-mk { flex: none; min-width: 16px; font-weight: 700; }
+      .rt-mk.o { color: var(--green); }
+      .rt-mk.x { color: var(--red); }
+      .rt-mk.p { color: var(--orange); font-size: 12px; }
+      .rt-miss { font-size: 13px; font-weight: 700; color: var(--red); margin-top: 8px; }
+      .rt-optlist { list-style: none; margin: 6px 0 0; padding: 0; font-size: 13px; }
+      .rt-optlist li { padding: 2px 0; color: var(--gray); }
+      .rt-optlist li.a, .rt-optlist li.m { color: var(--navy); }
+      .rt-psg-d { margin-top: 8px; }
+      .rt-psg-d summary { cursor: pointer; font-size: 13px; font-weight: 700; color: var(--accent-ink); padding: 4px 0; }
+      .rt-psg-d .rt-psg { font-size: 14px; margin-top: 4px; }
+      .rt-note { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--border); }
+      .rt-note-h { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--navy); }
+      .rt-note-st { font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--light-gray); color: var(--gray); }
+      .rt-note-st.submitted { background: var(--accent-light); color: var(--accent-ink); }
+      .rt-note-st.ok { background: var(--green-light); color: var(--green); }
+      .rt-note-st.redo { background: var(--orange-light); color: var(--orange); }
+      .rt-note-memo, .rt-note-body { font-size: 13px; border-radius: 8px; padding: 8px 10px; margin-top: 6px; }
+      .rt-note-memo { background: var(--orange-light); }
+      .rt-note-memo .wres-k { display: block; }
+      .rt-note-body { background: var(--cream); }
+      .rt-note-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+      .rt-note-msg { flex: 1; font-size: 12px; color: var(--red); }
+      .rt-note-msg.ok { color: var(--green); }
+      .rt-note-btn { flex: none; border: none; border-radius: 8px; background: var(--navy); color: var(--white); font-size: 13.5px; font-weight: 700; font-family: "Noto Sans KR", sans-serif; padding: 9px 18px; cursor: pointer; }
+      .rt-note-btn:disabled { opacity: 0.6; cursor: default; }
       .btn-secondary {
         background: var(--light-gray);
         color: var(--navy);
@@ -616,10 +770,11 @@
     <header>
       <h1>영어과 <span>성적 관리</span></h1>
       <div class="tab-nav" id="tab-nav">
-        <button class="tab-btn active" onclick="switchTab('scores')">점수 확인</button>
-        <button class="tab-btn" onclick="switchTab('vocab')">단어 공부</button>
-        <button class="tab-btn" onclick="switchTab('passage')">지문 공부</button>
-        <button class="tab-btn" onclick="switchTab('grammar')">어법 공부</button>
+        <button class="tab-btn active" data-tab="scores" onclick="switchTab('scores')">점수 확인</button>
+        <button class="tab-btn" data-tab="retest" onclick="switchTab('retest')">재시험</button>
+        <button class="tab-btn" data-tab="vocab" onclick="switchTab('vocab')">단어 공부</button>
+        <button class="tab-btn" data-tab="passage" onclick="switchTab('passage')">지문 공부</button>
+        <button class="tab-btn" data-tab="grammar" onclick="switchTab('grammar')">어법 공부</button>
       </div>
     </header>
 
@@ -724,6 +879,11 @@
         <button class="btn btn-secondary" onclick="logout()">
           ← 다른 학생 조회
         </button>
+      </div>
+
+      <!-- 재시험 탭 (온라인 클리닉, 2026-12): 승인된 학생이 입장 → 대기실 → 조교가 연 과목 시험 → 결과 · 오답 정리. 내용은 rtRender가 그린다 -->
+      <div id="retest-section" style="display: none">
+        <div id="rt-body"></div>
       </div>
     </div>
 
@@ -990,6 +1150,7 @@
 
         renderPeriodSelector();
         loadClinicBooking();
+        rtInit(); // 온라인 클리닉(재시험) 상태 — 클리닉 카드의 온라인 고르기와 재시험 탭이 같은 응답을 쓴다
       }
 
       // ── 클리닉 신청 (2026-11) ──
@@ -1004,12 +1165,13 @@
         const card = document.getElementById("clinic-book-card");
         try {
           const res = await fetch(CLINIC_BOOK_URL, { method: "GET" });
-          if (!res.ok) { card.style.display = "none"; return; }
+          // 실패하면 숨긴다 — 온라인 클리닉 부분이 있으면 그것만 남는다(renderClinicBooking이 판단, 2026-12)
+          if (!res.ok) { renderClinicBooking(); return; }
           clinicState = await res.json();
           clinicPickFromBooking();
           renderClinicBooking();
         } catch (e) {
-          card.style.display = "none";   // 신청 기능이 안 돼도 성적 화면은 그대로
+          renderClinicBooking();   // 신청 기능이 안 돼도 성적 화면은 그대로
         }
       }
 
@@ -1017,10 +1179,19 @@
         const card = document.getElementById("clinic-book-card");
         const body = document.getElementById("clinic-book-body");
         const s = clinicState;
-        if (!s || !s.enabled) { card.style.display = "none"; return; }
+        const offlineOK = !!(s && s.enabled);
+        // 온라인 클리닉(2026-12): 재시험 서버 상태가 있으면 카드 위에 오프라인 / 온라인 고르기를 붙인다.
+        // null이면(서버 없음 · 온라인 신청 꺼짐 · 이번 주 없음 · 클리닉 필요 없음) 지금 카드 그대로.
+        const oc = s && s.exempt ? null : ocCardParts(offlineOK);
+        if (!offlineOK && !oc) { card.style.display = "none"; return; }
         card.style.display = "block";
+        // 온라인 신청이 대기·승인 중이거나 온라인을 고른 화면이면 오프라인 고르기는 숨긴다
+        if (oc && oc.full) {
+          ocPaint(body, oc.html + (msg ? `<div class="cb-msg ${ok ? "ok" : "err"}">${escapeHtml(msg)}</div>` : ""));
+          return;
+        }
         const b = s.booking;
-        let html = "";
+        let html = oc ? oc.html : "";
         if (b) {
           html += `<div class="cb-current">신청한 클리닉<br><b>${escapeHtml(b.label)}</b>${b.past ? " <span style=\"color:var(--gray);font-size:12px\">(시작했거나 지났어요)</span>" : ""}</div>`;
         }
@@ -1160,6 +1331,167 @@
         if (!confirm(`${s.booking.label} 클리닉 신청을 취소할까요?\n\n학부모님과 선생님께 문자가 갑니다.`)) return;
         const r = await clinicRequest("DELETE");
         if (r) { clinicPickFromBooking(); renderClinicBooking("클리닉 신청을 취소했어요.", true); }
+      }
+
+      // ── 온라인 클리닉 — 클리닉 신청 카드의 오프라인 / 온라인 고르기 (2026-12, _workspace/00_spec.md §10-2) ──
+      // 상태는 재시험 탭과 같은 응답(GET /api/clinic-retest의 online)을 쓴다. 서버가 없으면 ocOnline()이 null → 카드는 예전 그대로.
+      // 오프라인 신청(clinic-book) 흐름은 바꾸지 않는다 — 온라인 신청이 대기·승인 중이면 오프라인 고르기만 숨긴다(서버 clinic-book은 막지 않음).
+      let _ocMode = "offline"; // 카드에서 고른 방식 'offline' | 'online' — 처음엔 지금처럼 오프라인
+      let _ocSession = ""; // 고른 온라인 회차 id
+      let _ocReason = ""; // 쓰는 중인 사유 (카드를 다시 그려도 남게)
+      let _ocBusy = false;
+      let _ocMsg = null; // { text, ok } 온라인 신청·취소 결과 안내
+      let _ocSig = ""; // 카드를 그린 online 상태 — 폴링으로 바뀌었을 때만 카드를 다시 그린다
+
+      function ocOnline() {
+        const o = _rtAvail && !_rtExpired && _rtState ? _rtState.online : null;
+        return o && o.enabled && o.week && !o.exempt ? o : null;
+      }
+      // 오프라인 신청이 있나 — 카드의 clinic-book 상태가 더 최근이다(오프라인 신청·취소 직후에도 맞게). 그게 없으면 서버 hasBooking
+      function ocHasBooking(o) {
+        if (clinicState && clinicState.enabled) return !!(clinicState.booking && !clinicState.booking.past);
+        return !!o.hasBooking;
+      }
+      // 신청 상태 상자 (카드 · 재시험 탭 공용). pending · approved · rejected 외에는 ""
+      function ocStateHtml(r) {
+        if (!r) return "";
+        if (r.status === "pending")
+          return `<div class="oc-state wait"><div class="oc-state-h">온라인 참여 신청 · 승인 대기 중</div>
+            <div class="oc-state-at">${escapeHtml(r.label)}</div>
+            ${r.reason ? `<div class="oc-state-reason">사유: ${escapeHtml(r.reason)}</div>` : ""}</div>`;
+        if (r.status === "approved")
+          return `<div class="oc-state ok"><div class="oc-state-h">온라인 참여 승인됨</div>
+            <div class="oc-state-at">${escapeHtml(r.label)}</div>
+            <div class="oc-state-reason">시간에 맞춰 '재시험' 탭에서 입장해요.</div></div>`;
+        if (r.status === "rejected")
+          return `<div class="oc-state no"><div class="oc-state-h">온라인 참여 신청이 승인되지 않았어요</div>
+            ${r.reject_note ? `<div class="oc-state-reason">${escapeHtml(r.reject_note)}</div>` : ""}
+            <div class="oc-state-again">오프라인 클리닉 시간을 다시 골라 신청해 주세요.</div></div>`;
+        return "";
+      }
+      // 카드에 붙일 온라인 부분. null이면 카드는 예전 그대로.
+      // full이면 오프라인 부분 없이 이것만 그린다(대기 · 승인 · 온라인을 고른 화면), 아니면 html을 오프라인 화면 위에 붙인다
+      function ocCardParts(offlineOK) {
+        const o = ocOnline();
+        if (!o) return null;
+        const r = o.request;
+        const st = r ? r.status : "";
+        const msg = _ocMsg ? `<div class="cb-msg ${_ocMsg.ok ? "ok" : "err"}">${escapeHtml(_ocMsg.text)}</div>` : "";
+        if (st === "pending")
+          return { full: true, html: `${ocStateHtml(r)}<div class="cb-label">선생님이 승인하면 알림 문자가 가요.</div>
+            <button type="button" class="cb-cancel" ${_ocBusy ? "disabled" : ""} onclick="ocCancel()">온라인 참여 신청 취소</button>${msg}` };
+        if (st === "approved")
+          return { full: true, html: `${ocStateHtml(r)}<button type="button" class="cb-submit" onclick="switchTab('retest')">재시험 탭으로 가기</button>${msg}` };
+        let top = st === "rejected" ? ocStateHtml(r) : "";
+        const mode = offlineOK ? _ocMode : "online";
+        if (offlineOK) {
+          const opt = (m, b, t) => `<button type="button" role="radio" aria-checked="${mode === m}" class="oc-mode${mode === m ? " on" : ""}" ${_ocBusy ? "disabled" : ""} onclick="setOcMode('${m}')"><span class="oc-dot"></span><span><b>${b}</b> — ${t}</span></button>`;
+          top += `<div class="oc-modes" role="radiogroup" aria-label="클리닉 방식">${opt("offline", "오프라인", "학원에서, 시간 고르기")}${opt("online", "온라인", "선생님이 정한 시간에 구글미트로")}</div>`;
+        }
+        if (mode !== "online") return { full: false, html: top + msg };
+        return { full: true, html: top + ocFormHtml(o) + msg };
+      }
+      function ocFormHtml(o) {
+        if (ocHasBooking(o)) return `<div class="cb-label oc-gap">오프라인 신청을 먼저 취소하면 온라인으로 신청할 수 있어요.</div>`;
+        const ss = Array.isArray(o.sessions) ? o.sessions : [];
+        if (!ss.length) return `<div class="cb-label oc-gap">이번 주 온라인 클리닉 시간이 아직 없어요.</div>`;
+        if (!ss.some((x) => x.id === _ocSession)) _ocSession = ss.length === 1 ? ss[0].id : "";
+        const sess = ss
+          .map((x, i) => `<button type="button" role="radio" aria-checked="${x.id === _ocSession}" class="oc-sess${x.id === _ocSession ? " on" : ""}" ${_ocBusy ? "disabled" : ""} onclick="setOcSession(${i})"><span class="oc-dot"></span><span>${escapeHtml(x.label)}</span></button>`)
+          .join("");
+        const ready = !!_ocSession && !!_ocReason.trim();
+        return `<div class="cb-label oc-gap">온라인 클리닉 시간 (선생님이 정한 시간)</div>
+          <div class="oc-sesss" role="radiogroup" aria-label="온라인 클리닉 시간">${sess}</div>
+          <label class="cb-label oc-gap" for="oc-reason">오프라인 참석이 어려운 이유</label>
+          <textarea id="oc-reason" class="oc-reason" maxlength="300" rows="3" placeholder="예: 토·일 학교 일정으로 학원에 갈 수 없어요" ${_ocBusy ? "disabled" : ""} oninput="onOcReason(this)">${escapeHtml(_ocReason)}</textarea>
+          <div class="oc-count" id="oc-count">${_ocReason.length}/300</div>
+          <button type="button" class="cb-submit" id="oc-apply" ${!ready || _ocBusy ? "disabled" : ""} onclick="ocApply()">온라인 참여 신청하기</button>
+          <div class="cb-note">선생님이 승인하면 알림 문자가 가요. 승인되면 그 시간에 '재시험' 탭에서 입장해요.</div>`;
+      }
+      // 사유 칸에 쓰는 중이면 카드를 다시 그려도 커서가 그대로 있게
+      function ocPaint(body, html) {
+        const a = document.activeElement;
+        const keep = a && a.id === "oc-reason" ? [a.selectionStart, a.selectionEnd] : null;
+        body.innerHTML = html;
+        const t = keep && document.getElementById("oc-reason");
+        if (t && !t.disabled) {
+          t.focus({ preventScroll: true });
+          try { t.setSelectionRange(keep[0], keep[1]); } catch (e) {}
+        }
+      }
+      // 재시험 상태가 바뀌었을 때 — 카드의 온라인 부분이 달라졌을 때만 다시 그린다(오프라인 안내 문구를 함부로 지우지 않게)
+      function ocSync() {
+        const o = ocOnline();
+        const sig = o ? JSON.stringify(o) : "";
+        if (sig === _ocSig) return;
+        _ocSig = sig;
+        renderClinicBooking();
+      }
+      function setOcMode(m) {
+        if (_ocBusy) return;
+        _ocMode = m === "online" ? "online" : "offline";
+        _ocMsg = null;
+        renderClinicBooking();
+      }
+      function setOcSession(i) {
+        const o = ocOnline();
+        const x = o && Array.isArray(o.sessions) ? o.sessions[i] : null;
+        if (!x || _ocBusy) return;
+        _ocSession = x.id;
+        renderClinicBooking();
+      }
+      function onOcReason(el) {
+        _ocReason = el.value;
+        const c = document.getElementById("oc-count");
+        if (c) c.textContent = `${_ocReason.length}/300`;
+        const b = document.getElementById("oc-apply");
+        if (b) b.disabled = !_ocSession || !_ocReason.trim() || _ocBusy;
+      }
+      async function ocApply() {
+        const o = ocOnline();
+        if (!o || _ocBusy) return;
+        const x = (o.sessions || []).find((y) => y.id === _ocSession);
+        const reason = _ocReason.trim();
+        if (!x || !reason) return;
+        if (!confirm(`온라인 클리닉 참여를 신청할까요?\n${x.label}\n\n선생님 승인 뒤 알림 문자가 가요.`)) return;
+        if (await ocRequest({ op: "apply", session_id: x.id, reason })) {
+          _ocReason = "";
+          _ocMsg = { text: "온라인 참여를 신청했어요. 선생님 승인을 기다려 주세요.", ok: true };
+          renderClinicBooking();
+        }
+      }
+      async function ocCancel() {
+        const o = ocOnline();
+        const r0 = o && o.request;
+        if (!r0 || r0.status !== "pending" || _ocBusy) return;
+        if (!confirm(`${r0.label} 온라인 클리닉 참여 신청을 취소할까요?`)) return;
+        if (await ocRequest({ op: "cancel" })) {
+          _ocMsg = { text: "온라인 참여 신청을 취소했어요.", ok: true };
+          renderClinicBooking();
+        }
+      }
+      async function ocRequest(body) {
+        _ocBusy = true;
+        _ocMsg = { text: "처리 중이에요...", ok: true };
+        renderClinicBooking();
+        const r = await rtPost(body);
+        _ocBusy = false;
+        if (r.stale) return null;
+        if (r.status === 401) {
+          _ocMsg = null;
+          rtExpire();
+          renderClinicBooking("로그인이 만료됐어요. 다시 로그인해 주세요.", false);
+          return null;
+        }
+        if (!r.ok || !r.data || !r.data.now) {
+          _ocMsg = { text: (r.data && r.data.message) || "처리하지 못했어요. 잠시 후 다시 해 주세요.", ok: false };
+          renderClinicBooking();
+          rtFetch(); // 상태가 바뀌어 거절됐을 수 있다(승인됨·오프라인 신청 등) — 다시 받아 맞춘다
+          return null;
+        }
+        _ocMsg = null;
+        rtApply(r.data, r.seq);
+        return r.data;
       }
 
       // 'M.D' → 정렬용 숫자(월*100+일).
@@ -2196,12 +2528,1086 @@
         }
       }
 
+      // ── 재시험 탭 (온라인 클리닉, 2026-12, _workspace/00_spec.md §10-1) ──
+      // 같은 도메인의 /api/clinic-retest (vercel.json rewrite → Supabase 함수 clinic-retest). 로그인 세션 쿠키로 학생을 확인한다.
+      // 문제는 조교가 연 동안에만 서버가 보내고 정답·채점 기준은 오지 않는다(채점·마감은 서버). 화면 시계는 응답 now와의 차이(_rtOffset)로
+      // 맞춘다 — 기기 시계를 믿지 않는다. 서버가 없으면(404·HTML·연결 실패) 탭엔 빈 안내만, 카드 온라인 부분은 빠지고 나머지는 예전 그대로.
+      // 폴링: 재시험 탭에서 live(또는 시험 중)면 3초 · 승인된 재시험이 있으면 10초, 다른 탭에선 회차가 오늘이면 10초(빨간 점). 화면이 숨으면 멈춤.
+      const CLINIC_RETEST_URL = "/api/clinic-retest";
+      let _rtState = null; // 마지막 상태 응답 (§6-1)
+      let _rtAvail = true; // 서버가 있나 — 첫 응답이 실패하면 false(탭을 다시 열 때 한 번 더 확인)
+      let _rtExpired = false; // 로그인 만료(401)
+      let _rtOffset = 0; // 서버 시각 - 기기 시각 (ms)
+      let _rtTabOn = false; // 재시험 탭을 보고 있나
+      let _rtPollT = null;
+      let _rtFetching = false;
+      let _rtSeq = 0; // 요청 순번 — 늦게 도착한 옛 응답이 새 상태를 덮지 않게(예: 제출 직후 옛 GET이 시험 화면을 되살림)
+      let _rtAppliedSeq = 0;
+      let _rtGen = 0; // 로그아웃하면 올려서 그 전에 보낸 요청의 응답을 버린다
+      let _rtView = ""; // 지금 그린 화면: 'exam:시도id:시도번호' | 'info'
+      let _rtSig = ""; // 안내 화면을 그린 상태 — 같으면 다시 그리지 않는다(쓰는 중인 오답 정리 보호)
+      let _rtA = null; // 시험 중인 시도의 화면 상태 (답은 여기가 기준 — 폴링 응답의 answers로 덮지 않는다)
+      let _rtTick = null; // 1초 시계(남은 시간 · 워터마크 시각)
+      let _rtNotes = {}; // 오답 정리 쓰는 중인 글 '과목:문항' → 글
+      let _rtBusy = false; // 입장 처리 중
+      let _rtMsg = null; // { text, ok } 대기실 안내 한 줄
+
+      function rtNow() {
+        return Date.now() + _rtOffset;
+      }
+      // 시각 → KST 글자 'YYYY-MM-DDTHH:MM:SS…'
+      function rtKst(ms) {
+        return new Date(ms + 9 * 3600000).toISOString();
+      }
+      function rtAttr(s) {
+        return escapeHtml(s).replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+      }
+      function rtCircle(k) {
+        const n = Number(k);
+        return n >= 1 && n <= 20 ? String.fromCharCode(0x245f + n) : escapeHtml(String(k));
+      }
+      // 지문·문항 글: escape 뒤 __글자__ → 밑줄, 줄바꿈 → <br>. 어법 {번호|글자}는 opt.spot(번호, 글자)이 있을 때만 바꾼다
+      function rtText(s, opt) {
+        let h = escapeHtml(s === null || s === undefined ? "" : String(s));
+        if (opt && opt.spot) h = h.replace(/\{(\d+)\|([^{}]*)\}/g, (m, n, x) => opt.spot(n, x));
+        return h.replace(/__(.+?)__/g, "<u>$1</u>").replace(/\n/g, "<br>");
+      }
+      function rtSpotWord(passages, n) {
+        if (!/^\d+$/.test(String(n))) return "";
+        const re = new RegExp(`\\{${n}\\|([^{}]*)\\}`);
+        for (const p of Array.isArray(passages) ? passages : []) {
+          const m = re.exec(String((p && p.text) || ""));
+          if (m) return m[1];
+        }
+        return "";
+      }
+      const RT_KIND_LABEL = { word: "단어", reading: "해석", grammar: "어법", ox: "O/X", mc: "객관식", writing: "영작" };
+      // 과목 이름(재시험지 머리에 쓴 이름) — 비어 있으면 기본 이름, 그것도 없으면 '항목'
+      function rtLabel(x) {
+        return (x && String(x.label || "").trim()) || (x && RT_KIND_LABEL[x.kind || x.key || x.subject]) || "항목";
+      }
+      function rtCard(title, body) {
+        return `<div class="card"><div class="card-header"><h2>${escapeHtml(title)}</h2></div><div class="card-body">${body}</div></div>`;
+      }
+
+      // 회차 날짜가 오늘(KST)인가 — 다른 탭에 있어도 빨간 점을 맞추려고 10초마다 본다
+      function rtIsToday(R) {
+        if (!R) return false;
+        if (R.live) return true;
+        const today = rtKst(rtNow()).slice(5, 10); // 'MM-DD'
+        const m = /^(\d{1,2})\/(\d{1,2})/.exec(R.label || "");
+        if (m) return `${m[1].padStart(2, "0")}-${m[2].padStart(2, "0")}` === today;
+        const rq = _rtState && _rtState.online && _rtState.online.request;
+        return !!(rq && rq.status === "approved" && rq.at && rtKst(Date.parse(rq.at)).slice(5, 10) === today);
+      }
+
+      function rtInit() {
+        rtStop();
+        rtFetch();
+      }
+      // 로그아웃 · 다시 로그인할 때: 타이머를 모두 멈추고 상태를 비운다
+      function rtStop() {
+        _rtGen++;
+        clearTimeout(_rtPollT);
+        _rtPollT = null;
+        rtExamLeave(true);
+        _rtState = null;
+        _rtAvail = true;
+        _rtExpired = false;
+        _rtFetching = false;
+        _rtTabOn = false;
+        _rtView = "";
+        _rtSig = "";
+        _rtNotes = {};
+        _rtBusy = false;
+        _rtMsg = null;
+        _ocMode = "offline";
+        _ocSession = "";
+        _ocReason = "";
+        _ocBusy = false;
+        _ocMsg = null;
+        _ocSig = "";
+        const sec = document.getElementById("retest-section");
+        if (sec) sec.style.display = "none";
+        const box = document.getElementById("rt-body");
+        if (box) box.innerHTML = "";
+        rtUpdateDot();
+        document.querySelectorAll("#tab-nav .tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === "scores"));
+      }
+
+      async function rtFetch() {
+        if (!currentStudent || _rtExpired || _rtFetching) return;
+        clearTimeout(_rtPollT);
+        _rtPollT = null;
+        const gen = _rtGen;
+        const seq = ++_rtSeq;
+        _rtFetching = true;
+        try {
+          const res = await fetch(CLINIC_RETEST_URL, { method: "GET", credentials: "same-origin", cache: "no-store" });
+          if (gen !== _rtGen) return;
+          if (res.status === 401) {
+            rtExpire();
+            return;
+          }
+          const isJson = (res.headers.get("content-type") || "").includes("json");
+          const data = isJson ? await res.json().catch(() => null) : null;
+          if (gen !== _rtGen) return;
+          if (res.ok && data && data.now && "online" in data) {
+            _rtAvail = true;
+            rtApply(data, seq);
+            return;
+          }
+          // 서버가 아직 없거나(404·HTML) 알 수 없는 응답 — 처음이면 조용히 빼고, 받은 상태가 있으면 그대로 두고 다음 폴링에서 다시
+          if (!_rtState) rtUnavailable();
+        } catch (e) {
+          if (gen === _rtGen && !_rtState) rtUnavailable();
+        } finally {
+          if (gen === _rtGen) {
+            _rtFetching = false;
+            rtSchedule();
+          }
+        }
+      }
+      // POST (§6-2). 응답 { ok, status, data, seq, stale } — stale이면 그 사이 로그아웃했으니 버린다
+      // seq는 응답을 받은 때 매긴다 — 그 전에 보낸 폴링 응답(옛 상태)이 뒤늦게 와도 이 결과를 덮지 않게
+      async function rtPost(body, keepalive) {
+        const gen = _rtGen;
+        try {
+          const res = await fetch(CLINIC_RETEST_URL, {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+            keepalive: !!keepalive,
+          });
+          const data = await res.json().catch(() => null);
+          return { ok: res.ok && !!data, status: res.status, data, seq: ++_rtSeq, stale: gen !== _rtGen };
+        } catch (e) {
+          return { ok: false, status: 0, data: null, seq: ++_rtSeq, stale: gen !== _rtGen };
+        }
+      }
+      function rtSchedule() {
+        clearTimeout(_rtPollT);
+        _rtPollT = null;
+        if (!currentStudent || !_rtAvail || _rtExpired || document.hidden) return;
+        const R = _rtState && _rtState.retest;
+        let ms = 0;
+        if (_rtTabOn) ms = R && (R.live || R.attempt) ? 3000 : R ? 10000 : 0;
+        else if (R && (R.attempt || rtIsToday(R))) ms = 10000;
+        if (ms) _rtPollT = setTimeout(rtFetch, ms);
+      }
+      function rtApply(data, seq) {
+        if (!data || !currentStudent) return;
+        if (seq && seq < _rtAppliedSeq) return; // 늦게 도착한 옛 응답
+        if (seq) _rtAppliedSeq = seq;
+        const t = Date.parse(data.now);
+        if (!isNaN(t)) _rtOffset = t - Date.now();
+        _rtState = data;
+        rtUpdateDot();
+        ocSync();
+        rtRender();
+      }
+      function rtUnavailable() {
+        _rtAvail = false;
+        rtUpdateDot();
+        ocSync();
+        rtRender();
+      }
+      // 로그인 만료 — 기존 화면처럼 '다시 로그인' 안내(클리닉 카드와 같은 문구)
+      function rtExpire() {
+        _rtExpired = true;
+        clearTimeout(_rtPollT);
+        _rtPollT = null;
+        rtExamLeave(true);
+        rtUpdateDot();
+        ocSync();
+        rtRender();
+      }
+      // 빨간 점: 진행 중인 회차에 아직 입장 안 했거나, 과목이 열려 있을 때
+      function rtUpdateDot() {
+        const btn = document.querySelector('#tab-nav .tab-btn[data-tab="retest"]');
+        if (!btn) return;
+        const R = _rtAvail && !_rtExpired && _rtState ? _rtState.retest : null;
+        btn.classList.toggle("rt-dot", !!(R && R.live && (!R.entered || R.attempt)));
+      }
+      function rtShowTab(on) {
+        if (!currentStudent) return;
+        _rtTabOn = on;
+        document.getElementById("result-section").style.display = on ? "none" : "block";
+        document.getElementById("retest-section").style.display = on ? "block" : "none";
+        if (on) {
+          rtRender();
+          rtFetch();
+        } else rtSchedule();
+      }
+      // 재시험 탭 → 점수 확인 탭의 클리닉 신청 카드
+      function rtGoClinicCard() {
+        _ocMode = "offline";
+        _ocMsg = null;
+        switchTab("scores");
+        renderClinicBooking();
+        const card = document.getElementById("clinic-book-card");
+        if (card && card.style.display !== "none") card.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+
+      // 화면 그리기: 시험 중이면 시험 화면(같은 시도면 남은 시간만 고침), 아니면 안내 화면(상태가 같으면 그대로)
+      function rtRender() {
+        const box = document.getElementById("rt-body");
+        if (!box || !currentStudent) return;
+        const S = _rtState;
+        const R = S && S.retest;
+        const at = !_rtExpired && _rtAvail && R && R.attempt && R.attempt.id ? R.attempt : null;
+        if (at) {
+          const key = `exam:${at.id}:${at.tryNo}`;
+          if (_rtView === key) {
+            rtExamUpdate(at);
+            return;
+          }
+          rtExamLeave(false);
+          _rtView = key;
+          _rtSig = "";
+          _rtMsg = null;
+          rtExamRender(box, at);
+          return;
+        }
+        if (_rtView.startsWith("exam:")) rtExamLeave(false);
+        const o = S && S.online;
+        const sig = JSON.stringify([_rtExpired, _rtAvail, !!S, R ? { ...R, attempt: null } : null, o ? [o.enabled, o.request] : null, _rtBusy, _rtMsg, !!ocOnline()]);
+        if (_rtView === "info" && sig === _rtSig) return;
+        _rtView = "info";
+        _rtSig = sig;
+        rtPaint(box, rtInfoHtml());
+      }
+      // 다시 그려도 쓰던 칸의 커서가 그대로 있게(오답 정리 글은 _rtNotes로 다시 채운다)
+      function rtPaint(box, html) {
+        const a = document.activeElement;
+        const keep = a && a.id && box.contains(a) && /^(TEXTAREA|INPUT)$/.test(a.tagName) ? { id: a.id, s: a.selectionStart, e: a.selectionEnd } : null;
+        box.innerHTML = html;
+        const t = keep && document.getElementById(keep.id);
+        if (t && !t.disabled) {
+          t.focus({ preventScroll: true });
+          try { t.setSelectionRange(keep.s, keep.e); } catch (e) {}
+        }
+      }
+
+      function rtInfoHtml() {
+        const title = "온라인 재시험";
+        if (_rtExpired)
+          return rtCard(title, `<div class="cb-msg err" style="margin-top:0">로그인이 만료됐어요. 다시 로그인해 주세요.</div><button type="button" class="cb-submit" onclick="logout()">다시 로그인하기</button>`);
+        if (!_rtAvail) return rtCard(title, `<div class="rt-empty">지금은 볼 수 있는 온라인 재시험이 없어요.</div>`);
+        const S = _rtState;
+        if (!S) return rtCard(title, `<div class="wres-loading">불러오는 중...</div>`);
+        const R = S.retest;
+        if (!R) return rtCard(title, rtRequestHtml(S.online));
+        let h = "";
+        if (!R.live) {
+          h += `<div class="rt-status ok">승인됨 · ${escapeHtml(R.label)}</div>
+            <div class="rt-hint">시간이 되면 '입장하기'가 켜져요. 그 시간에 구글미트에 들어갈 준비를 해 두세요.</div>`;
+        } else if (!R.entered) {
+          h += `<div class="rt-status live"><span class="rt-live-dot"></span><span>온라인 클리닉 진행 중 · ${escapeHtml(R.label)}</span></div>
+            <div class="rt-hint">먼저 구글미트에 들어간 뒤 '입장하기'를 눌러 주세요.</div>
+            ${rtMeetHtml(R.meetUrl)}
+            <button type="button" class="cb-submit" ${_rtBusy ? "disabled" : ""} onclick="rtEnter()">${_rtBusy ? "입장하는 중..." : "입장하기"}</button>`;
+        } else {
+          h += `<div class="rt-status live"><span class="rt-live-dot"></span><span>온라인 클리닉 진행 중<br>선생님이 과목을 열어 줄 때까지 기다려요</span></div>`;
+        }
+        if (_rtMsg) h += `<div class="cb-msg ${_rtMsg.ok ? "ok" : "err"}">${escapeHtml(_rtMsg.text)}</div>`;
+        h += `<div class="rt-sub-h">내 재시험 과목${R.week && R.week.label ? ` · ${escapeHtml(R.week.label)} 주차` : ""}</div>${rtSubjectsHtml(R)}
+          <div class="rt-hint">본시에서 커트 미달인 과목이 자동으로 정해져요. 어느 과목부터 볼지는 미트에서 선생님과 정해요. 한 번에 한 과목씩 봐요.</div>`;
+        if (R.live && R.entered) h += rtMeetHtml(R.meetUrl);
+        const head = R.live ? (R.entered ? "온라인 재시험 · 대기실" : "온라인 재시험 · 입장") : title;
+        return rtCard(head, h) + rtResultsHtml(R);
+      }
+      // 재시험이 없을 때: 온라인 신청 상태 안내
+      function rtRequestHtml(o) {
+        const r = o && o.request;
+        const st = r ? r.status : "";
+        if (st === "pending") return `${ocStateHtml(r)}<div class="rt-hint">선생님이 승인하면 알림 문자가 가고, 그 시간에 여기서 입장해요.</div>`;
+        if (st === "rejected") return `${ocStateHtml(r)}<button type="button" class="cb-submit" onclick="rtGoClinicCard()">클리닉 신청 카드로 가기</button>`;
+        if (st === "approved") return ocStateHtml(r);
+        return `<div class="rt-empty">온라인 클리닉은 '클리닉 신청' 카드에서 신청해요.<br>선생님이 승인하면 여기서 재시험을 봐요.</div>${ocOnline() ? `<button type="button" class="rt-btn2" onclick="rtGoClinicCard()">클리닉 신청 카드로 가기</button>` : ""}`;
+      }
+      // 미트 링크(https만)
+      function rtMeetHtml(url) {
+        return typeof url === "string" && /^https:\/\//i.test(url)
+          ? `<a class="rt-btn2" href="${rtAttr(url)}" target="_blank" rel="noopener noreferrer">구글미트 들어가기</a>`
+          : "";
+      }
+      function rtSubjectsHtml(R) {
+        const subs = Array.isArray(R.subjects) ? R.subjects : [];
+        if (!subs.length) return `<div class="rt-empty sm">${R.paper ? "지금은 재시험 과목이 없어요." : "선생님이 재시험지를 준비하고 있어요."}</div>`;
+        return `<div class="rt-subs">${subs
+          .map((x) => {
+            let st;
+            if (x.state === "open") st = `<span class="rt-st open">진행 중</span>`;
+            else if (x.state === "submitted")
+              st = Number(x.pending) > 0 ? `<span class="rt-st pend">채점 중</span>` : `<span class="rt-st done">${wresNum(x.score)} / ${wresNum(x.max)}</span>`;
+            else st = `<span class="rt-st left">남음</span>`;
+            if (x.passed) st += `<span class="rt-st pass">통과</span>`;
+            return `<div class="rt-sub"><div><b>${escapeHtml(rtLabel(x))}</b> <span class="rt-sub-meta">${wresNum(x.count)}문항 · ${wresNum(x.minutes)}분${Number(x.tryNo) > 1 ? ` · ${x.tryNo}번째 시도` : ""}</span></div><div class="rt-sts">${st}</div></div>`;
+          })
+          .join("")}</div>`;
+      }
+
+      async function rtEnter() {
+        if (_rtBusy) return;
+        _rtBusy = true;
+        _rtMsg = null;
+        rtRender();
+        const r = await rtPost({ op: "enter" });
+        _rtBusy = false;
+        if (r.stale) return;
+        if (r.status === 401) return rtExpire();
+        if (r.ok && r.data.now) return rtApply(r.data, r.seq);
+        _rtMsg = { text: (r.data && r.data.message) || "입장하지 못했어요. 잠시 후 다시 눌러 주세요.", ok: false };
+        rtRender();
+        rtFetch();
+      }
+
+      // ── 재시험 결과 (§10-1 6·7) — 정답은 공개(revealed) 뒤에만 서버가 보낸다 ──
+      function rtResultsHtml(R) {
+        const list = Array.isArray(R.results) ? R.results : [];
+        if (!list.length) return "";
+        return rtCard("재시험 결과", list.map((res, ri) => rtResultHtml(res, ri, R)).join(""));
+      }
+      function rtResultHtml(res, ri, R) {
+        const k = res.kind || res.subject;
+        const items = Array.isArray(res.items) ? res.items : [];
+        const notes = (R.notes && R.notes[res.subject]) || {};
+        const wrong = (Array.isArray(res.wrong) ? res.wrong : []).map(String);
+        const sub = (Array.isArray(R.subjects) ? R.subjects : []).find((x) => x.key === res.subject);
+        const pend = Number(res.pending) > 0;
+        let h = `<div class="rt-res"><div class="rt-res-h"><b>${escapeHtml(rtLabel(res))}</b><span class="rt-res-sc">${pend ? "채점 중" : `${wresNum(res.score)} / ${wresNum(res.max)}`}</span>`;
+        if (!pend && res.cut !== null && res.cut !== undefined)
+          h += Number(res.score) >= Number(res.cut) ? `<span class="rt-cut ok">커트 ${wresNum(res.cut)} 이상</span>` : `<span class="rt-cut x">커트 ${wresNum(res.cut)} 미달</span>`;
+        if (sub && sub.passed) h += `<span class="rt-st pass">통과</span>`;
+        if (Number(res.tryNo) > 1) h += `<span class="rt-res-try">${res.tryNo}번째 시도</span>`;
+        h += `</div>`;
+        if (pend) h += `<div class="rt-hint">선생님이 ${wresNum(res.pending)}문항을 더 채점하고 있어요. 지금까지 ${wresNum(res.score)}점이에요.</div>`;
+        if (k === "ox" && !res.revealed) {
+          // O/X는 공개 전엔 지문별 맞힌 개수만 (어느 문항이 틀렸는지 알려 주지 않음)
+          const gs = Array.isArray(res.groups) ? res.groups : [];
+          h += `<div class="rt-grps">${gs.map((g) => `<div class="rt-grp"><span>지문 ${escapeHtml(String(g.p))}</span><b>${wresNum(g.correct)} / ${wresNum(g.total)}</b></div>`).join("")}</div>`;
+        } else if (k === "mc" && !res.revealed) {
+          h += `<div class="rt-chips">${items.map((it) => `<span class="rt-chip ${it.ok === true ? "o" : "x"}">${escapeHtml(String(it.n))} ${it.ok === true ? "✓" : "✗"}</span>`).join("")}</div>`;
+        } else {
+          h += rtResItemsHtml(res, ri, items, notes, wrong);
+        }
+        if (res.revealed) {
+          // 오답 정리 대상인데 문항 목록에 없는 번호(만일을 위해)
+          wrong.forEach((n, wi) => {
+            if (!items.some((it) => String(it.n) === n)) h += `<div class="rt-ri x"><div class="rt-ri-top"><b>${escapeHtml(n)}번</b></div>${rtNoteHtml(res, ri, wi, notes)}</div>`;
+          });
+          const done = wrong.filter((n) => notes[n] && notes[n].status !== "redo").length;
+          h += `<div class="rt-hint">정답·해설이 공개됐어요.${wrong.length ? ` 처음에 틀렸던 문항은 '오답 정리'를 써서 제출해 주세요. (오답 정리 ${done} / ${wrong.length})` : ""}</div>`;
+        } else {
+          h += `<div class="rt-hint">정답·해설은 선생님이 열어 줄 때 보여요. 통과 판정은 선생님이 해요.</div>`;
+        }
+        return h + `</div>`;
+      }
+      function rtResItemsHtml(res, ri, items, notes, wrong) {
+        const k = res.kind || res.subject;
+        const row = (it) => rtResItemHtml(res, ri, it, res.revealed ? wrong.indexOf(String(it.n)) : -1, notes);
+        // 단어(문항이 많음)·공개 전 해석·영작: 틀린(또는 오답 정리할) 문항만 펼치고 나머지는 접어 둔다
+        if (k === "word" || (!res.revealed && (k === "reading" || k === "writing"))) {
+          const focus = (it) => (res.revealed ? wrong.includes(String(it.n)) : it.ok !== true);
+          const a = items.filter(focus);
+          const b = items.filter((it) => !focus(it));
+          return (
+            (a.length ? a.map(row).join("") : `<div class="wres-good" style="margin-top:8px">${res.revealed ? "틀린 문항이 없어요 👍" : "모두 맞혔어요 👍"}</div>`) +
+            (b.length ? `<details class="wres-more"><summary>${res.revealed ? "나머지" : "맞은"} 문항 ${b.length}개 보기</summary>${b.map(row).join("")}</details>` : "")
+          );
+        }
+        let out = "";
+        if (k === "grammar") {
+          const list = items.slice().sort((x, y) => Number(x.n) - Number(y.n));
+          if (res.revealed) {
+            const ans = new Set(list.filter((it) => it.ans !== undefined && it.ans !== null).map((it) => String(it.n)));
+            (Array.isArray(res.passages) ? res.passages : []).forEach((p) => {
+              out += `<details class="rt-psg-d"><summary>지문 ${escapeHtml(String(p.id))} 보기</summary><div class="rt-psg">${rtText(p.text, {
+                spot: (n, x) => `<u class="rt-gu${ans.has(n) ? " ans" : ""}"><sup>${n}</sup>${x}</u>`,
+              })}</div></details>`;
+            });
+          } else if (!list.length) out += `<div class="rt-empty sm">고른 곳이 없어요.</div>`;
+          out += list.map(row).join("");
+          if (!res.revealed && Number(res.missed) > 0) out += `<div class="rt-miss">못 찾은 곳 ${wresNum(res.missed)}개</div>`;
+          return out;
+        }
+        let prevP = null;
+        items.forEach((it) => {
+          const p = it.p === null || it.p === undefined ? "" : String(it.p);
+          if (res.revealed && p && p !== prevP) {
+            const ps = (Array.isArray(res.passages) ? res.passages : []).find((x) => String(x.id) === p);
+            if (ps) out += `<details class="rt-psg-d"><summary>지문 ${escapeHtml(p)} 보기</summary><div class="rt-psg">${rtText(ps.text)}</div></details>`;
+          }
+          prevP = p;
+          out += row(it);
+        });
+        return out;
+      }
+      function rtAnsText(k, v) {
+        if (v === null || v === undefined || v === "" || (Array.isArray(v) && !v.length)) return '<span class="wres-blank">(빈칸)</span>';
+        if (Array.isArray(v)) return v.map((x) => (k === "mc" ? rtCircle(x) : escapeHtml(String(x)))).join(", ");
+        return rtText(String(v));
+      }
+      // 결과 문항 한 칸: ✓ / ✗ / 부분 점수 / 채점 중 · 문제 · 내 답 (+ 공개 뒤 정답 · 해설 · 오답 정리)
+      function rtResItemHtml(res, ri, it, wi, notes) {
+        const k = res.kind || res.subject;
+        const n = String(it.n);
+        const pend = it.ok === null || it.ok === undefined;
+        const part = !pend && it.ok !== true && Number(it.s) > 0;
+        let cls = it.ok === true ? "o" : pend || part ? "p" : "x";
+        let mk = it.ok === true ? "✓" : pend ? "채점 중" : part ? `${wresNum(it.s)}/${wresNum(it.pts)}점` : "✗";
+        const blank = '<span class="wres-blank">(빈칸)</span>';
+        let top;
+        let body = "";
+        if (k === "grammar") {
+          const w = it.u || it.q || rtSpotWord(res.passages, n); // u = 밑줄 글자(서버가 공개 전에도 줌)
+          const picked = it.mine !== null && it.mine !== undefined;
+          top = `<span><b>${escapeHtml(n)}번</b>${w ? ` <u>${escapeHtml(w)}</u>` : ""}</span>`;
+          if (picked) body += `<div class="wres-row"><span class="wres-k">고친 말</span><span>${String(it.mine).trim() ? escapeHtml(String(it.mine)) : blank}</span></div>`;
+          if (res.revealed) {
+            if (!picked) {
+              mk = "못 찾음";
+              cls = "x";
+            }
+            if (it.ans !== null && it.ans !== undefined) body += `<div class="wres-row"><span class="wres-k">정답</span><span>${escapeHtml(String(it.ans))}</span></div>`;
+            else if (picked) body += `<div class="wres-reason">여기는 틀린 곳이 아니에요.</div>`;
+          }
+        } else {
+          top = `<span class="rt-n">${escapeHtml(n)}</span>${k === "reading" ? "" : `<span>${k === "word" ? `<b>${rtText(it.q)}</b>` : rtText(it.q)}</span>`}`;
+          if (k === "reading") body += `<div class="wres-src">${rtText(it.q)}</div>`;
+          if (k === "word" && it.ex) body += `<div class="rt-ex" style="margin-left:0">${rtText(it.ex)}</div>`;
+          if (k === "mc" && res.revealed && Array.isArray(it.opts) && it.opts.length) {
+            const mine = (Array.isArray(it.mine) ? it.mine : []).map(Number);
+            const ans = (Array.isArray(it.ans) ? it.ans : []).map(Number);
+            body += `<ul class="rt-optlist">${it.opts
+              .map((o, i) => {
+                const a = ans.includes(i + 1), m = mine.includes(i + 1);
+                return `<li class="${a ? "a" : ""}${m ? " m" : ""}">${rtCircle(i + 1)} ${rtText(o)}${a ? ' <span class="rt-ok">정답</span>' : ""}${m && !a ? ' <span class="rt-x">내 답</span>' : ""}</li>`;
+              })
+              .join("")}</ul>`;
+          }
+          body += `<div class="wres-row"><span class="wres-k">내 답</span><span>${rtAnsText(k, it.mine)}</span></div>`;
+          if (res.revealed && it.ans !== null && it.ans !== undefined) body += `<div class="wres-row"><span class="wres-k">정답</span><span>${rtAnsText(k, it.ans)}</span></div>`;
+        }
+        if (res.revealed && it.exp) body += `<div class="wres-exp"><span class="wres-k">해설</span>${wresTxt(it.exp)}</div>`;
+        if (wi >= 0) body += rtNoteHtml(res, ri, wi, notes);
+        return `<div class="rt-ri ${cls}"><div class="rt-ri-top"><span class="rt-mk ${cls}">${mk}</span>${top}</div>${body}</div>`;
+      }
+      // 오답 정리 칸: 제출함(확인 기다림) / ✓ 확인(더 못 고침) / 다시 써 오기 + 선생님 메모(다시 제출)
+      function rtNoteHtml(res, ri, wi, notes) {
+        const n = String(res.wrong[wi]);
+        const nt = notes[n] || null;
+        const st = nt ? nt.status : "";
+        const label = st === "ok" ? "✓ 확인" : st === "redo" ? "다시 써 오기" : st === "submitted" ? "제출함 · 확인 기다림" : "작성 전";
+        let h = `<div class="rt-note-h">오답 정리 <span class="rt-note-st ${st || "todo"}">${label}</span></div>`;
+        if (st === "redo" && nt.ta_memo) h += `<div class="rt-note-memo"><span class="wres-k">선생님 메모</span>${wresTxt(nt.ta_memo)}</div>`;
+        if (st === "ok") return `<div class="rt-note">${h}<div class="rt-note-body">${wresTxt(nt.body)}</div></div>`;
+        const draft = _rtNotes[`${res.subject}:${n}`];
+        const val = draft !== undefined ? draft : nt ? nt.body || "" : "";
+        return `<div class="rt-note">${h}
+          <textarea id="rt-note-${ri}-${wi}" class="rt-note-in" maxlength="1000" rows="3" placeholder="왜 틀렸나 / 정답 근거를 써 주세요" oninput="rtNoteInput(${ri}, ${wi}, this)">${escapeHtml(val)}</textarea>
+          <div class="rt-note-foot"><span class="rt-note-msg" id="rt-note-msg-${ri}-${wi}"></span>
+            <button type="button" class="rt-note-btn" id="rt-note-btn-${ri}-${wi}" onclick="rtNoteSubmit(${ri}, ${wi})">${st ? "다시 제출" : "제출"}</button></div></div>`;
+      }
+      function rtNoteInput(ri, wi, el) {
+        const res = _rtState && _rtState.retest && (_rtState.retest.results || [])[ri];
+        if (res && Array.isArray(res.wrong)) _rtNotes[`${res.subject}:${res.wrong[wi]}`] = el.value;
+      }
+      async function rtNoteSubmit(ri, wi) {
+        const res = _rtState && _rtState.retest && (_rtState.retest.results || [])[ri];
+        const n = res && Array.isArray(res.wrong) ? res.wrong[wi] : undefined;
+        if (n === undefined) return;
+        const key = `${res.subject}:${n}`;
+        const el = document.getElementById(`rt-note-${ri}-${wi}`);
+        const msg = document.getElementById(`rt-note-msg-${ri}-${wi}`);
+        const btn = document.getElementById(`rt-note-btn-${ri}-${wi}`);
+        const body = (el ? el.value : _rtNotes[key] || "").trim();
+        if (!body) {
+          if (msg) msg.textContent = "내용을 써 주세요.";
+          return;
+        }
+        if (btn) btn.disabled = true;
+        if (msg) msg.textContent = "";
+        const r = await rtPost({ op: "note", attempt_id: res.attemptId, n: String(n), body });
+        if (r.stale) return;
+        if (r.status === 401) return rtExpire();
+        if (!r.ok || !r.data.now) {
+          if (btn) btn.disabled = false;
+          if (msg) msg.textContent = (r.data && r.data.message) || "제출하지 못했어요. 잠시 후 다시 해 주세요.";
+          return;
+        }
+        delete _rtNotes[key];
+        rtApply(r.data, r.seq);
+        const m2 = document.getElementById(`rt-note-msg-${ri}-${wi}`);
+        if (m2) {
+          m2.textContent = "제출했어요.";
+          m2.classList.add("ok");
+        }
+      }
+
+      // ── 시험 화면 (§10-1 5) ──
+      // 답은 _rtA.answers가 기준: word·reading·writing {n:글} · ox {n:'O'|'X'} · mc {n:[번호]} · grammar {spots:{번호:고친 말}} (§5)
+      // 입력이 1.5초 멈추거나 칸에서 나가면 save, 마감(서버 시각)되면 입력을 잠그고 못 보낸 답을 한 번 보낸다(서버는 마감 뒤 10초까지 받음).
+      function rtExamRender(box, at) {
+        const kind = at.kind || at.subject;
+        const items = Array.isArray(at.items) ? at.items : [];
+        const A = (_rtA = {
+          id: at.id,
+          kind,
+          label: rtLabel(at),
+          tryNo: Number(at.tryNo) || 1,
+          items,
+          passages: Array.isArray(at.passages) ? at.passages : [],
+          pick: Number(at.pick) || 0,
+          locked: new Set((Array.isArray(at.locked) ? at.locked : []).map(String).filter((n) => /^\d+$/.test(n))), // 밑줄 번호(숫자)만
+          answers: null,
+          deadline: at.deadline,
+          dirty: false,
+          saving: false,
+          again: false,
+          ended: "",
+          submitting: false,
+          saveT: null,
+          retryT: null,
+          hiddenAt: 0,
+          wmAt: "",
+        });
+        A.answers = rtInitAnswers(A, at);
+        if (kind === "grammar") {
+          A.spotP = {};
+          A.spotWord = {};
+          A.passages.forEach((p, pi) =>
+            String((p && p.text) || "").replace(/\{(\d+)\|([^{}]*)\}/g, (m, n, x) => {
+              A.spotP[n] = pi;
+              A.spotWord[n] = x;
+              return m;
+            }),
+          );
+          A.locked.forEach((n) => {
+            if (!(n in A.answers.spots)) A.answers.spots[n] = "";
+          });
+        }
+        const fix =
+          A.tryNo > 1
+            ? kind === "ox"
+              ? "선생님이 고칠 기회를 줬어요. 다 맞힌 지문은 잠겨 있고, 나머지 지문을 다시 풀어요."
+              : kind === "grammar"
+                ? "선생님이 고칠 기회를 줬어요. 맞힌 곳(✓)은 잠겨 있어요. 나머지를 다시 골라요."
+                : "선생님이 고칠 기회를 줬어요. ✗ 문항만 다시 써요. 맞힌 문항은 잠겨 있어요."
+            : "";
+        box.innerHTML = `<div class="card rt-exam" id="rt-exam">
+          <div class="rt-exam-head">
+            <div class="rt-exam-t"><b>${escapeHtml(A.label)}</b><span>${A.tryNo > 1 ? `고치기 · ${A.tryNo}번째 시도` : "온라인 재시험"}</span></div>
+            <div class="rt-left">남은 시간<b id="rt-left">--:--</b></div>
+          </div>
+          ${fix ? `<div class="rt-fixnote">${fix}</div>` : ""}
+          <div class="rt-end" id="rt-end" hidden></div>
+          <div class="rt-qwrap" id="rt-qwrap" oncopy="return rtGuard(event)" oncut="return rtGuard(event)" oncontextmenu="return rtGuard(event)" ondragstart="return rtGuard(event)" onselectstart="return rtGuard(event)">
+            <div id="rt-qs">${rtQsHtml()}</div>
+            <div class="rt-wm" id="rt-wm" aria-hidden="true"></div>
+            <div class="rt-cover" id="rt-cover" hidden><div class="rt-cover-box" id="rt-cover-box"></div></div>
+          </div>
+          <div class="rt-foot">
+            <div class="rt-save" id="rt-save">쓰는 답은 자동으로 저장돼요</div>
+            <button type="button" class="cb-submit" id="rt-submit" onclick="rtSubmit()">제출하기</button>
+          </div>
+        </div>`;
+        rtWatermark();
+        rtTickNow();
+        if (!document.hidden) rtTickStart();
+        const ex = document.getElementById("rt-exam");
+        if (_rtTabOn && ex && ex.getBoundingClientRect().top < 0) ex.scrollIntoView();
+      }
+      function rtInitAnswers(A, at) {
+        const src = at.answers && typeof at.answers === "object" ? at.answers : {};
+        if (A.kind === "grammar") {
+          const spots = {};
+          const s0 = src.spots && typeof src.spots === "object" ? src.spots : {};
+          Object.keys(s0).forEach((n) => {
+            if (/^\d+$/.test(n)) spots[n] = typeof s0[n] === "string" ? s0[n] : "";
+          });
+          return { spots };
+        }
+        const a = {};
+        A.items.forEach((it) => {
+          const n = String(it.n);
+          let v = src[n];
+          if ((v === undefined || v === null) && it.locked && it.mine !== null && it.mine !== undefined) v = it.mine;
+          if (A.kind === "mc") a[n] = Array.isArray(v) ? v.map(Number).filter((x) => x > 0) : [];
+          else if (A.kind === "ox") a[n] = v === "O" || v === "X" ? v : "";
+          else a[n] = typeof v === "string" ? v : "";
+        });
+        return a;
+      }
+      // 보낼 답(§5): ox 빈 답은 빼고(값은 O·X만), mc는 번호 배열, 글은 빈 글도 보낸다(지운 답이 남지 않게)
+      function rtPayload(A) {
+        if (A.kind === "grammar") return { spots: { ...A.answers.spots } };
+        const out = {};
+        Object.keys(A.answers).forEach((n) => {
+          const v = A.answers[n];
+          if (A.kind === "ox") {
+            if (v === "O" || v === "X") out[n] = v;
+          } else if (A.kind === "mc") out[n] = v.slice();
+          else out[n] = v;
+        });
+        return out;
+      }
+      function rtQsHtml() {
+        const A = _rtA;
+        if (A.kind === "ox") return rtOxHtml();
+        if (A.kind === "mc") return rtMcHtml();
+        if (A.kind === "grammar") return rtGrammarHtml();
+        let prevP = null;
+        const html = A.items
+          .map((it, i) => {
+            let pre = "";
+            const p = it.p === null || it.p === undefined ? "" : String(it.p);
+            if (p && p !== prevP) pre = rtPsgHtml(p);
+            prevP = p;
+            return pre + rtTextItemHtml(it, i);
+          })
+          .join("");
+        return html || `<div class="rt-empty">문항이 없어요.</div>`;
+      }
+      function rtPsgHtml(p) {
+        const ps = _rtA.passages.find((x) => String(x.id) === String(p));
+        return ps ? `<div class="rt-psg-h">지문 ${escapeHtml(String(p))}</div><div class="rt-psg">${rtText(ps.text)}</div>` : "";
+      }
+      const RT_LOCKED = `<div class="rt-lockmsg">✓ 맞았어요 · 잠김</div>`;
+      // 단어(한 줄) · 해석(여러 줄) · 영작(지문 + 문제 + 글칸)
+      function rtTextItemHtml(it, i) {
+        const k = _rtA.kind;
+        const n = String(it.n);
+        const v = _rtA.answers[n] || "";
+        const lock = !!it.locked;
+        const common = `id="rt-in-${i}" ${lock ? "disabled" : ""} autocomplete="off" autocapitalize="off" spellcheck="false" oninput="rtOnText(${i}, this)" onblur="rtFlush()"`;
+        if (k === "word")
+          return `<div class="rt-item word${lock ? " locked" : ""}"><div><div class="rt-q"><span class="rt-n">${escapeHtml(n)}</span><b class="rt-word">${rtText(it.q)}</b></div>${it.ex ? `<div class="rt-ex">${rtText(it.ex)}</div>` : ""}</div>
+            <input type="text" class="rt-in" ${common} value="${rtAttr(v)}" placeholder="${lock ? "" : "뜻을 쓰세요"}" aria-label="${rtAttr(n)}번 뜻" />${lock ? RT_LOCKED : ""}</div>`;
+        const q = k === "reading" ? `<div class="rt-q"><span class="rt-n">${escapeHtml(n)}</span></div><div class="rt-src">${rtText(it.q)}</div>` : `<div class="rt-q"><span class="rt-n">${escapeHtml(n)}</span><span>${rtText(it.q)}</span></div>`;
+        return `<div class="rt-item${lock ? " locked" : ""}">${q}<textarea class="rt-in" rows="${k === "reading" ? 3 : 2}" ${common} placeholder="${lock ? "" : k === "reading" ? "해석을 쓰세요" : "답을 쓰세요"}" aria-label="${rtAttr(n)}번 답">${escapeHtml(v)}</textarea>${lock ? RT_LOCKED : ""}</div>`;
+      }
+      // O/X: 지문별 묶음 — 지문 글 → 진술마다 O · X
+      function rtOxHtml() {
+        const A = _rtA;
+        const groups = [];
+        A.items.forEach((it, i) => {
+          const p = it.p === null || it.p === undefined ? "" : String(it.p);
+          let g = groups[groups.length - 1];
+          if (!g || g.p !== p) groups.push((g = { p, list: [] }));
+          g.list.push({ it, i });
+        });
+        return groups
+          .map((g) => {
+            const head = g.p ? `<div class="rt-psg-h">지문 ${escapeHtml(g.p)}</div>` : "";
+            if (g.list.every(({ it }) => it.locked)) return `<div class="rt-psg-grp">${head}<div class="rt-lockmsg">✓ 이 지문은 다 맞았어요</div></div>`;
+            const ps = A.passages.find((x) => String(x.id) === g.p);
+            return `<div class="rt-psg-grp">${head}${ps ? `<div class="rt-psg">${rtText(ps.text)}</div>` : ""}${g.list
+              .map(({ it, i }) => {
+                const v = A.answers[String(it.n)];
+                const b = (x) => `<button type="button" class="rt-ox${v === x ? " on" : ""}" data-i="${i}" data-v="${x}" ${it.locked ? "disabled" : ""} onclick="rtOx(${i}, '${x}')" aria-pressed="${v === x}">${x}</button>`;
+                return `<div class="rt-oxrow${it.locked ? " locked" : ""}"><div class="rt-q"><span class="rt-n">${escapeHtml(String(it.n))}</span><span>${rtText(it.q)}</span></div><div class="rt-oxbtns">${b("O")}${b("X")}</div></div>`;
+              })
+              .join("")}</div>`;
+          })
+          .join("");
+      }
+      // 객관식: 지문(같은 지문 문항은 한 번만) + 질문 + 보기 버튼. 정답 수를 모르므로 여러 개 고르기 허용(다시 누르면 해제)
+      function rtMcHtml() {
+        const A = _rtA;
+        let prevP = null;
+        return A.items
+          .map((it, i) => {
+            const p = it.p === null || it.p === undefined ? "" : String(it.p);
+            const pre = p && p !== prevP ? rtPsgHtml(p) : "";
+            prevP = p;
+            const v = A.answers[String(it.n)] || [];
+            const opts = (Array.isArray(it.opts) ? it.opts : [])
+              .map(
+                (o, k) =>
+                  `<button type="button" class="rt-opt${v.includes(k + 1) ? " on" : ""}" data-i="${i}" data-k="${k + 1}" ${it.locked ? "disabled" : ""} onclick="rtMc(${i}, ${k + 1})" aria-pressed="${v.includes(k + 1)}"><span class="rt-optn">${rtCircle(k + 1)}</span><span>${rtText(o)}</span></button>`,
+              )
+              .join("");
+            return `${pre}<div class="rt-item${it.locked ? " locked" : ""}"><div class="rt-q"><span class="rt-n">${escapeHtml(String(it.n))}</span><span>${rtText(it.q)}</span></div><div class="rt-opts">${opts}</div>${it.locked ? RT_LOCKED : ""}</div>`;
+          })
+          .join("");
+      }
+      // 어법: 지문의 {번호|글자}를 번호 달린 밑줄 버튼으로. 누르면 그 지문 아래 '고른 곳'에 번호 · 밑줄 글자 · 고친 말 칸. pick개까지.
+      // 잠긴 번호(앞 시도에서 맞힘)는 초록 ✓로 고정 — 고친 말은 보이고 못 바꾼다. (서버는 정답 번호가 드러나지 않게 items를 비워 보낸다)
+      function rtGrammarHtml() {
+        const A = _rtA;
+        return (
+          `<div class="rt-ghint" id="rt-ghint">${rtGHint()}</div>` +
+          A.passages
+            .map(
+              (p, pi) => `<div class="rt-psg-grp"><div class="rt-psg-h">지문 ${escapeHtml(String(p.id))}</div>
+              <div class="rt-psg">${rtText(p.text, { spot: (n, x) => rtSpotBtn(n, x) })}</div>
+              <div id="rt-picks-${pi}">${rtPicksHtml(pi)}</div></div>`,
+            )
+            .join("")
+        );
+      }
+      function rtSpotBtn(n, x) {
+        const A = _rtA;
+        const lock = A.locked.has(n);
+        const on = n in A.answers.spots;
+        return `<button type="button" class="rt-spot${lock ? " lock" : on ? " on" : ""}" data-n="${n}" ${lock ? "disabled" : ""} onclick="rtSpot('${n}')"><sup>${n}</sup>${x}${lock ? " ✓" : ""}</button>`;
+      }
+      function rtGHint(err) {
+        const A = _rtA;
+        const cnt = Object.keys(A.answers.spots).length;
+        return A.pick > 0
+          ? `틀린 곳 <b>${A.pick}</b>개를 찾아 밑줄을 누르고, 아래 칸에 고친 말을 쓰세요. <b>고른 곳 ${cnt} / ${A.pick}</b>${err ? `<span class="err">${escapeHtml(err)}</span>` : ""}`
+          : `틀린 곳을 찾아 밑줄을 누르고, 아래 칸에 고친 말을 쓰세요.${err ? `<span class="err">${escapeHtml(err)}</span>` : ""}`;
+      }
+      function rtPicksHtml(pi) {
+        const A = _rtA;
+        const ns = Object.keys(A.answers.spots)
+          .filter((n) => A.spotP[n] === pi)
+          .sort((a, b) => Number(a) - Number(b));
+        if (!ns.length) return `<div class="rt-picks-empty">이 지문에서 고른 곳이 없어요.</div>`;
+        return (
+          `<div class="rt-picks-h">이 지문에서 고른 곳</div>` +
+          ns
+            .map((n) => {
+              const lock = A.locked.has(n);
+              return `<div class="rt-pick${lock ? " locked" : ""}"><span class="rt-pick-n">${n}</span><span class="rt-pick-w">${escapeHtml(A.spotWord[n] || "")}</span><span class="rt-arrow">→</span>
+                <input type="text" class="rt-in sm" id="rt-fix-${n}" value="${rtAttr(A.answers.spots[n] || "")}" ${lock || A.ended ? "disabled" : ""} placeholder="고친 말" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="${n}번 고친 말" oninput="rtSpotFix('${n}', this)" onblur="rtFlush()" />
+                ${lock ? `<span class="rt-ok">✓</span>` : `<button type="button" class="rt-pick-x" ${A.ended ? "disabled" : ""} onclick="rtSpot('${n}')" aria-label="${n}번 빼기">✕</button>`}</div>`;
+            })
+            .join("")
+        );
+      }
+
+      // 입력 처리
+      function rtOnText(i, el) {
+        const A = _rtA;
+        const it = A && A.items[i];
+        if (!it || it.locked || A.ended) return;
+        A.answers[String(it.n)] = el.value;
+        rtQueueSave();
+      }
+      function rtOx(i, x) {
+        const A = _rtA;
+        const it = A && A.items[i];
+        if (!it || it.locked || A.ended) return;
+        A.answers[String(it.n)] = x;
+        document.querySelectorAll(`#rt-qs .rt-ox[data-i="${i}"]`).forEach((b) => {
+          b.classList.toggle("on", b.dataset.v === x);
+          b.setAttribute("aria-pressed", String(b.dataset.v === x));
+        });
+        rtQueueSave();
+      }
+      function rtMc(i, k) {
+        const A = _rtA;
+        const it = A && A.items[i];
+        if (!it || it.locked || A.ended) return;
+        const n = String(it.n);
+        const v = A.answers[n] || [];
+        A.answers[n] = (v.includes(k) ? v.filter((x) => x !== k) : v.concat(k)).sort((a, b) => a - b);
+        const b = document.querySelector(`#rt-qs .rt-opt[data-i="${i}"][data-k="${k}"]`);
+        if (b) {
+          b.classList.toggle("on", A.answers[n].includes(k));
+          b.setAttribute("aria-pressed", String(A.answers[n].includes(k)));
+        }
+        rtQueueSave();
+      }
+      function rtSpot(n) {
+        const A = _rtA;
+        if (!A || A.ended || A.locked.has(n)) return;
+        const sp = A.answers.spots;
+        if (n in sp) delete sp[n];
+        else {
+          if (A.pick > 0 && Object.keys(sp).length >= A.pick) {
+            const h = document.getElementById("rt-ghint");
+            if (h) h.innerHTML = rtGHint(`틀린 곳은 ${A.pick}개까지 고를 수 있어요. 고른 곳을 하나 빼고 골라 주세요.`);
+            return;
+          }
+          sp[n] = "";
+        }
+        document.querySelectorAll("#rt-qs .rt-spot").forEach((b) => {
+          if (!A.locked.has(b.dataset.n)) b.classList.toggle("on", b.dataset.n in sp);
+        });
+        const pi = A.spotP[n];
+        const el = pi === undefined ? null : document.getElementById(`rt-picks-${pi}`);
+        if (el) el.innerHTML = rtPicksHtml(pi);
+        const h = document.getElementById("rt-ghint");
+        if (h) h.innerHTML = rtGHint();
+        rtQueueSave();
+      }
+      function rtSpotFix(n, el) {
+        const A = _rtA;
+        if (!A || A.ended || A.locked.has(n) || !(n in A.answers.spots)) return;
+        A.answers.spots[n] = el.value;
+        rtQueueSave();
+      }
+      // 문제 칸만 복사·오른쪽 클릭·끌어 선택을 막는다(입력 칸은 그대로)
+      function rtGuard(e) {
+        let t = e.target;
+        if (t && t.nodeType === 3) t = t.parentElement;
+        if (t && t.closest && t.closest("input, textarea")) return true;
+        e.preventDefault();
+        return false;
+      }
+
+      // 자동 저장
+      function rtSaveLabel(text, cls) {
+        const el = document.getElementById("rt-save");
+        if (!el) return;
+        el.textContent = text;
+        el.className = `rt-save${cls ? " " + cls : ""}`;
+      }
+      function rtQueueSave() {
+        const A = _rtA;
+        if (!A || A.ended || A.submitting) return;
+        A.dirty = true;
+        rtSaveLabel("쓰는 중...", "");
+        clearTimeout(A.saveT);
+        A.saveT = setTimeout(rtSaveNow, 1500);
+      }
+      function rtFlush() {
+        const A = _rtA;
+        if (A && A.dirty && !A.ended && !A.submitting) rtSaveNow();
+      }
+      async function rtSaveNow(keepalive) {
+        const A = _rtA;
+        if (!A || !A.dirty || A.submitting) return;
+        if (A.saving) {
+          A.again = true;
+          return;
+        }
+        clearTimeout(A.saveT);
+        clearTimeout(A.retryT);
+        A.dirty = false;
+        A.saving = true;
+        rtSaveLabel("저장 중...", "");
+        const r = await rtPost({ op: "save", attempt_id: A.id, answers: rtPayload(A) }, keepalive === true);
+        A.saving = false;
+        if (r.stale || _rtA !== A) return;
+        if (r.ok) {
+          const t = r.data.saved_at ? Date.parse(r.data.saved_at) : NaN;
+          rtSaveLabel(`✓ 자동 저장됨 ${rtKst(isNaN(t) ? rtNow() : t).slice(11, 19)}`, "ok");
+        } else if (r.status === 401) {
+          return rtExpire();
+        } else if (r.status === 409 && r.data && r.data.error === "closed") {
+          // 마감됨(서버 기준) — 서버는 마지막으로 받은 답으로 채점한다
+          rtEndAttempt("closed");
+          return;
+        } else if (r.status >= 400 && r.status < 500 && r.data && r.data.message) {
+          // 요청이 거절됨(어법 too_many · 재시험지가 바뀜 no_subject 등) — 안내만 하고, 다음 입력 때 다시 보낸다
+          A.dirty = true;
+          rtSaveLabel(r.data.message, "err");
+          if (r.status !== 400) rtFetch();
+        } else {
+          A.dirty = true;
+          rtSaveLabel("저장하지 못했어요 — 곧 다시 저장해요", "err");
+          if (!A.ended || rtNow() < Date.parse(A.deadline) + 8000) A.retryT = setTimeout(rtSaveNow, 3000);
+        }
+        if (A.again) {
+          A.again = false;
+          if (A.dirty) rtSaveNow();
+        }
+      }
+      function rtUnanswered(A) {
+        if (A.kind === "grammar") {
+          const sp = A.answers.spots;
+          const cnt = Object.keys(sp).length;
+          const noFix = Object.keys(sp).filter((n) => !A.locked.has(n) && !String(sp[n]).trim()).length;
+          const out = [];
+          if (A.pick > 0 && cnt < A.pick) out.push(`틀린 곳을 ${A.pick - cnt}개 더 고를 수 있어요.`);
+          if (noFix) out.push(`고친 말을 안 쓴 곳이 ${noFix}개 있어요.`);
+          return out.join("\n");
+        }
+        const n = A.items.filter((it) => {
+          if (it.locked) return false;
+          const v = A.answers[String(it.n)];
+          return Array.isArray(v) ? !v.length : !String(v || "").trim();
+        }).length;
+        return n ? `아직 안 쓴 문항이 ${n}개 있어요.` : "";
+      }
+      async function rtSubmit() {
+        const A = _rtA;
+        if (!A || A.ended || A.submitting) return;
+        const left = rtUnanswered(A);
+        if (!confirm(`${A.label} 답을 제출할까요?${left ? `\n\n${left}` : ""}\n\n제출하면 더 고칠 수 없어요.`)) return;
+        if (_rtA !== A || A.ended || A.submitting) return;
+        A.submitting = true;
+        clearTimeout(A.saveT);
+        clearTimeout(A.retryT);
+        const btn = document.getElementById("rt-submit");
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = "제출하는 중...";
+        }
+        while (A.saving) await new Promise((ok) => setTimeout(ok, 100)); // 보내던 저장이 끝난 뒤에(순서가 뒤바뀌지 않게)
+        const r = await rtPost({ op: "submit", attempt_id: A.id, answers: rtPayload(A) });
+        if (r.stale || _rtA !== A) return;
+        A.submitting = false;
+        if (r.ok && r.data.now) {
+          A.dirty = false;
+          _rtMsg = { text: `${A.label} 답을 제출했어요. 결과는 아래 '재시험 결과'에 보여요.`, ok: true };
+          return rtApply(r.data, r.seq);
+        }
+        if (r.status === 401) return rtExpire();
+        if (r.status === 409 && r.data && r.data.error === "closed") {
+          rtEndAttempt("closed");
+          rtFetch();
+          return;
+        }
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = "제출하기";
+        }
+        rtSaveLabel((r.data && r.data.message) || "제출하지 못했어요. 잠시 후 다시 눌러 주세요.", "err");
+      }
+
+      // 남은 시간(서버 시각 기준, 1초마다) · 워터마크 시각(분이 바뀌면)
+      function rtTickStart() {
+        clearInterval(_rtTick);
+        _rtTick = setInterval(rtTickNow, 1000);
+      }
+      function rtTickNow() {
+        const A = _rtA;
+        if (!A) return;
+        const dl = Date.parse(A.deadline);
+        const left = dl - rtNow();
+        const el = document.getElementById("rt-left");
+        if (el) {
+          if (isNaN(left)) el.textContent = "--:--";
+          else {
+            const s = Math.max(0, Math.ceil(left / 1000));
+            el.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+            el.classList.toggle("warn", s <= 60);
+          }
+        }
+        if (!isNaN(left)) {
+          if (left <= 0 && !A.ended) rtEndAttempt("time");
+          else if (left > 0 && A.ended === "time") rtUnend(); // 마감 직후 선생님이 시간을 늘린 경우
+        }
+        if (rtKst(rtNow()).slice(5, 16) !== A.wmAt) rtWatermark();
+      }
+      function rtEndAttempt(why) {
+        const A = _rtA;
+        if (!A || A.ended) return;
+        A.ended = why;
+        clearTimeout(A.saveT);
+        document.querySelectorAll("#rt-qs input, #rt-qs textarea, #rt-qs button, #rt-submit").forEach((x) => (x.disabled = true));
+        const end = document.getElementById("rt-end");
+        if (end) {
+          end.hidden = false;
+          end.textContent = "시간이 끝났어요. 지금까지 쓴 답으로 채점해요 — 잠시 뒤 결과가 보여요.";
+        }
+        if (A.dirty && why === "time") rtSaveNow(); // 마감 뒤 10초 안에는 서버가 받아 준다
+        rtSchedule();
+      }
+      function rtUnend() {
+        const A = _rtA;
+        if (!A) return;
+        A.ended = "";
+        const qs = document.getElementById("rt-qs");
+        if (qs) qs.innerHTML = rtQsHtml();
+        const btn = document.getElementById("rt-submit");
+        if (btn) btn.disabled = false;
+        const end = document.getElementById("rt-end");
+        if (end) end.hidden = true;
+      }
+      // 폴링으로 같은 시도를 다시 받았을 때 — 답은 화면 것이 기준, 마감 시각만 맞춘다(시간 연장)
+      function rtExamUpdate(at) {
+        const A = _rtA;
+        if (!A) return;
+        if (at.deadline && at.deadline !== A.deadline) {
+          A.deadline = at.deadline;
+          rtTickNow();
+        }
+      }
+      // 시험 화면을 떠날 때(제출 · 마감 · 닫힘 · 로그아웃): 시계와 저장 타이머를 멈추고, 못 보낸 답이 있으면 한 번 보낸다(마감 뒤면 서버가 거절)
+      function rtExamLeave(hard) {
+        const A = _rtA;
+        clearInterval(_rtTick);
+        _rtTick = null;
+        if (!A) return;
+        clearTimeout(A.saveT);
+        clearTimeout(A.retryT);
+        if (!hard && A.dirty && !A.submitting) rtPost({ op: "save", attempt_id: A.id, answers: rtPayload(A) });
+        _rtA = null;
+        if (_rtView.startsWith("exam:")) _rtView = "";
+      }
+      // 워터마크: 학생 이름 · 시각을 문제 칸 전체에 대각선으로 되풀이(누르기는 그대로 통과)
+      // SVG 그림 속 글자라 CSS 변수를 못 써서 색은 --navy(15,31,61)를 옅게 직접 적는다
+      function rtWatermark() {
+        const A = _rtA;
+        const el = document.getElementById("rt-wm");
+        if (!A || !el) return;
+        const at = rtKst(rtNow());
+        A.wmAt = at.slice(5, 16);
+        const t = `${(currentStudent && currentStudent.name) || ""} · ${at.slice(5, 7)}/${at.slice(8, 10)} ${at.slice(11, 16)}`.replace(
+          /[&<>"']/g,
+          (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
+        );
+        const txt = (x, y) => `<text x="${x}" y="${y}" text-anchor="middle" transform="rotate(-28 ${x} ${y})" font-family="Noto Sans KR, sans-serif" font-size="14" font-weight="700" fill="rgba(15,31,61,0.11)">${t}</text>`;
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="260" height="200">${txt(65, 50)}${txt(195, 150)}</svg>`;
+        el.style.backgroundImage = `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}")`;
+      }
+      // 다른 앱·탭으로 나가면 문제를 가리고, 돌아오면 머문 초를 선생님 화면에 남긴다(이탈 기록)
+      function rtCover(mode) {
+        const c = document.getElementById("rt-cover");
+        const box = document.getElementById("rt-cover-box");
+        if (!c || !box) return;
+        if (mode === "hide") {
+          box.innerHTML = `<b>문제를 가렸어요</b>`;
+          c.hidden = false;
+        } else if (mode === "back") {
+          box.innerHTML = `<b>다른 화면으로 나갔다 온 것이 선생님 화면에 기록돼요.</b><span>시험 중에는 이 화면을 벗어나지 말아 주세요.</span>
+            <button type="button" class="cb-submit" onclick="rtCover('off')">확인하고 계속 풀기</button>`;
+          c.hidden = false;
+        } else {
+          c.hidden = true;
+          box.innerHTML = "";
+        }
+      }
+      document.addEventListener("visibilitychange", () => {
+        if (!currentStudent) return;
+        const A = _rtA;
+        if (document.hidden) {
+          clearTimeout(_rtPollT);
+          _rtPollT = null;
+          clearInterval(_rtTick);
+          _rtTick = null;
+          if (A && !A.ended && !A.submitting) {
+            A.hiddenAt = Date.now();
+            rtCover("hide");
+            if (A.dirty) rtSaveNow(true); // 앱을 닫아 버려도 답이 남게(keepalive)
+          }
+          return;
+        }
+        if (A) {
+          rtTickStart();
+          rtTickNow();
+          if (A.hiddenAt) {
+            const sec = Math.max(1, Math.round((Date.now() - A.hiddenAt) / 1000));
+            A.hiddenAt = 0;
+            rtPost({ op: "leave", attempt_id: A.id, sec });
+            rtCover("back");
+          }
+        }
+        if (_rtAvail && !_rtExpired) rtFetch();
+      });
+      window.addEventListener("pagehide", () => {
+        if (_rtA && _rtA.dirty && !_rtA.submitting) rtSaveNow(true);
+      });
+
       function switchTab(tabName) {
         const tabNav = document.getElementById("tab-nav");
         const buttons = tabNav.querySelectorAll(".tab-btn");
-        buttons.forEach((btn, i) => {
-          btn.classList.toggle("active", (i === 0 && tabName === "scores") || (i === 1 && tabName === "vocab") || (i === 2 && tabName === "passage") || (i === 3 && tabName === "grammar"));
+        // 버튼마다 data-tab으로 맞춘다 (2026-12 — '재시험' 탭이 두 번째에 들어가 순서 번호로 맞추던 방식을 바꿈)
+        buttons.forEach((btn) => {
+          btn.classList.toggle("active", btn.dataset.tab === tabName);
         });
+
+        // 점수 확인 ↔ 재시험(온라인 클리닉)은 같은 페이지 안에서 바꾼다
+        if (tabName === "scores" || tabName === "retest") rtShowTab(tabName === "retest");
 
         if (tabName === "vocab" || tabName === "passage" || tabName === "grammar") {
           // 단어·지문·어법 사이트는 같은 도메인의 독립 페이지로 연다. 세션 쿠키가 있어서 다시 로그인하지 않는다
@@ -2231,6 +3637,7 @@
         document.getElementById("mock-score-section").innerHTML = "";
         document.getElementById("clinic-book-card").style.display = "none";
         clinicState = null;
+        rtStop(); // 재시험 탭 폴링·시계·자동 저장을 멈추고 비운다 (온라인 클리닉, 2026-12)
         document.getElementById("input-name").value = "";
         document.getElementById("input-pin").value = "";
         document.getElementById("error-msg").classList.remove("show");

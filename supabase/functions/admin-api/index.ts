@@ -26,6 +26,9 @@
 // v23 (2026-11-30): 보관함 정리 — ① 주차 문제지를 학생 파일마다 붙이지 않고 주차에 한 번만 w{주차id}/paper.pdf 로 둔다
 //     (경로 허용, list 결과에 papers, 주차 폴더 remove 때 함께 삭제) ② 용량 집계 rpc/report_storage_usage(POST) 허용.
 //     스키마: supabase/report-storage-cleanup.sql
+// v24 (2026-12-13, 아직 배포 전): 온라인 클리닉(재시험) — retest_papers · online_clinic_requests · retest_attempts ·
+//     retest_presence · wrong_notes 허용 목록 추가. 스키마: supabase/online-clinic.sql. 재시험지 저장 · 신청 승인/거절 ·
+//     결과 · 오답 정리 확인은 이 함수로, 진행판 조작(열기·닫기·연장·고칠 기회·공개·채점)은 함수 clinic-retest가 한다.
 
 const SUPABASE_URL = Deno.env.get("SB_URL")!;
 const SERVICE_ROLE = Deno.env.get("SB_SERVICE_ROLE")!;
@@ -46,6 +49,8 @@ const ALLOWED_TABLES = new Set([
   "week_results",
   // 문제지·답지 문항 목록 (v22, 스키마: supabase/week-papers.sql)
   "week_papers",
+  // 온라인 클리닉 — 재시험지 · 온라인 신청 · 재시험 시도 · 대기실 입장 · 오답 정리 (v24, 스키마: supabase/online-clinic.sql)
+  "retest_papers", "online_clinic_requests", "retest_attempts", "retest_presence", "wrong_notes",
 ]);
 // 읽기만 허용하는 표
 const READ_ONLY_TABLES = new Set(["data_history"]);

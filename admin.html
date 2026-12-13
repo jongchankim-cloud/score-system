@@ -270,6 +270,130 @@
   .cb-tpl-vars button { border:1px solid var(--border); background:var(--white); border-radius:10px; padding:1px 8px; margin:0 2px; font-size:11.5px; color:var(--navy); cursor:pointer; }
   @media (max-width:720px) { .cb-tpl { grid-template-columns:1fr; } }
   .cb-add select, .cb-add input { padding:6px 8px; border:1.5px solid var(--border); border-radius:6px; font-size:12.5px; font-family:'Noto Sans KR',sans-serif; color:var(--navy); background:var(--white); outline:none; }
+  /* 온라인 클리닉 탭 (재시험, 2026-12) — 칸 다섯 개(①②③④ 두 줄, ⑤ 한 줄). 색은 기존 변수, 연한 배경 몇 개만 */
+  #tab-online-clinic { max-width:1440px; }
+  .oc-intro { font-size:12.5px; color:var(--gray); line-height:1.7; margin:0 0 12px; }
+  .oc-grid2 { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px; align-items:start; margin-bottom:16px; }
+  .oc-grid2 > .section-card { margin-bottom:0; }
+  @media (max-width:1100px) { .oc-grid2 { grid-template-columns:minmax(0,1fr); } }
+  .oc-num { display:inline-flex; align-items:center; justify-content:center; width:20px; height:20px; border-radius:50%; background:var(--navy); color:var(--white); font-size:11px; margin-right:7px; vertical-align:1px; }
+  .oc-head-note { font-size:11.5px; font-weight:400; color:var(--gray); margin-left:4px; }
+  .oc-head-btns { display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end; }
+  .oc-h5-note { font-weight:400; color:var(--gray); font-size:11.5px; }
+  .oc-muted { color:var(--gray); font-size:12.5px; }
+  .oc-sub { font-size:11.5px; color:var(--gray); line-height:1.5; }
+  .oc-foot { font-size:11.5px; color:var(--gray); line-height:1.7; margin:10px 0 0; }
+  .oc-err { font-size:12.5px; color:var(--red); }
+  .oc-ok { color:var(--green); font-weight:700; }
+  .oc-bad { color:var(--red); font-weight:700; }
+  .oc-pend { color:var(--orange); font-weight:700; }
+  .oc-notready { font-size:12.5px; color:var(--navy); background:var(--cream); border:1px dashed var(--border); border-radius:8px; padding:10px 12px; line-height:1.6; }
+  .oc-scroll { overflow-x:auto; }
+  .oc-srow .oc-grades { display:inline-flex; gap:8px; flex-wrap:wrap; margin-right:4px; }
+  .oc-srow .oc-grades label { display:inline-flex; align-items:center; gap:3px; cursor:pointer; }
+  /* 받는 사람 고르기는 .form-group 밖에 둔다 — .form-group input { width:100% }이 라디오 칸을 늘려 글자가 세로로 찌그러진다 */
+  .oc-field { flex:1; min-width:200px; }
+  .oc-field-lab { font-size:11px; color:var(--gray); font-weight:500; margin-bottom:5px; letter-spacing:0.5px; }
+  .oc-radios { display:flex; gap:14px; flex-wrap:wrap; font-size:13px; color:var(--navy); padding:8px 0; }
+  .oc-radios label, .oc-enable { display:flex; align-items:center; gap:5px; cursor:pointer; }
+  .oc-enable { font-size:13px; font-weight:600; color:var(--navy); flex-wrap:wrap; }
+  .oc-enable small { font-weight:400; color:var(--gray); font-size:11.5px; }
+  .oc-save-row { display:flex; align-items:center; gap:10px; margin-top:10px; }
+  .oc-status { font-size:12px; font-weight:600; color:var(--gray); }
+  .oc-live { display:flex; align-items:center; gap:10px; flex-wrap:wrap; background:var(--cream); border:1px solid var(--border); border-radius:10px; padding:10px 12px; margin-top:14px; font-size:13px; color:var(--navy); }
+  .oc-live select { padding:6px 8px; border:1.5px solid var(--border); border-radius:6px; font-size:12.5px; font-family:inherit; color:var(--navy); background:var(--white); max-width:100%; }
+  .oc-live.on { background:var(--green-light); border-color:#bfe8cf; }
+  .oc-live-text { flex:1; min-width:200px; line-height:1.6; }
+  .oc-live-text span { color:var(--gray); font-size:12px; }
+  .oc-dot { display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--green); margin-right:6px; animation:oc-blink 1.4s ease-in-out infinite; }
+  @keyframes oc-blink { 50% { opacity:.35; } }
+  .oc-table td, .oc-board-table td, .oc-det-table td, .oc-mini-table td { font-size:12.5px; vertical-align:top; padding:8px; }
+  .oc-table th, .oc-board-table th, .oc-det-table th, .oc-mini-table th { padding:6px 8px; white-space:nowrap; }
+  .oc-reason { max-width:240px; white-space:pre-wrap; word-break:break-all; }
+  .oc-actions { white-space:nowrap; }
+  .oc-actions .btn { margin:0 4px 4px 0; }
+  .oc-tag { display:inline-block; padding:2px 8px; border-radius:10px; font-size:11px; font-weight:700; background:var(--light-gray); color:var(--gray); white-space:nowrap; }
+  .oc-tag.pend { background:var(--orange-light); color:var(--orange); }
+  .oc-tag.ok { background:var(--green-light); color:var(--green); }
+  .oc-tag.bad { background:var(--red-light); color:var(--red); }
+  .btn.oc-btn-ok { background:var(--green-light); color:var(--green); border:1px solid #bfe8cf; }
+  .btn.oc-btn-ok:hover { background:#d8f3e3; }
+  .btn:disabled.oc-btn-ok, #tab-online-clinic .btn:disabled { opacity:.45; cursor:not-allowed; }
+  .oc-link-btn { border:none; background:none; color:var(--gray); font-size:11.5px; text-decoration:underline; cursor:pointer; font-family:inherit; padding:0 2px; }
+  .oc-reject { display:flex; align-items:center; gap:6px; flex-wrap:wrap; font-size:12px; color:var(--navy); background:var(--red-light); border-radius:8px; padding:8px 10px; margin-top:6px; }
+  .oc-reject input { flex:1; min-width:200px; padding:6px 8px; border:1.5px solid var(--border); border-radius:6px; font-size:12.5px; font-family:inherit; }
+  .data-table tr.oc-reject-row:hover td { background:transparent; }
+  .oc-row { display:flex; align-items:center; gap:6px 12px; flex-wrap:wrap; font-size:12.5px; color:var(--navy); margin-bottom:10px; }
+  .oc-lab { font-size:11px; color:var(--gray); font-weight:500; }
+  .oc-cls { display:inline-flex; align-items:center; gap:4px; border:1.5px solid var(--border); border-radius:8px; padding:4px 9px; cursor:pointer; background:var(--white); }
+  .oc-cls.me { border-color:var(--gold); }
+  .oc-cls small { color:var(--gray); font-size:11px; }
+  .oc-own { font-size:12.5px; color:var(--navy); background:var(--cream); border-radius:8px; padding:8px 10px; margin-bottom:10px; line-height:1.7; }
+  .oc-own-btns { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
+  .oc-paper-text { min-height:120px; font-family:ui-monospace, Menlo, Consolas, 'Noto Sans KR', monospace; font-size:12px; }
+  .oc-paper-title { font-size:13px; color:var(--navy); margin:12px 0 6px; }
+  .oc-errs { border:1.5px solid var(--red); background:var(--red-light); border-radius:8px; padding:8px 12px; font-size:12.5px; color:var(--red); margin:10px 0; line-height:1.6; }
+  .oc-errs ul { margin:4px 0 0; padding-left:18px; }
+  .oc-warn { border:1px solid #f6d5b0; background:var(--orange-light); color:#a85b12; border-radius:8px; padding:5px 10px; font-size:12px; margin:6px 0 0; line-height:1.5; }
+  .oc-paper-table td, .oc-paper-table th { font-size:12px; text-align:center; vertical-align:middle; padding:7px 6px; }
+  .oc-paper-table td.oc-rowname { text-align:left; color:var(--gray); white-space:nowrap; }
+  .oc-brief { text-align:left; font-size:11px; color:var(--navy); max-width:200px; line-height:1.5; word-break:break-all; }
+  .oc-link-chip { border:1.5px solid var(--border); background:var(--white); color:var(--gray); border-radius:12px; padding:2px 9px; font-size:11.5px; cursor:pointer; margin:2px; font-family:inherit; }
+  .oc-link-chip.on { background:var(--light-gray); color:var(--navy); border-color:#cfc8bd; font-weight:700; }
+  .oc-link-chip.on.pick { background:#fff4d6; border-color:var(--gold); color:#8a6420; }
+  .oc-small-inp { width:60px; padding:5px 6px; border:1.5px solid var(--border); border-radius:6px; font-size:12.5px; text-align:center; font-family:inherit; color:var(--navy); }
+  .oc-all { margin:8px 0; font-size:12px; color:var(--navy); }
+  .oc-all summary { cursor:pointer; color:var(--navy); font-weight:600; }
+  .oc-all-sub { border-top:1px dashed var(--border); padding:6px 0; }
+  .oc-all-p { white-space:pre-wrap; background:var(--cream); border-radius:6px; padding:6px 8px; margin:4px 0; line-height:1.6; }
+  .oc-all-items { margin:4px 0 0; padding-left:20px; line-height:1.6; }
+  .oc-board-head { font-size:13px; color:var(--navy); margin-bottom:10px; display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+  .oc-board-head.on { background:var(--green-light); border-radius:8px; padding:7px 10px; }
+  .oc-st { white-space:nowrap; }
+  .oc-pres { font-size:11.5px; font-weight:600; margin-top:2px; }
+  .oc-pres.in { color:var(--green); }
+  .oc-pres.lost { color:var(--orange); }
+  .oc-pres.out { color:var(--gray); font-weight:400; }
+  .oc-fails { margin-bottom:4px; }
+  .oc-fail { display:inline-block; background:var(--red-light); color:var(--red); border:1px solid #f5c6c2; border-radius:4px; padding:0 5px; font-size:11px; font-weight:600; margin:1px 4px 1px 0; }
+  .oc-subj { display:inline-block; border:1px solid var(--border); border-radius:8px; padding:6px 8px; margin:4px 6px 0 0; font-size:12px; vertical-align:top; background:var(--white); color:var(--navy); }
+  .oc-subj.open { border-color:#f6d5b0; background:var(--orange-light); }
+  .oc-subj.done { border-color:#bfe8cf; background:var(--green-light); }
+  .oc-subj .oc-meta { color:var(--gray); font-size:11px; margin:2px 0 4px; }
+  .oc-btns { display:flex; gap:4px; flex-wrap:wrap; }
+  .oc-subj .btn, .oc-btns .btn { padding:4px 8px; font-size:11.5px; }
+  .oc-remain { font-weight:700; color:var(--orange); font-variant-numeric:tabular-nums; }
+  .oc-res { display:grid; grid-template-columns:minmax(0,0.9fr) minmax(0,1.5fr); gap:0; }
+  .oc-res-list { border-right:1px solid var(--border); padding-right:14px; max-height:720px; overflow-y:auto; }
+  .oc-res-detail { padding-left:16px; min-width:0; }
+  @media (max-width:1000px) { .oc-res { grid-template-columns:minmax(0,1fr); } .oc-res-list { border-right:none; padding-right:0; max-height:none; } .oc-res-detail { padding-left:0; border-top:1px solid var(--border); padding-top:12px; margin-top:8px; } }
+  .oc-res-st { padding:10px 0; border-bottom:1px solid var(--light-gray); font-size:13px; color:var(--navy); }
+  .oc-chip { border:1.5px solid var(--border); background:var(--light-gray); color:var(--navy); border-radius:8px; padding:3px 10px; font-size:12px; font-weight:600; margin:5px 5px 0 0; cursor:pointer; font-family:inherit; display:inline-block; }
+  .oc-chip small { font-weight:400; font-size:10.5px; }
+  .oc-chip.pass { background:var(--green-light); color:var(--green); border-color:#bfe8cf; }
+  .oc-chip.fail { background:var(--red-light); color:var(--red); border-color:#f5c6c2; }
+  .oc-chip.pend, .oc-chip.open { background:var(--orange-light); color:var(--orange); border-color:#f6d5b0; }
+  .oc-chip.note { background:#eef3ff; color:#2b4c9a; border-color:#cdd9f5; }
+  .oc-chip.idle { background:var(--cream); color:var(--gray); cursor:default; font-weight:500; }
+  .oc-chip.sel { box-shadow:0 0 0 2px var(--navy); }
+  .oc-det-head { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap; margin-bottom:8px; }
+  .oc-det-title { font-size:15px; font-weight:700; color:var(--navy); margin:0 0 2px; }
+  .oc-det-table tr.chg td { background:#fff8db; }
+  .data-table.oc-det-table tr.chg:hover td { background:#fff2c2; }
+  .oc-det-table tr.oc-extra td { color:var(--gray); }
+  .oc-q { max-width:220px; word-break:break-word; }
+  .oc-gcell { white-space:nowrap; }
+  .oc-grade-inp { width:56px; padding:4px 5px; border:1.5px solid var(--border); border-radius:6px; font-size:12.5px; text-align:center; font-family:inherit; color:var(--navy); }
+  .oc-by { font-size:10.5px; color:var(--gray); margin-left:3px; white-space:normal; }
+  .oc-notes { border-top:1px solid var(--border); margin-top:12px; padding-top:10px; }
+  .oc-notes h5 { font-size:13px; color:var(--navy); margin:0 0 6px; }
+  .oc-notes h5 small { font-weight:400; color:var(--gray); font-size:11.5px; margin-left:4px; }
+  .oc-note { border:1px solid var(--border); border-radius:8px; padding:8px 10px; margin:6px 0; font-size:12.5px; color:var(--navy); }
+  .oc-note-head { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+  .oc-note-btns { margin-left:auto; display:flex; gap:4px; }
+  .oc-note-btns .btn { padding:3px 8px; font-size:11.5px; }
+  .oc-note-body { white-space:pre-wrap; margin:6px 0 2px; line-height:1.6; word-break:break-word; }
+  .oc-grade-att { margin:10px 0; font-size:12.5px; color:var(--navy); }
   .score-headcount { display:inline-block; margin-left:8px; padding:2px 10px; border-radius:12px; background:var(--light-gray); color:var(--navy); font-size:12px; font-weight:600; vertical-align:middle; }
   /* 다른 반 학생 점수 입력 창 */
   .guest-results { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px; }
@@ -533,6 +657,7 @@
     <button class="tab-btn active" onclick="switchTab('tab-score')">점수 입력</button>
     <button class="tab-btn" onclick="switchTab('tab-score-sms')">성적 문자 발송</button>
     <button class="tab-btn" onclick="switchTab('tab-clinic-schedule')">클리닉 배정표</button>
+    <button class="tab-btn" onclick="switchTab('tab-online-clinic')">온라인 클리닉</button>
     <button class="tab-btn" onclick="switchTab('tab-history')">변경 이력</button>
     <button class="tab-btn" onclick="switchTab('tab-mock')">모의고사</button>
     <button class="tab-btn" onclick="switchTab('tab-week')">주차 관리</button>
@@ -1135,6 +1260,56 @@
     </div>
   </div>
 
+  <!-- 탭: 온라인 클리닉 (재시험, 2026-12) — docs/online-clinic-plan.md · _workspace/00_spec.md 7장. 탭을 열 때 불러온다(첫 로딩에 요청 없음) -->
+  <div id="tab-online-clinic" class="tab-content">
+    <p class="oc-intro">일정과 신청 승인, 재시험지·커트·제한 시간, 진행판, 채점, 학생별 결과를 한 탭에서 다뤄요. 재시험 과목은 학생마다 이미 정해져 있고(본시 커트 미달 · 통과 체크 전), 과목별로 따로 열고 닫아요.</p>
+    <div class="oc-grid2">
+      <div class="section-card">
+        <div class="section-head"><h3><span class="oc-num">1</span>일정 · 시작</h3><span class="oc-head-note">요일·시간은 언제든 추가·변경·삭제</span></div>
+        <div class="section-body" id="oc-settings"><p class="oc-muted">탭을 열면 불러와요.</p></div>
+      </div>
+      <div class="section-card">
+        <div class="section-head"><h3><span class="oc-num">2</span>온라인 신청 <span id="oc-req-count" class="oc-head-note"></span></h3><button class="btn btn-sm btn-light" onclick="ocLoadRequests()">새로고침</button></div>
+        <div class="section-body">
+          <div id="oc-requests"><p class="oc-muted">탭을 열면 불러와요.</p></div>
+          <p class="oc-foot">승인·거절하면 보낼 문자와 받는 번호를 먼저 보여 줘요(알림톡 준비 전엔 문자). 거절할 땐 한 줄 안내를 적을 수 있고, 학생 화면은 오프라인 시간 고르기로 다시 열려요.</p>
+        </div>
+      </div>
+      <div class="section-card">
+        <div class="section-head"><h3><span class="oc-num">3</span>재시험지 · 본시 항목 연결 · 커트 · 제한 시간</h3><span class="oc-head-note">반별로 올리고, 같은 시험지 반은 함께</span></div>
+        <div class="section-body">
+          <div class="form-row">
+            <div class="form-group"><label>반 선택</label><select id="oc-paper-class" onchange="ocLoadPaperWeeks()"><option value="">반을 선택하세요</option></select></div>
+            <div class="form-group"><label>주차 선택</label><select id="oc-paper-week" onchange="ocLoadPaper()"><option value="">주차를 선택하세요</option></select></div>
+          </div>
+          <div id="oc-paper"><p class="oc-muted">반과 주차를 고르면 그 주차 재시험지를 올리거나 볼 수 있어요.</p></div>
+        </div>
+      </div>
+      <div class="section-card">
+        <div class="section-head"><h3><span class="oc-num">4</span>진행판</h3><div class="oc-head-btns"><button class="btn btn-sm btn-light" onclick="ocExportGrades('board')">📄 채점 글 받기 (txt)</button><button class="btn btn-sm btn-light" onclick="ocOpenGradePaste()">📥 채점 결과 붙여 넣기</button></div></div>
+        <div class="section-body">
+          <div id="oc-board"><p class="oc-muted">탭을 열면 불러와요.</p></div>
+          <div id="oc-grade-box" style="display:none"></div>
+        </div>
+      </div>
+    </div>
+    <div class="section-card">
+      <div class="section-head"><h3><span class="oc-num">5</span>학생별 재시험 결과 <span class="oc-head-note">이름 옆 과목을 눌러서 보기</span></h3>
+        <div class="oc-head-btns"><button class="btn btn-sm btn-light" onclick="ocExportGrades('results')">📄 채점 글 받기 (이 목록)</button><button class="btn btn-sm btn-light" onclick="ocOpenGradePaste()">📥 채점 결과 붙여 넣기</button><button class="btn btn-sm btn-light" onclick="ocLoadResults()">새로고침</button></div></div>
+      <div class="section-body">
+        <div class="form-row">
+          <div class="form-group" style="max-width:180px"><label>기간</label><select id="oc-res-period" onchange="ocLoadResults()"><option value="21">최근 3주</option><option value="42">최근 6주</option><option value="91">최근 3달</option><option value="0">전체</option></select></div>
+          <div class="form-group" style="max-width:240px"><label>반</label><select id="oc-res-class-filter" onchange="ocRenderResults()"><option value="">전체 반</option></select></div>
+        </div>
+        <div class="oc-res">
+          <div class="oc-res-list" id="oc-res-list"><p class="oc-muted">탭을 열면 불러와요.</p></div>
+          <div class="oc-res-detail" id="oc-res-detail"><p class="oc-muted">왼쪽에서 과목을 누르면 문항별 답·정답·채점을 봐요.</p></div>
+        </div>
+        <p class="oc-foot">✓ = 연결된 본시 항목을 조교가 모두 '재시험 통과'로 체크한 과목 · ✗ = 재시험 커트 미달. 같은 기록이 학생 관리 → 학생 상세 화면에도 쌓여요.</p>
+      </div>
+    </div>
+  </div>
+
   <!-- 탭13: 변경 이력 · 되돌리기 -->
   <div id="tab-history" class="tab-content">
     <div class="section-card">
@@ -1419,7 +1594,7 @@ async function adminLogin() {
 }
 
 let classes = [];
-const CLASS_SELECT_IDS = ['score-class','week-list-class','new-class','student-list-class','mock-score-class','mock-list-class','score-sms-class','history-class','withdrawn-class'];
+const CLASS_SELECT_IDS = ['score-class','week-list-class','new-class','student-list-class','mock-score-class','mock-list-class','score-sms-class','history-class','withdrawn-class','oc-paper-class'];
 
 // 한글 입력 중(마지막 글자가 '조합 중')인 칸에서 멀리 떨어진 다른 칸을 누르면, 크롬이 그 글자를 확정하면서
 // 화면을 조합 중이던 칸(검색칸·과제 내용 칸 등 맨 위)으로 끌어올린다. 점수 칸을 누르려는 순간 위로 튀던 원인(2026-11).
@@ -1473,6 +1648,8 @@ function switchTab(tabId) {
   if (tabId === 'tab-memo') loadMemos();
   if (tabId === 'tab-clinic-schedule') loadClinicSchedule(false);
   if (tabId === 'tab-student') refreshWithdrawnCard();
+  // 온라인 클리닉: 열 때 불러오고, 떠나면 진행판 3초 갱신을 멈춘다
+  if (tabId === 'tab-online-clinic') ocOnTabOpen(); else ocStopPolling();
 }
 
 // ── 주차 관리
@@ -5228,6 +5405,1916 @@ async function loadClinicSchedule(force = true) {
   // 여기까지 와야 화면이 온전하다. 중간에 실패하면 캐시로 잡지 않고 다음 진입에서 다시 받는다.
   // 조회 도중 저장이 있었으면 이 화면은 저장 전 데이터라 캐시로 잡지 않는다.
   if (gen === _clinicInvalidations) _clinicLoadedAt = Date.now();
+}
+
+// ── 온라인 클리닉 (재시험, 2026-12) ─────────────────────────────
+// 계획: docs/online-clinic-plan.md · 서버·admin·index 공통 계약: _workspace/00_spec.md (2·3·6-3·7·8·9장 — 이름·모양을 바꾸지 말 것).
+// 다섯 칸: ① 일정·시작(app_settings onlineClinic.v1 / onlineClinic.live) ② 온라인 신청 승인·거절(online_clinic_requests + 문자)
+//   ③ 재시험지·본시 항목 연결·커트·제한 시간(retest_papers, 반 주차마다 한 행) ④ 진행판(clinic-retest board, 3초마다) ⑤ 학생별 결과·오답 정리.
+// 탭을 열 때 처음 불러온다(관리자 화면 첫 로딩에는 요청 없음). 진행판은 탭이 보이고 · 회차가 진행 중이고 · 창이 숨겨지지 않았을 때만 3초마다.
+// 서버(supabase/online-clinic.sql · admin-api v24 · clinic-retest)가 아직이면 칸마다 '서버 준비 전' 안내만 띄우고 멈춘다 — 다른 탭은 그대로.
+// 정답·채점 기준은 학생 화면으로 보내지 않는다(채점은 clinic-retest 서버). 이 화면은 재시험지 글을 읽어 저장하고, 서버 op로 열고 닫는다.
+const CLINIC_RETEST_URL = 'https://rcpzinsdocmpnfxkfbil.supabase.co/functions/v1/clinic-retest';
+const OC_SETTINGS_KEY = 'onlineClinic.v1';
+const OC_LIVE_KEY = 'onlineClinic.live';
+const OC_NOT_READY = '서버 준비 전 — supabase/online-clinic.sql·admin-api v24·clinic-retest 배포 뒤 쓸 수 있어요';
+// 재시험 과목 6종(key 고정). names = 머리 줄·본시 항목 이름으로 알아보는 이름(공백·대소문자·'/'·'·' 무시)
+const OC_SUBJECTS = [
+  { key: 'word', label: '단어', names: ['단어'] },
+  { key: 'reading', label: '해석', names: ['해석'] },
+  { key: 'grammar', label: '어법', names: ['어법'] },
+  { key: 'ox', label: 'O/X', names: ['ox'] },
+  { key: 'mc', label: '객관식', names: ['객관식'] },
+  { key: 'writing', label: '영작', names: ['영작', '서술형', '서답형'] }
+];
+const OC_CIRCLED = '①②③④⑤⑥⑦⑧⑨⑩';
+
+function ocNameKey(s) { return String(s || '').normalize('NFC').toLowerCase().replace(/[\s\/·・]+/g, ''); }
+function ocSubjectOfName(name) {
+  const k = ocNameKey(name);
+  return k ? OC_SUBJECTS.find(s => s.names.some(n => ocNameKey(n) === k)) || null : null;
+}
+function ocSubjectLabel(key) { return (OC_SUBJECTS.find(s => s.key === key) || {}).label || key || ''; }
+// 본시 항목 이름이 재시험 과목과 같은가 — 연결 기본값(이름이 같으면 저절로). '영작'은 서술형·서답형과 같게 본다
+function ocLinkMatch(subj, itemLabel) {
+  const a = ocSubjectOfName(itemLabel);
+  if (a && a.key === subj.key) return true;
+  return !!ocNameKey(itemLabel) && ocNameKey(itemLabel) === ocNameKey(subj.label);
+}
+function ocRound(v) { return Math.round(v * 100) / 100; }
+function ocItemsMax(items) { return ocRound((items || []).reduce((a, it) => a + (Number(it.pts) || 0), 0)); }
+function ocNorm(n) { return /^\d+$/.test(String(n)) ? String(parseInt(n, 10)) : String(n); }
+
+// ── 재시험지 글 읽기 (_workspace/00_spec.md 8장) ──
+// 조교가 붙여 넣은 글(ChatGPT가 PDF·답지를 바꿔 준 글 — docs/gpt-prompts.md D) → retest_papers.data 모양.
+// 틀린 줄은 줄 번호와 함께 errors에 모은다. errors가 있으면 저장 버튼을 막는다.
+// 같은 과목 안에서 문항 번호(n)는 유일, 어법은 지문 밑줄 번호 {n|글자}가 과목 전체에서 유일.
+function ocParsePaper(text) {
+  const src = String(text || '').replace(/\r\n?/g, '\n');
+  const lines = src.split('\n');
+  const errors = [];
+  const err = (i, msg) => errors.push({ line: i + 1, msg });
+  const data = { v: 1, title: '', text: src, subjects: [] };
+  const seenKeys = new Set();
+  let S = null;     // 지금 과목 { key, subj, def, line, seenN, spots, gAns, passageIds, curP, last, skip }
+  let P = null;     // 모으는 중인 지문 { id, lines, line }
+  let I = null;     // 지금 문항 { n, line, item, done, pts, optsOn }
+  let cont = null;  // 들여쓴 줄을 이어 붙일 { obj, field } — '해설:'·'유의:' 다음 줄
+  const PTS_RE = /\s*\[(\d+(?:\.\d+)?)\]\s*$/;
+  const takePts = s => { const m = PTS_RE.exec(s); return m ? { s: s.slice(0, m.index).trim(), pts: parseFloat(m[1]) } : { s: s.trim(), pts: null }; };
+  const splitAns = s => String(s || '').split('/').map(x => x.trim()).filter(Boolean);
+  // '답 | 다른 뜻: … | 유의: … | 해설: …' 의 뒤쪽 칸
+  const extras = (parts, i, it, allowAlt) => {
+    parts.forEach(p => {
+      let m;
+      if (!p) return;
+      if (allowAlt && (m = /^다른\s*뜻\s*[:：]\s*(.*)$/.exec(p))) { const a = splitAns(m[1]); if (a.length) it.alt = a; }
+      else if ((m = /^유의\s*[:：]\s*(.*)$/.exec(p))) it.note = m[1].trim();
+      else if ((m = /^해설\s*[:：]\s*(.*)$/.exec(p))) it.exp = m[1].trim();
+      else err(i, `'|' 뒤 '${p}'를 모르겠어요 — ${allowAlt ? '다른 뜻 · ' : ''}유의 · 해설만 쓸 수 있어요`);
+    });
+  };
+  const oxVal = s => { const t = String(s || '').trim(); return /^[Oo○◯]$/.test(t) ? 'O' : /^[Xx×✕✗]$/.test(t) ? 'X' : null; };
+  const mcAns = s => {
+    const out = [];
+    for (const ch of String(s || '')) { const k = OC_CIRCLED.indexOf(ch); if (k >= 0) out.push(k + 1); }
+    (String(s || '').match(/\d+/g) || []).forEach(d => out.push(parseInt(d, 10)));
+    return [...new Set(out)].sort((a, b) => a - b);
+  };
+  // 객관식 보기 나누기. ①부터 차례대로인 동그라미 숫자만 보기로 본다('①~⑤ 중'처럼 범위를 가리키는 글은 그대로 둔다).
+  // 한 줄에서 찾은 보기 시작점 목록 [{at, len}] — expected부터 차례대로
+  const optMarks = (t, expected) => {
+    const chars = [...t], marks = [];
+    let pos = 0, want = expected;
+    const near = (k, dir) => { for (let j = k + dir; j >= 0 && j < chars.length; j += dir) if (!/\s/.test(chars[j])) return chars[j]; return ''; };
+    chars.forEach((ch, k) => {
+      const v = OC_CIRCLED.indexOf(ch) + 1;
+      if (v && v === want && !/[~\-–～]/.test(near(k, -1)) && !/[~\-–～,]/.test(near(k, 1)) && near(k, 1) !== '') { marks.push({ at: pos, len: ch.length }); want++; }
+      pos += ch.length;
+    });
+    return marks;
+  };
+  // 문항 줄·이어지는 줄을 객관식 문제/보기로. first = 문항 줄이면 보기 표시가 두 개 이상일 때만 보기로 본다
+  const mcLine = (t, first) => {
+    const it = I.item;
+    const marks = optMarks(t, it.opts.length + 1);
+    const startsWithMark = marks.length && marks[0].at === 0;
+    const useMarks = first ? marks.length >= 2 : (startsWithMark || marks.length >= 2);
+    if (!useMarks) {
+      if (it.opts.length) it.opts[it.opts.length - 1] += ' ' + t;
+      else it.q = it.q ? it.q + '\n' + t : t;
+      return;
+    }
+    const pre = t.slice(0, marks[0].at).trim();
+    if (pre) { if (it.opts.length) it.opts[it.opts.length - 1] += ' ' + pre; else it.q = it.q ? it.q + '\n' + pre : pre; }
+    marks.forEach((m, k) => it.opts.push(t.slice(m.at + m.len, k + 1 < marks.length ? marks[k + 1].at : t.length).trim()));
+  };
+  const finishItem = () => {
+    if (!I) return;
+    const it = I.item;
+    let pushed = false;
+    if (!I.done) err(I.line, `${I.n}번 문항에 답이 없어요 ('= 답' 줄)`);
+    else if (!I.bad && !I.dup) {
+      if (S.key === 'mc') {
+        if (!it.opts.length) err(I.line, `${I.n}번 문항에 보기(①~⑤)가 없어요`);
+        else { const big = it.ans.filter(a => a > it.opts.length); if (big.length) err(I.ansLine, `${I.n}번 객관식 답 번호(${big.map(a => OC_CIRCLED[a - 1] || a).join(', ')})가 보기 수(${it.opts.length})보다 커요`); }
+      }
+      it.pts = I.pts !== null ? I.pts : (S.def !== null ? S.def : 1);
+      S.subj.items.push(it);
+      pushed = true;
+    }
+    S.last = pushed ? it : null;   // '유의:'·'해설:'이 붙을 문항
+    I = null;
+  };
+  const finishPassage = () => {
+    if (!P) return;
+    const ls = P.lines.slice();
+    while (ls.length && !ls[0]) ls.shift();
+    while (ls.length && !ls[ls.length - 1]) ls.pop();
+    const textP = ls.filter((l, k) => l || ls[k - 1]).join('\n');
+    if (!textP) err(P.line, `[지문 ${P.id}]의 글이 비어 있어요`);
+    S.subj.passages.push({ id: P.id, text: textP });
+    if (S.key === 'grammar') {
+      const re = /\{(\d+)\|([^{}|\n]*)\}/g;
+      let m;
+      while ((m = re.exec(textP))) {
+        const n = ocNorm(m[1]);
+        if (S.spots.has(n)) err(P.line, `지문 밑줄 번호 {${n}|…}가 두 번 나와요`);
+        else S.spots.set(n, { p: P.id, word: m[2] });
+      }
+    }
+    P = null;
+  };
+  const finishSubject = () => {
+    if (!S) return;
+    finishPassage(); finishItem();
+    if (!S.skip) {
+      const subj = S.subj;
+      if (S.key === 'grammar') {
+        if (!subj.passages.length) err(S.line, '어법에 [지문 …]이 없어요');
+        S.gAns.forEach(({ it, line }) => {
+          const sp = S.spots.get(it.n);
+          if (!sp) err(line, `어법 정답 ${it.n}번이 지문 밑줄({${it.n}|…})에 없어요`);
+          else it.p = sp.p;
+        });
+        subj.items = S.gAns.map(x => x.it);
+        subj.pick = subj.items.length;
+      }
+      if (!subj.items.length) err(S.line, `${subj.label}에 문항이 하나도 없어요`);
+      subj.max = ocItemsMax(subj.items);
+    }
+    S = null;
+  };
+  const startSubject = (line, i) => {
+    const parts = line.replace(/^==\s*/, '').split('|').map(s => s.trim());
+    const name = parts[0];
+    const sub = ocSubjectOfName(name);
+    if (!sub) { err(i, `모르는 과목 이름 '${name}' — 단어 · 해석 · 어법 · O/X · 객관식 · 영작 중 하나로 써 주세요`); return { skip: true }; }
+    if (seenKeys.has(sub.key)) { err(i, `같은 과목(${sub.label})이 두 번 나와요`); return { skip: true }; }
+    seenKeys.add(sub.key);
+    const subj = { key: sub.key, label: name, minutes: null, cut: null, max: 0, link: [], passages: [], items: [] };
+    let def = null;
+    parts.slice(1).forEach(p => {
+      if (!p) return;
+      const m = /^(시간|커트|배점)\s*[:=]?\s*(\d+(?:\.\d+)?)\s*(분|점)?$/.exec(p);
+      if (!m) { err(i, `머리 줄의 '${p}'를 모르겠어요 — 시간 N · 커트 N · 배점 N`); return; }
+      const v = parseFloat(m[2]);
+      if (m[1] === '시간') subj.minutes = v; else if (m[1] === '커트') subj.cut = v; else def = v;
+    });
+    data.subjects.push(subj);
+    return { key: sub.key, subj, def, line: i, seenN: new Set(), spots: new Map(), gAns: [], passageIds: new Set(), curP: null, last: null, skip: false };
+  };
+  const seeN = (n, i) => { if (S.seenN.has(n)) { err(i, `같은 번호(${n}번)가 두 번 나와요`); return false; } S.seenN.add(n); return true; };
+  // 단어·O/X 한 줄 문항의 '= 답' 오른쪽
+  const oneLineAns = (right, i) => {
+    const it = I.item;
+    const parts = right.split('|').map(s => s.trim());
+    if (S.key === 'word') {
+      it.ans = splitAns(parts[0]);
+      extras(parts.slice(1), i, it, true);
+      if (!it.ans.length) { err(i, `${I.n}번 단어에 뜻이 없어요`); I.done = true; I.bad = true; return; }
+    } else {
+      const v = oxVal(parts[0]);
+      if (!v) { err(i, `${I.n}번 O/X 답이 O나 X가 아니에요 ('${parts[0]}')`); I.done = true; I.bad = true; return; }
+      it.ans = v;
+      extras(parts.slice(1), i, it, false);
+    }
+    I.done = true; I.ansLine = i;
+  };
+  const startItem = (m, i) => {
+    const n = ocNorm(m[1]);
+    const okN = seeN(n, i);
+    const tp = takePts(m[2]);
+    let body = tp.s;
+    I = { n, line: i, item: { n }, done: false, pts: tp.pts, ansLine: i };
+    const it = I.item;
+    if (S.key === 'ox' || S.key === 'mc' || S.key === 'writing') { if (S.curP) it.p = S.curP; else if (S.key === 'ox') it.p = null; }
+    if (S.key === 'word' || S.key === 'ox') {
+      const eq = /\s*=\s*/.exec(body);
+      const left = eq ? body.slice(0, eq.index) : body;
+      const lp = left.split('|').map(s => s.trim());
+      it.q = lp[0];
+      lp.slice(1).forEach(p => {
+        const em = /^예문\s*[:：]\s*(.*)$/.exec(p);
+        if (S.key === 'word' && em) it.ex = em[1].trim();
+        else if (p) err(i, `'|' 뒤 '${p}'를 모르겠어요${S.key === 'word' ? ' — 왼쪽에는 예문만' : ''}`);
+      });
+      if (!it.q) err(i, `${n}번 문항 글이 비어 있어요`);
+      if (eq) oneLineAns(body.slice(eq.index + eq[0].length), i);
+    } else if (S.key === 'mc') {
+      it.q = ''; it.opts = [];
+      mcLine(body, true);
+    } else {
+      it.q = body;
+    }
+    if (!okN) I.dup = true;
+  };
+  const answerLine = (rest, i) => {
+    if (!I) { err(i, '답 줄(= …) 앞에 문항이 없어요'); return; }
+    if (I.done) { err(i, `${I.n}번 문항에 답이 두 번 있어요`); return; }
+    const tp = takePts(rest);
+    if (tp.pts !== null) I.pts = tp.pts;
+    const it = I.item;
+    if (S.key === 'word' || S.key === 'ox') { oneLineAns(tp.s, i); return; }
+    const parts = tp.s.split('|').map(s => s.trim());
+    if (S.key === 'mc') {
+      it.ans = mcAns(parts[0]);
+      if (!it.ans.length) { err(i, `${I.n}번 객관식 답을 읽지 못했어요 ('= ⑤' 또는 '= ②, ⑤')`); I.done = true; I.bad = true; return; }
+      extras(parts.slice(1), i, it, false);
+    } else if (S.key === 'reading') {
+      it.ans = parts[0];
+      extras(parts.slice(1), i, it, false);
+      if (!it.ans) { err(i, `${I.n}번 해석에 모범 해석이 없어요`); I.done = true; I.bad = true; return; }
+    } else {
+      it.ans = splitAns(parts[0]);
+      extras(parts.slice(1), i, it, false);
+      if (!it.ans.length) { err(i, `${I.n}번 영작에 정답이 없어요`); I.done = true; I.bad = true; return; }
+    }
+    I.done = true; I.ansLine = i;
+  };
+  const grammarAnswer = (m, i) => {
+    const n = ocNorm(m[1]);
+    if (!seeN(n, i)) return;
+    const tp = takePts(m[2]);
+    const parts = tp.s.split('|').map(s => s.trim());
+    const it = { n, p: null, fix: splitAns(parts[0]) };
+    extras(parts.slice(1), i, it, false);
+    if (!it.fix.length) { err(i, `어법 ${n}번에 고친 말이 없어요`); return; }
+    it.pts = tp.pts !== null ? tp.pts : (S.def !== null ? S.def : 1);
+    S.gAns.push({ it, line: i });
+    S.last = it;
+  };
+
+  for (let i = 0; i < lines.length; i++) {
+    const raw = lines[i];
+    const line = raw.trim();
+    let m;
+    // '해설:'·'유의:' 바로 다음의 들여쓴 줄은 그 칸에 이어 붙인다
+    if (cont && line && /^\s/.test(raw)) { cont.obj[cont.field] += '\n' + line; continue; }
+    cont = null;
+    if (!S && (m = /^제목\s*[:：]\s*(.*)$/.exec(line))) { if (!data.title) data.title = m[1].trim(); continue; }
+    if (/^==/.test(line)) { finishSubject(); S = startSubject(line, i); continue; }
+    if (!S) { if (/^\d+[.)]\s/.test(line) || /^=/.test(line)) err(i, '과목 머리 줄(== 단어 | 시간 15 …)보다 앞에 문항이 있어요'); continue; }
+    if (S.skip) continue;
+    if ((m = /^\[\s*지문\s*([0-9A-Za-z가-힣]+)\s*\]$/.exec(line))) {
+      finishPassage(); finishItem();
+      if (S.key === 'word' || S.key === 'reading') { err(i, `${S.subj.label}에는 [지문]을 쓰지 않아요`); continue; }
+      if (S.passageIds.has(m[1])) err(i, `[지문 ${m[1]}]이 두 번 나와요`);
+      S.passageIds.add(m[1]);
+      S.curP = m[1];
+      S.last = null;
+      P = { id: m[1], lines: [], line: i };
+      continue;
+    }
+    if ((m = /^(유의|해설)\s*[:：]\s*(.*)$/.exec(line))) {
+      finishPassage();
+      if (I && !I.done) { err(i, `'${m[1]}:' 줄은 문항의 답 줄 다음에 써 주세요`); continue; }
+      finishItem();   // 답까지 받은 문항을 넣고 S.last로
+      const target = S.last;
+      if (!target) { err(i, `'${m[1]}:' 줄 앞에 문항이 없어요`); continue; }
+      const field = m[1] === '유의' ? 'note' : 'exp';
+      target[field] = target[field] ? target[field] + '\n' + m[2].trim() : m[2].trim();
+      cont = { obj: target, field };
+      continue;
+    }
+    if (S.key === 'grammar' && (m = /^(\d+)\s*번?\s*[.)]?\s*=\s*(.*)$/.exec(line))) { finishPassage(); finishItem(); grammarAnswer(m, i); continue; }
+    if ((m = /^(\d+)[.)]\s+(.*)$/.exec(line))) {
+      finishPassage(); finishItem();
+      if (S.key === 'grammar') { err(i, "어법은 지문 밑줄 {번호|글자}과 '번호 = 고친 말' 줄로 써 주세요"); continue; }
+      startItem(m, i);
+      continue;
+    }
+    if ((m = /^=(?!=)\s*(.*)$/.exec(line))) { finishPassage(); answerLine(m[1], i); continue; }
+    if (P) { P.lines.push(line); continue; }
+    if (!line) continue;
+    if (I && !I.done && (S.key === 'mc')) { mcLine(line, false); continue; }
+    if (I && !I.done && (S.key === 'reading' || S.key === 'writing')) { I.item.q += (S.key === 'reading' ? ' ' : '\n') + line; continue; }
+    if (I && I.done && !I.bad && S.key === 'reading') { I.item.ans += ' ' + line; continue; }
+    err(i, '이 줄을 어느 칸에 넣을지 모르겠어요');
+  }
+  finishSubject();
+  if (!data.subjects.length && !errors.length) errors.push({ line: 1, msg: '과목 머리 줄(== 단어 | 시간 15 | 커트 27 | 배점 1)이 없어요' });
+  // 문항 칸 순서 정리 · 비어 있는 선택 칸 빼기 (저장 모양을 일정하게)
+  data.subjects.forEach(s => {
+    s.items = s.items.map(it => {
+      const o = { n: it.n };
+      if (it.p !== undefined && (it.p !== null || s.key === 'ox')) o.p = it.p;
+      if (it.q !== undefined) o.q = it.q;
+      if (it.ex) o.ex = it.ex;
+      if (it.opts) o.opts = it.opts;
+      if (it.ans !== undefined) o.ans = it.ans;
+      if (it.alt && it.alt.length) o.alt = it.alt;
+      if (it.fix) o.fix = it.fix;
+      if (it.note) o.note = it.note;
+      if (it.exp) o.exp = it.exp;
+      o.pts = it.pts;
+      return o;
+    });
+    if (s.key === 'word' || s.key === 'reading') s.passages = [];
+  });
+  return { data, errors };
+}
+
+// 어법 지문에서 밑줄 번호 n의 글자
+function ocSpotWord(subj, n) {
+  for (const p of (subj && subj.passages) || []) {
+    const re = /\{(\d+)\|([^{}|\n]*)\}/g;
+    let m;
+    while ((m = re.exec(p.text || ''))) if (ocNorm(m[1]) === String(n)) return m[2];
+  }
+  return '';
+}
+function ocPaperSubject(paperData, key) {
+  return paperData && Array.isArray(paperData.subjects) ? paperData.subjects.find(s => s && s.key === key) || null : null;
+}
+
+// ── 채점 글 (GPT) 내보내기 · 붙여 넣기 (_workspace/00_spec.md 9장) ──
+// 지금 시도에서 아직 채점 안 된 문항(grades에 없음). 어법은 정답 문항(틀린 곳) 중 학생이 골랐는데 고친 말이 달라 자동 채점이 안 된 것.
+function ocPendingItems(att, subj) {
+  if (!att || !subj) return [];
+  const g = att.grades || {}, ans = att.answers || {};
+  if (subj.key === 'grammar') {
+    const spots = ans.spots || {};
+    return (subj.items || []).filter(it => !g[it.n]).map(it => ({ it, mine: Object.prototype.hasOwnProperty.call(spots, it.n) ? String(spots[it.n] ?? '') : null }));
+  }
+  return (subj.items || []).filter(it => !g[it.n]).map(it => ({ it, mine: ans[it.n] }));
+}
+
+// 한 줄로 (줄바꿈·연속 공백 → 공백)
+function ocLine1(s) { return String(s === null || s === undefined ? '' : s).replace(/\s+/g, ' ').trim(); }
+function ocAnsShow(kind, v) {
+  if (v === null || v === undefined || v === '') return '';
+  if (kind === 'mc') return (Array.isArray(v) ? v : [v]).map(x => OC_CIRCLED[x - 1] || x).join(', ');
+  return Array.isArray(v) ? v.join(' / ') : String(v);
+}
+
+// attempts: [{id, student_id, week_id, subject, try_no, answers, grades, status}] · papers: {week_id: data} · names: {student_id: 이름}
+// → { text, count(문항 수), tries(시도 수) }
+function ocGradeExport(attempts, papers, names, dateStr) {
+  const out = [`[온라인 재시험 채점 요청] ${dateStr}`,
+    "아래 학생 답을 채점해, 맨 아래 '결과 형식'으로만 답해 주세요. 정답과 뜻·문장이 같으면 만점, 일부만 맞으면 부분 점수(0.5 단위), 틀리면 0.", ''];
+  let count = 0, tries = 0;
+  (attempts || []).forEach(a => {
+    if (!a || a.status !== 'submitted') return;
+    const subj = ocPaperSubject(papers[a.week_id], a.subject);
+    const pend = ocPendingItems(a, subj);
+    if (!pend.length) return;
+    tries++;
+    out.push(`### A${a.id} | ${ocLine1(names[a.student_id] || '학생')} | ${ocLine1(subj.label || ocSubjectLabel(a.subject))} | ${a.try_no || 1}차`);
+    pend.forEach(({ it, mine }) => {
+      count++;
+      const note = it.note ? ` | 채점 유의: ${ocLine1(it.note)}` : '';
+      const my = ocLine1(ocAnsShow(subj.key, mine)) || '(비움)';
+      if (subj.key === 'grammar') {
+        out.push(`- ${it.n} | 밑줄: ${ocLine1(ocSpotWord(subj, it.n))} | 정답(고친 말): ${ocLine1((it.fix || []).join(' / '))}${note} | 배점 ${it.pts} | 학생 답(고친 말): ${mine === null ? '(고르지 않음)' : my}`);
+      } else if (subj.key === 'reading') {
+        out.push(`- ${it.n} | 문제: ${ocLine1(it.q)} | 모범 해석: ${ocLine1(it.ans)}${note} | 배점 ${it.pts} | 학생 답: ${my}`);
+      } else if (subj.key === 'word') {
+        out.push(`- ${it.n} | 문제: ${ocLine1(it.q)}${it.ex ? ` — 예문: ${ocLine1(it.ex)}` : ''} | 정답: ${ocLine1((it.ans || []).join(' / '))}${it.alt && it.alt.length ? ` | 다른 뜻(오답 참고): ${ocLine1(it.alt.join(' / '))}` : ''}${note} | 배점 ${it.pts} | 학생 답: ${my}`);
+      } else {
+        out.push(`- ${it.n} | 문제: ${ocLine1(it.q)} | 정답: ${ocLine1(ocAnsShow(subj.key, it.ans))}${note} | 배점 ${it.pts} | 학생 답: ${my}`);
+      }
+    });
+  });
+  out.push('', "결과 형식 (위 '- ' 문항마다 한 줄, 다른 말은 쓰지 말 것 — 만점이 아니면 '|' 뒤에 사유):",
+    'A시도-번호 = 점수 | 사유', '예) A55-25 = 1', '예) A61-3 = 2.5 | 해석이 일부 빠짐');
+  return { text: out.join('\n'), count, tries };
+}
+
+// 붙여 넣은 GPT 결과 → { rows:[{line, aid, n, s, note}], bad:[{line, text, msg}] }. 'A숫자-'로 시작하는데 못 읽은 줄만 bad, 나머지 줄은 무시
+const OC_GRADE_RE = /^A(\d+)-([0-9A-Za-z]+)\s*=\s*([0-9]+(?:\.[0-9]+)?)\s*(?:\|\s*(.*))?$/;
+function ocParseGradeText(text) {
+  const rows = [], bad = [];
+  String(text || '').replace(/\r\n?/g, '\n').split('\n').forEach((raw, i) => {
+    const line = raw.trim().replace(/^[-*•]\s+/, '');   // GPT가 글머리표를 붙여도 읽는다
+    if (!line) return;
+    const m = OC_GRADE_RE.exec(line);
+    if (m) rows.push({ line: i + 1, aid: parseInt(m[1], 10), n: ocNorm(m[2]), s: parseFloat(m[3]), note: (m[4] || '').trim() });
+    else if (/^A\d+-/.test(line)) bad.push({ line: i + 1, text: line, msg: "읽지 못한 줄 — 'A시도-번호 = 점수 | 사유' 모양이어야 해요" });
+  });
+  return { rows, bad };
+}
+
+// 읽은 줄을 시도·재시험지와 맞춰 본다 → { by: {시도id: {n: {s, by:'gpt', note?}}}, problems:[{line, msg}] }
+// 제출 안 된 시도 · 없는 문항 · 배점 초과는 그 줄만 뺀다. 자동·조교 채점이 이미 있는 문항은 덮지 않는다(GPT 채점끼리는 덮음)
+function ocCheckGrades(rows, attempts, papers) {
+  const by = {}, problems = [];
+  (rows || []).forEach(r => {
+    const tag = `A${r.aid}-${r.n}`;
+    const a = attempts[r.aid];
+    if (!a) { problems.push({ line: r.line, msg: `${tag}: 그런 시도가 없어요` }); return; }
+    if (a.status !== 'submitted') { problems.push({ line: r.line, msg: `${tag}: 아직 제출되지 않은 시도예요` }); return; }
+    const subj = ocPaperSubject(papers[a.week_id], a.subject);
+    const it = subj && (subj.items || []).find(x => String(x.n) === r.n);
+    if (!it) { problems.push({ line: r.line, msg: `${tag}: 재시험지에 그런 문항이 없어요` }); return; }
+    if (r.s > Number(it.pts)) { problems.push({ line: r.line, msg: `${tag}: ${r.s}점은 배점(${it.pts})보다 커요` }); return; }
+    const prev = (a.grades || {})[r.n];
+    if (prev && (prev.by === 'auto' || prev.by === 'ta')) { problems.push({ line: r.line, msg: `${tag}: 이미 ${prev.by === 'ta' ? '조교' : '자동'} 채점된 문항이라 건너뛰어요` }); return; }
+    const bag = by[r.aid] = by[r.aid] || {};
+    if (bag[r.n]) problems.push({ line: r.line, msg: `${tag}: 같은 문항 줄이 또 있어요 — 아래 줄로 넣어요` });
+    bag[r.n] = r.note ? { s: r.s, by: 'gpt', note: r.note } : { s: r.s, by: 'gpt' };
+  });
+  return { by, problems };
+}
+
+// ── 온라인 클리닉 · 공통 ──
+let _ocLoaded = false;        // 탭을 처음 열 때 한 번 불러왔는지
+let _ocSettings = null;       // 화면에서 고치는 설정(onlineClinic.v1 모양) · null=아직 못 읽음
+let _ocSavedSettings = null;  // 마지막으로 읽거나 저장한 설정 — 시작·문자 받는 사람·진행판 회차 이름은 이 값을 쓴다
+let _ocDirty = false;
+let _ocLive = null;           // onlineClinic.live — {} 또는 { session_id, date, started_at } · null=못 읽음
+let _ocPickId = null;         // 시작할(진행 전 미리 볼) 회차 id
+let _ocGradeList = [];        // 회차 줄 학년 체크 칸의 학년 목록(체크 칸 번호 = 이 배열 순서)
+let _ocBoard = null, _ocBoardSig = '', _ocSkew = 0, _ocBoardBusy = false, _ocBoardSeq = 0, _ocBoardDead = false;
+let _ocPollTimer = null, _ocClockTimer = null, _ocActBusy = false;
+let _ocReq = null, _ocRejectId = null, _ocReqBusy = false;
+let _ocPaper = null, _ocPaperSeq = 0, _ocPaperBusy = false;
+let _ocRes = null, _ocResSeq = 0, _ocDet = null, _ocDetSeq = 0, _ocNoteRedo = null;
+let _ocGradeDoc = null, _ocGradeBusy = false;
+const OC_WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+const OC_LOADING = '<div class="mini-loading"><span class="spinner-sm"></span>불러오는 중...</div>';
+// 'ChatGPT용 변환 요청 복사' 글. ★ docs/gpt-prompts.md 'D. 재시험지 글로 바꾸기'의 글과 같아야 한다(한쪽을 고치면 다른 쪽도).
+// 예시는 지어낸 문항 — 공개 레포라 실제 재시험 문항·답을 넣지 않는다. ocParsePaper가 이 예시를 오류 없이 읽어야 한다.
+const OC_PAPER_PROMPT = `너는 영어 학원 재시험지를 온라인 재시험용 '재시험지 글'로 바꾸는 일을 맡는다.
+사용자가 재시험지 PDF(문제지 뒤에 ANSWER KEY가 이어짐)를 첨부하면, 문제와 답지를 대조해 아래 [규칙]과 [예시]의 모양을 글자 하나까지 그대로 지킨 글만 쓴다.
+설명·인사말·표·마크다운(**, #, 코드 블록 기호)은 넣지 않는다. 시험지에 있는 문항·정답만 쓰고, 없는 것을 지어내지 않는다.
+
+[규칙]
+- 맨 위에 '제목: 시험지 제목' 한 줄.
+- 영역마다 머리 줄 '== 이름 | 시간 N | 커트 N | 배점 N'으로 시작한다.
+  이름은 단어 · 해석 · 어법 · O/X · 객관식 · 영작 중 하나(서술형·서답형은 '영작'). 같은 이름은 한 번만.
+  시간(분)·커트를 시험지에서 알 수 없으면 그 칸은 뺀다. 배점은 그 영역의 기본 문항 배점.
+- 문항 줄은 '번호. '로 시작한다(점 뒤에 한 칸). 번호는 시험지 번호 그대로 쓰고, 같은 영역 안에서 겹치지 않게 한다.
+- 단어: 한 줄에 '번호. 단어 = 뜻 / 뜻'. 예문 속 뜻을 묻는 문항은 '번호. 단어 | 예문: 영어 예문 = 뜻 / 뜻'.
+  답지의 '다른 뜻'(오답 판별용)은 줄 끝에 '| 다른 뜻: 뜻 / 뜻'.
+- 해석: '번호. 영어 문장' 다음 줄에 '= 모범 해석'(한 줄). 감점 규칙은 다음 줄 '유의: …', 구문 설명은 '해설: …'.
+- 어법: 지문마다 '[지문 A]' 줄 다음에 지문을 쓰고, 밑줄 친 곳은 모두 '{밑줄번호|밑줄 글자}'로 바꾼다(예: {12|allows}).
+  밑줄 번호는 두 지문을 통틀어 겹치지 않게. 지문을 모두 쓴 뒤, 틀린 곳(정답)만 한 줄에 하나씩 '밑줄번호 = 고친 말 / 다른 정답'.
+  정답 줄의 번호 뒤에는 점을 찍지 않는다. 해설은 다음 줄 '해설: …', 채점 유의는 '유의: …'.
+- O/X: '[지문 1]' 다음 줄에 지문, 그 아래 진술마다 '번호. 진술 = O' 또는 '번호. 진술 = X'.
+- 객관식: 지문이 있으면 '[지문 1]'과 지문을 먼저 쓴다(그 아래 문항은 모두 그 지문에 속한다). 문항 줄에 질문,
+  다음 줄에 보기 ①~⑤(한 줄에 이어 쓰거나 한 줄에 하나씩), 그다음 줄에 '= ⑤'. 두 개 고르기는 '= ②, ⑤'.
+- 영작: 문항 줄(과 이어지는 줄)에 문제를 괄호 단어·첫 글자·빈칸 그대로 쓰고, 다음 줄에 '= 정답 / 다른 정답'. 감점 규칙은 '유의: …'.
+- 배점이 영역 기본값과 다른 문항은 그 문항의 답이 있는 줄 끝에 '[3]'처럼 배점을 쓴다.
+- 어법이 아닌 지문의 밑줄은 '__글자__'로 쓴다. 빈 줄은 영역 사이와 지문의 문단 나눔에만 쓴다.
+- '|'와 '='는 위에서 정한 자리에만 쓴다(문제·지문·뜻 글 안에는 쓰지 않는다).
+- 다 쓴 뒤, 영역마다 문항 수가 시험지와 같은지, 답이 빠진 문항이 없는지, 어법 정답 번호가 지문 밑줄에 있는지 스스로 확인하고 고친다.
+
+[예시 — 지어낸 문항, 모양만 참고]
+제목: 고1 재시 (예시)
+
+== 단어 | 시간 15 | 커트 3 | 배점 1
+1. abandon = 버리다 / 포기하다
+2. benefit = 이익 / 혜택 | 다른 뜻: 이롭다
+3. run(v) | 예문: She runs a small bakery. = 운영하다 / 경영하다 | 다른 뜻: 달리다
+
+== 해석 | 시간 20 | 커트 3 | 배점 4
+1. The book that I borrowed was interesting.
+= 내가 빌린 그 책은 재미있었다.
+유의: 관계절 해석이 빠지면 2점 감점
+해설: that I borrowed가 The book을 꾸민다.
+
+== 어법 | 시간 15 | 커트 2 | 배점 1.5
+[지문 A]
+Many people {1|believes} that success {2|comes} from luck, {3|what} is not true.
+[지문 B]
+She {4|has lived} here since she {5|is} a child.
+1 = believe
+3 = which
+해설: 앞 문장 전체를 받으므로 which
+5 = was
+
+== O/X | 시간 10 | 커트 1 | 배점 1
+[지문 1]
+Tom loves winter because he can ski.
+1. Tom likes winter. = O
+2. Tom cannot ski. = X
+
+== 객관식 | 시간 20 | 커트 2 | 배점 1.5
+[지문 1]
+Some people think that __failure__ is the end, but others learn from it.
+1. 글의 요지로 가장 적절한 것은?
+① 실패는 끝이다 ② 실패에서 배운다 ③ 운이 중요하다 ④ 노력은 소용없다 ⑤ 친구가 중요하다
+= ②
+2. 글의 내용과 일치하는 것 두 개는?
+① 모두가 실패를 끝이라 여긴다
+② 실패에서 배우는 사람도 있다
+③ 글쓴이는 운을 믿는다
+④ 실패는 피할 수 있다
+⑤ 실패를 보는 생각은 사람마다 다르다
+= ②, ⑤ [3]
+
+== 영작 | 시간 25 | 커트 2 | 배점 2
+1. 괄호 안 단어를 배열하시오: (matters / what / most)
+= what matters most
+유의: 어형이 틀리면 1점 감점
+2. 빈칸에 알맞은 말을 쓰시오 (첫 글자 s): The plan was a big s______.
+= success`;
+
+// 표·함수가 아직 없을 때(403 table_not_allowed · 404 · 연결 실패)
+function ocNotReady(r) {
+  if (!r || r.ok) return false;
+  if (r.status === 0 || r.status === 403 || r.status === 404) return true;
+  return /table_not_allowed|PGRST20\d|does not exist|schema cache/i.test(JSON.stringify(r.data || ''));
+}
+function ocFailHtml(r, what) {
+  if (ocNotReady(r)) return `<div class="oc-notready">${OC_NOT_READY}</div>`;
+  return `<p class="oc-err">❌ ${escapeHtml(what || '불러오지 못했어요')} (${r && r.status ? r.status : '연결 실패'}) — 새로고침으로 다시 해 보세요.</p>`;
+}
+// 관리자 → clinic-retest 함수. 관리자 비밀번호를 함께 보낸다(send-sms·admin-api와 같은 방식). 결과는 {ok, status, data}
+async function ocCall(op, body = {}) {
+  let res;
+  try {
+    res = await fetch(CLINIC_RETEST_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${ANON_KEY}` },
+      body: JSON.stringify({ ...body, password: adminPassword, op })
+    });
+  } catch (e) { return { ok: false, status: 0, data: null }; }
+  if (res.status === 401) handleAuthError();
+  let data = null;
+  try { const t = await res.text(); data = t ? JSON.parse(t) : null; } catch (e) {}
+  return { ok: res.ok, status: res.status, data };
+}
+// clinic-retest 관리자 op 오류 코드(409·404) → 짧은 안내. 모르는 코드는 서버가 준 message를 쓴다
+const OC_ERR = {
+  already_taken: "이미 본 과목이에요 — '고칠 기회'로 다시 열 수 있어요",
+  no_subject: '이 주차 재시험지에 그 과목이 없어요',
+  not_open: '열려 있는 시험이 아니에요',
+  not_submitted: '아직 제출되지 않은 시험이에요',
+  pending: '채점이 덜 끝났어요 — 채점을 마친 뒤에 고칠 기회를 줄 수 있어요',
+  full: '만점이라 고칠 문항이 없어요',
+  revealed: '정답을 공개한 과목은 다시 고칠 수 없어요',
+  open: '시험 중인 과목은 정답을 공개할 수 없어요',
+  changed: '방금 다른 곳에서 바뀌었어요. 다시 불러올게요',
+  closed: '이미 마감된 시도예요'
+};
+function ocErrMsg(r) {
+  const d = (r && r.data) || {};
+  if (OC_ERR[d.error]) return OC_ERR[d.error];
+  if (d.message) return d.message;
+  if (ocNotReady(r)) return OC_NOT_READY;
+  return `${d.error || '오류'} (${r && r.status ? r.status : '연결 실패'})`;
+}
+const ocNum = v => (v === null || v === undefined || v === '' || isNaN(Number(v))) ? '–' : String(ocRound(Number(v)));
+function ocClassName(id) { return (classes.find(c => c.id === id) || {}).name || `반 ${id}`; }
+// KST 시각 쪼개기 — 회차 날짜·요일은 모두 한국 시각
+function ocKst(ms) { const k = new Date(ms + 9 * 3600 * 1000); return { y: k.getUTCFullYear(), mo: k.getUTCMonth() + 1, d: k.getUTCDate(), dow: k.getUTCDay(), h: k.getUTCHours(), mi: k.getUTCMinutes() }; }
+const ocPad = n => String(n).padStart(2, '0');
+function ocKstDate(ms = Date.now()) { const p = ocKst(ms); return `${p.y}-${ocPad(p.mo)}-${ocPad(p.d)}`; }
+function ocKstDay(ms = Date.now()) { return OC_WEEKDAYS[ocKst(ms).dow]; }
+// 오늘 포함, 그 요일의 가장 가까운 날(KST)
+function ocNextDate(day) {
+  const t = OC_WEEKDAYS.indexOf(day);
+  if (t < 0) return ocKstDate();
+  return ocKstDate(Date.now() + ((t - ocKst(Date.now()).dow + 7) % 7) * 86400000);
+}
+function ocDateLabel(ymd) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd || ''); if (!m) return ymd || ''; const p = ocKst(Date.UTC(+m[1], +m[2] - 1, +m[3]) - 9 * 3600 * 1000 + 12 * 3600 * 1000); return `${p.mo}/${p.d}(${OC_WEEKDAYS[p.dow]})`; }
+function ocHM(iso) { const t = Date.parse(iso || ''); if (isNaN(t)) return ''; const p = ocKst(t); return `${ocPad(p.h)}:${ocPad(p.mi)}`; }
+function ocWhen(iso) { const t = Date.parse(iso || ''); if (isNaN(t)) return ''; const p = ocKst(t); return `${p.mo}/${p.d}(${OC_WEEKDAYS[p.dow]}) ${ocPad(p.h)}:${ocPad(p.mi)}`; }
+async function ocCopyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch (e) {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (e2) { ok = false; }
+    ta.remove();
+    return ok;
+  }
+}
+// 본시 항목 중 사용 · 커트 있음 · 점수 있음 · 커트 미달 · 재시험 통과 체크 전 (★ 서버 clinic-retest 4장 · 배정표와 같은 규칙)
+function ocFailingItems(week, sc) {
+  if (!week || !sc) return [];
+  return normalizeItemConfig(week.item_config).filter(it => it.active)
+    .map(it => ({ key: it.key, label: (it.label || '').trim() || '항목', cut: it.cut, score: itemVal(sc, it.key) }))
+    .filter(it => isBelowCut(it.score, it.cut) && !(sc.retest_pass && sc.retest_pass[it.key] === true));
+}
+function ocWeekItems(w) { return normalizeItemConfig(w && w.item_config).filter(it => it.active); }
+
+// 탭을 열 때 (switchTab). 처음 한 번 설정·결과를 읽고, 열 때마다 신청·진행판을 새로 읽는다
+async function ocOnTabOpen() {
+  ocFillResClassFilter();
+  // 칸마다 따로 불러온다 — 한 칸이 늦거나 실패해도 다른 칸을 기다리게 하지 않게. 진행판만 설정(진행 중 회차)을 읽은 뒤에
+  ocLoadRequests();
+  if (!_ocLoaded) {
+    _ocLoaded = true;
+    ocLoadResults();
+    if (!(await ocLoadSettings())) _ocLoaded = false;   // 다음에 탭을 열 때 다시
+  }
+  await ocLoadBoard();
+  ocSchedulePoll();
+}
+
+// ── ① 일정 · 시작 ──
+function ocNormSettings(v) {
+  v = v && typeof v === 'object' ? v : {};
+  const sessions = (Array.isArray(v.sessions) ? v.sessions : [])
+    .filter(s => s && s.id && CB_DAYS.includes(s.day))
+    .map(s => ({ id: String(s.id), grades: Array.isArray(s.grades) ? s.grades.map(g => String(g).trim()).filter(Boolean) : [], day: s.day,
+      start: cbMinutes(s.start) !== null ? s.start : '20:00', end: cbMinutes(s.end) !== null ? s.end : '22:00' }));
+  return { enabled: v.enabled === true, sessions, meetUrl: typeof v.meetUrl === 'string' ? v.meetUrl : '', notifyTo: ['parent', 'student', 'both'].includes(v.notifyTo) ? v.notifyTo : 'both' };
+}
+function ocSessionLabel(s) { return `${s.grades && s.grades.length ? s.grades.join('·') : '전체 학년'} · ${s.day} ${s.start}~${s.end}`; }
+function ocSessionById(id) { return ((_ocSavedSettings && _ocSavedSettings.sessions) || []).find(s => s.id === id) || null; }
+function ocGradeRank(g) { const m = /^(초|중|고)\s*(\d+)/.exec(g || ''); return m ? '초중고'.indexOf(m[1]) * 10 + (+m[2]) : 99; }
+function ocGradeOptions() {
+  const set = new Set(classes.map(c => String(c.grade || '').trim()).filter(Boolean));
+  ((_ocSettings && _ocSettings.sessions) || []).forEach(s => s.grades.forEach(g => set.add(g)));
+  return [...set].sort((a, b) => ocGradeRank(a) - ocGradeRank(b) || a.localeCompare(b, 'ko'));
+}
+
+async function ocLoadSettings() {
+  const box = document.getElementById('oc-settings');
+  box.innerHTML = OC_LOADING;
+  const [a, b] = await Promise.all([
+    apiReqRetry(`app_settings?key=eq.${encodeURIComponent(OC_SETTINGS_KEY)}&select=value`),
+    apiReqRetry(`app_settings?key=eq.${encodeURIComponent(OC_LIVE_KEY)}&select=value`)
+  ]);
+  if (!a.ok || !Array.isArray(a.data) || !b.ok || !Array.isArray(b.data)) {
+    box.innerHTML = `<p class="oc-err">❌ 설정을 불러오지 못했어요 (${a.status || b.status || '연결 실패'}) — 탭을 다시 열어 주세요.</p>`;
+    return false;
+  }
+  _ocSavedSettings = ocNormSettings(a.data[0] && a.data[0].value);
+  _ocSettings = JSON.parse(JSON.stringify(_ocSavedSettings));
+  _ocDirty = false;
+  const lv = b.data[0] && b.data[0].value;
+  _ocLive = lv && lv.session_id ? { session_id: String(lv.session_id), date: lv.date || '', started_at: lv.started_at || null } : {};
+  ocRenderSettings();
+  return true;
+}
+
+function ocRenderSettings() {
+  const box = document.getElementById('oc-settings');
+  if (!box || !_ocSettings) return;
+  const S = _ocSettings;
+  _ocGradeList = ocGradeOptions();
+  const rows = S.sessions.map((s, i) => `<div class="cb-hrow oc-srow">`
+    + `<span class="oc-grades">${_ocGradeList.length ? _ocGradeList.map((g, gi) => `<label><input type="checkbox" ${s.grades.includes(g) ? 'checked' : ''} onchange="ocSessionGrade(${i}, ${gi}, this.checked)">${escapeHtml(g)}</label>`).join('') : '<span class="oc-muted">반 관리에 학년이 없어요</span>'}</span>`
+    + `<select onchange="ocSessionInput(${i}, 'day', this.value)">${CB_DAYS.map(d => `<option${s.day === d ? ' selected' : ''}>${d}</option>`).join('')}</select>`
+    + `<input type="time" step="1800" value="${attrEsc(s.start)}" oninput="ocSessionInput(${i}, 'start', this.value)"> ~ `
+    + `<input type="time" step="1800" value="${attrEsc(s.end)}" oninput="ocSessionInput(${i}, 'end', this.value)">`
+    + `<button type="button" title="이 회차 빼기" onclick="ocRemoveSession(${i})">✕</button></div>`).join('');
+  box.innerHTML = `<div class="cb-group"><h5>온라인 클리닉 시간 <span class="oc-h5-note">— 학년을 하나도 안 고르면 모든 학년. 언제든 추가·변경·삭제</span></h5>`
+    + (rows || '<div class="oc-muted" style="font-size:12px;margin-bottom:6px">아직 회차가 없어요. 아래 버튼으로 넣어 주세요.</div>')
+    + `<div class="cb-add"><button class="btn btn-light btn-sm" onclick="ocAddSession()">＋ 회차 추가</button></div></div>`
+    + `<div class="form-row" style="align-items:flex-end">`
+    + `<div class="form-group" style="min-width:220px"><label>구글미트 링크 (학생 '재시험' 탭에만 보여요)</label><input type="text" id="oc-meet" value="${attrEsc(S.meetUrl)}" placeholder="https://meet.google.com/..." oninput="ocSetDirty()"></div>`
+    + `<div class="oc-field"><div class="oc-field-lab">승인·거절 문자 받는 사람</div><div class="oc-radios">${[['parent', '학부모'], ['student', '학생'], ['both', '둘 다']].map(([v, t]) => `<label><input type="radio" name="oc-notify" value="${v}" ${S.notifyTo === v ? 'checked' : ''} onchange="ocSetDirty()">${t}</label>`).join('')}</div></div>`
+    + `</div>`
+    + `<label class="oc-enable"><input type="checkbox" id="oc-enabled" ${S.enabled ? 'checked' : ''} onchange="ocSetDirty()"> 학생 화면에서 온라인 신청 받기 <small>(클리닉 신청 카드에 '오프라인 / 온라인' 고르기가 생겨요 · 신청 마감 없음)</small></label>`
+    + `<div class="oc-save-row"><button class="btn btn-primary btn-sm" onclick="ocSaveSettings()">설정 저장</button><span id="oc-set-status" class="oc-status">${_ocDirty ? '저장하지 않은 변경이 있어요' : ''}</span></div>`
+    + `<div id="oc-live"></div>`;
+  ocRenderLive();
+}
+
+function ocSetDirty() {
+  _ocDirty = true;
+  const st = document.getElementById('oc-set-status');
+  if (st) { st.style.color = 'var(--orange)'; st.textContent = '저장하지 않은 변경이 있어요'; }
+}
+// 미트 링크·받는 사람·켜기 칸의 지금 값을 설정에 옮긴다(회차 줄을 다시 그리기 전에 — 다시 그리면 칸이 새로 만들어진다)
+function ocKeepSettingInputs() {
+  if (!_ocSettings) return;
+  const meet = document.getElementById('oc-meet'), en = document.getElementById('oc-enabled');
+  const nt = document.querySelector('input[name="oc-notify"]:checked');
+  if (meet) _ocSettings.meetUrl = meet.value.trim();
+  if (en) _ocSettings.enabled = en.checked;
+  if (nt) _ocSettings.notifyTo = nt.value;
+}
+function ocSessionInput(i, field, value) {
+  if (!_ocSettings || !_ocSettings.sessions[i]) return;
+  _ocSettings.sessions[i][field] = value;
+  ocSetDirty();
+}
+function ocSessionGrade(i, gi, on) {
+  const s = _ocSettings && _ocSettings.sessions[i], g = _ocGradeList[gi];
+  if (!s || !g) return;
+  s.grades = on ? [...new Set([...s.grades, g])] : s.grades.filter(x => x !== g);
+  ocSetDirty();
+}
+function ocNewSessionId() {
+  const used = new Set(((_ocSettings && _ocSettings.sessions) || []).map(s => s.id));
+  let t = Date.now(), id;
+  do { id = 's' + (t++).toString(36); } while (used.has(id));
+  return id;
+}
+// 새 회차: 마지막 줄의 학년·시간을 그대로, 요일은 다음 요일로
+function ocAddSession() {
+  if (!_ocSettings) return;
+  ocKeepSettingInputs();
+  const last = _ocSettings.sessions[_ocSettings.sessions.length - 1];
+  _ocSettings.sessions.push(last
+    ? { id: ocNewSessionId(), grades: last.grades.slice(), day: CB_DAYS[(CB_DAYS.indexOf(last.day) + 1) % 7], start: last.start, end: last.end }
+    : { id: ocNewSessionId(), grades: [], day: ocKstDay(), start: '20:00', end: '22:00' });
+  _ocDirty = true;
+  ocRenderSettings();
+}
+function ocRemoveSession(i) {
+  if (!_ocSettings || !_ocSettings.sessions[i]) return;
+  ocKeepSettingInputs();
+  _ocSettings.sessions.splice(i, 1);
+  _ocDirty = true;
+  ocRenderSettings();
+}
+
+async function ocSaveSettings() {
+  if (!_ocSettings) { showToast('설정을 불러오는 중이에요. 잠시 후 다시 눌러주세요.'); return; }
+  ocKeepSettingInputs();
+  const S = _ocSettings;
+  const st = document.getElementById('oc-set-status');
+  const bad = msg => { st.style.color = 'var(--red)'; st.textContent = msg; };
+  for (let i = 0; i < S.sessions.length; i++) {
+    const s = S.sessions[i], a = cbMinutes(s.start), b = cbMinutes(s.end);
+    if (a === null || b === null || b <= a) { bad(`회차 ${i + 1}번째 줄(${s.day})의 시간을 확인해 주세요 — 끝이 시작보다 늦어야 해요.`); return; }
+  }
+  if (S.meetUrl && !/^https?:\/\/\S+$/i.test(S.meetUrl)) { bad('미트 링크는 https://로 시작하는 주소로 넣어 주세요.'); return; }
+  if (S.enabled && !S.sessions.length && !confirm('회차가 하나도 없어요. 이대로 켜면 학생은 고를 시간이 없어 신청할 수 없어요.\n그래도 저장할까요?')) return;
+  const sessions = cbSortHours(S.sessions).map(s => ({ id: s.id, grades: s.grades.slice(), day: s.day, start: s.start, end: s.end }));
+  if (_ocLive && _ocLive.session_id && !sessions.some(s => s.id === _ocLive.session_id)
+      && !confirm("진행 중인 회차를 지웠어요. 저장해도 진행은 계속돼요('끝내기'로 닫아요).\n저장할까요?")) return;
+  const value = { enabled: S.enabled, sessions, meetUrl: S.meetUrl, notifyTo: S.notifyTo };
+  st.style.color = 'var(--gray)'; st.textContent = '저장 중…';
+  const r = await apiReqRetry('app_settings?on_conflict=key', 'POST', { key: OC_SETTINGS_KEY, value, updated_at: new Date().toISOString() }, 'resolution=merge-duplicates,return=minimal');
+  if (!r.ok) { bad(`❌ 저장하지 못했어요 (${r.status || '연결 실패'})`); return; }
+  _ocSavedSettings = ocNormSettings(value);
+  _ocSettings = JSON.parse(JSON.stringify(_ocSavedSettings));
+  _ocDirty = false;
+  ocRenderSettings();
+  const st2 = document.getElementById('oc-set-status');
+  if (st2) { st2.style.color = 'var(--green)'; st2.textContent = '저장됨 ✓ — 학생 화면에 바로 반영돼요'; }
+  if (!ocIsLive()) ocLoadBoard();
+}
+
+function ocIsLive() { return !!(_ocLive && _ocLive.session_id); }
+function ocRenderLive() {
+  const box = document.getElementById('oc-live');
+  if (!box) return;
+  if (_ocLive === null) { box.innerHTML = ''; return; }
+  if (ocIsLive()) {
+    const s = ocSessionById(_ocLive.session_id);
+    box.innerHTML = `<div class="oc-live on"><span class="oc-dot"></span><div class="oc-live-text"><strong>${escapeHtml(s ? ocSessionLabel(s) : '(설정에서 지운 회차)')} 진행 중</strong>`
+      + ` <span>· ${escapeHtml(ocDateLabel(_ocLive.date))}${_ocLive.started_at ? ` ${escapeHtml(ocHM(_ocLive.started_at))} 시작` : ''} — 승인된 학생에게 '입장하기'가 켜져 있어요</span></div>`
+      + `<button class="btn btn-danger btn-sm" onclick="ocEndLive()">끝내기</button></div>`;
+    return;
+  }
+  const today = ocKstDay();
+  const order = d => (CB_DAYS.indexOf(d) - CB_DAYS.indexOf(today) + 7) % 7;
+  const list = ((_ocSavedSettings && _ocSavedSettings.sessions) || []).slice().sort((a, b) => order(a.day) - order(b.day) || a.start.localeCompare(b.start));
+  if (!list.length) { box.innerHTML = '<div class="oc-live"><span class="oc-muted">회차를 넣고 저장하면 여기서 시작할 수 있어요.</span></div>'; return; }
+  if (!list.some(s => s.id === _ocPickId)) _ocPickId = list[0].id;
+  box.innerHTML = `<div class="oc-live"><span>회차</span><select id="oc-live-pick" onchange="ocPickSession(this.value)">`
+    + list.map(s => `<option value="${attrEsc(s.id)}"${s.id === _ocPickId ? ' selected' : ''}>${escapeHtml(ocSessionLabel(s))} · ${s.day === today ? '오늘' : escapeHtml(ocDateLabel(ocNextDate(s.day)))}</option>`).join('')
+    + `</select><button class="btn btn-primary btn-sm" onclick="ocStartLive()">온라인 클리닉 시작</button>`
+    + `<span class="oc-muted" style="font-size:11.5px">시작하면 승인된 학생 화면에 '입장하기'가 켜지고 진행판이 3초마다 갱신돼요</span></div>`;
+}
+function ocPickSession(id) { _ocPickId = id; ocLoadBoard(); }
+
+async function ocStartLive() {
+  const s = ocSessionById(_ocPickId);
+  if (!s) return;
+  if (_ocDirty) { showToast('⚠️ 설정을 먼저 저장해 주세요 — 시작은 저장된 회차로 해요', 3500); return; }
+  const today = ocKstDay(), date = ocKstDate();
+  let msg = `${ocSessionLabel(s)} 회차를 지금 시작할까요?\n승인된 학생 화면에 '입장하기'가 켜져요.`;
+  if (s.day !== today) msg += `\n\n⚠️ 이 회차는 ${s.day}요일인데 오늘은 ${today}요일이에요. 오늘(${ocDateLabel(date)}) 날짜로 시작하면 ${s.day}요일 회차로 승인된 학생에게는 '입장하기'가 켜지지 않아요.`;
+  if (!confirm(msg)) return;
+  // 다른 PC에서 이미 시작했으면 덮지 않는다
+  const cur = await apiReqRetry(`app_settings?key=eq.${encodeURIComponent(OC_LIVE_KEY)}&select=value`);
+  if (!cur.ok || !Array.isArray(cur.data)) { showToast(`❌ 진행 상태를 확인하지 못했어요 (${cur.status || '연결 실패'})`, 3500); return; }
+  const v = cur.data[0] && cur.data[0].value;
+  if (v && v.session_id) {
+    _ocLive = { session_id: String(v.session_id), date: v.date || '', started_at: v.started_at || null };
+    ocRenderLive();
+    showToast('다른 곳에서 이미 시작한 회차가 있어요 — 화면을 맞췄어요', 3500);
+    await ocLoadBoard(); ocSchedulePoll();
+    return;
+  }
+  const value = { session_id: s.id, date, started_at: new Date().toISOString() };
+  const r = await apiReqRetry('app_settings?on_conflict=key', 'POST', { key: OC_LIVE_KEY, value, updated_at: value.started_at }, 'resolution=merge-duplicates,return=minimal');
+  if (!r.ok) { showToast(`❌ 시작하지 못했어요 (${r.status || '연결 실패'})`, 3500); return; }
+  _ocLive = value;
+  _ocBoard = null; _ocBoardSig = '';
+  ocRenderLive();
+  showToast('✅ 온라인 클리닉을 시작했어요!');
+  await ocLoadBoard();
+  ocSchedulePoll();
+}
+
+async function ocEndLive() {
+  if (!ocIsLive()) return;
+  if (!confirm("온라인 클리닉을 끝낼까요?\n학생 화면의 '입장하기'와 미트 링크가 꺼지고 진행판 갱신이 멈춰요.\n(열려 있는 과목은 각자 마감 시각에 닫혀요)")) return;
+  const r = await apiReqRetry('app_settings?on_conflict=key', 'POST', { key: OC_LIVE_KEY, value: {}, updated_at: new Date().toISOString() }, 'resolution=merge-duplicates,return=minimal');
+  if (!r.ok) { showToast(`❌ 끝내지 못했어요 (${r.status || '연결 실패'})`, 3500); return; }
+  _ocLive = {};
+  ocStopPolling();
+  _ocBoard = null; _ocBoardSig = '';
+  ocRenderLive();
+  showToast('✅ 온라인 클리닉을 끝냈어요.');
+  ocLoadBoard();
+}
+
+// ── ② 온라인 신청 ──
+async function ocLoadRequests() {
+  const box = document.getElementById('oc-requests');
+  if (!box) return;
+  if (!_ocReq) box.innerHTML = OC_LOADING;
+  // 최근 3주(회차 시각 기준, 앞으로 있을 회차 포함)
+  const since = new Date(Date.now() - 21 * 86400000).toISOString();
+  const r = await apiReqRetry(`online_clinic_requests?session_at=gte.${encodeURIComponent(since)}&order=session_at.desc&select=*`);
+  if (!r.ok || !Array.isArray(r.data)) { _ocReq = null; box.innerHTML = ocFailHtml(r, '신청 목록을 불러오지 못했어요'); document.getElementById('oc-req-count').textContent = ''; return; }
+  const sids = [...new Set(r.data.map(x => x.student_id))];
+  const st = sids.length ? await apiReqRetry(`students?id=in.(${sids.join(',')})&select=id,name,class_id,phone,student_phone`) : { ok: true, data: [] };
+  const students = {};
+  (st.ok && Array.isArray(st.data) ? st.data : []).forEach(s => { students[s.id] = s; });
+  _ocReq = { rows: r.data, students };
+  ocRenderRequests();
+}
+
+const OC_REQ_STATUS = { pending: ['승인 대기', 'pend'], approved: ['승인됨', 'ok'], rejected: ['거절', 'bad'], cancelled: ['취소(학생)', 'muted'] };
+function ocRenderRequests() {
+  const box = document.getElementById('oc-requests');
+  if (!box || !_ocReq) return;
+  const rows = _ocReq.rows.slice().sort((a, b) => (a.status !== 'pending') - (b.status !== 'pending')
+    || (a.status === 'pending' ? Date.parse(a.session_at) - Date.parse(b.session_at) : Date.parse(b.session_at) - Date.parse(a.session_at)));
+  const nP = rows.filter(r => r.status === 'pending').length, nA = rows.filter(r => r.status === 'approved').length;
+  document.getElementById('oc-req-count').textContent = `· 승인 대기 ${nP} · 승인됨 ${nA}`;
+  if (!rows.length) { box.innerHTML = '<p class="oc-muted">최근 3주 온라인 신청이 없어요.</p>'; return; }
+  const body = rows.map(r => {
+    const st = _ocReq.students[r.student_id] || {};
+    const [stTxt, stCls] = OC_REQ_STATUS[r.status] || [r.status, 'muted'];
+    const id = parseInt(r.id);
+    const sms = r.sms ? `<span class="${r.sms.failed ? 'oc-bad' : 'oc-ok'}">보냄 ${ocNum(r.sms.sent)}${r.sms.failed ? ` · 실패 ${ocNum(r.sms.failed)}` : ''}</span><div class="oc-sub">${escapeHtml(ocWhen(r.sms.at))}</div>`
+      : (r.status === 'approved' || r.status === 'rejected') ? '<span class="oc-muted">안 보냄</span>' : '';
+    let act = '';
+    if (r.status === 'pending') act = `<button class="btn btn-sm oc-btn-ok" onclick="ocDecide(${id}, 'approved')">승인</button><button class="btn btn-sm btn-danger" onclick="ocOpenReject(${id})">거절</button>`;
+    else if (r.status === 'approved') act = `${!r.sms || r.sms.failed ? `<button class="btn btn-light btn-sm" onclick="ocSendDecisionSms(${id})">문자 보내기</button>` : ''}<button class="oc-link-btn" onclick="ocOpenReject(${id})">거절로 바꾸기</button>`;
+    else if (r.status === 'rejected') act = `${!r.sms || r.sms.failed ? `<button class="btn btn-light btn-sm" onclick="ocSendDecisionSms(${id})">문자 보내기</button>` : ''}<button class="oc-link-btn" onclick="ocDecide(${id}, 'approved')">승인으로 바꾸기</button>`;
+    const reject = _ocRejectId === id ? `<tr class="oc-reject-row"><td colspan="7"><div class="oc-reject"><span>거절 안내 한 줄 (선택)</span><input type="text" id="oc-reject-note" maxlength="100" placeholder="비우면: 자세한 내용은 선생님께 문의해 주세요."><button class="btn btn-danger btn-sm" onclick="ocDecide(${id}, 'rejected')">거절하기</button><button class="btn btn-light btn-sm" onclick="ocOpenReject(null)">취소</button></div></td></tr>` : '';
+    return `<tr><td><strong>${escapeHtml(st.name || `학생 ${r.student_id}`)}</strong><div class="oc-sub">${escapeHtml(st.class_id ? ocClassName(st.class_id) : '')}</div></td>`
+      + `<td>${escapeHtml(r.session_label || ocWhen(r.session_at))}</td>`
+      + `<td class="oc-reason">${escapeHtml(r.reason || '')}${r.status === 'rejected' && r.reject_note ? `<div class="oc-sub">거절 안내: ${escapeHtml(r.reject_note)}</div>` : ''}</td>`
+      + `<td><span class="oc-tag ${stCls}">${stTxt}</span></td>`
+      + `<td class="oc-sub">${escapeHtml(r.decided_at ? ocWhen(r.decided_at) : ocWhen(r.created_at) + ' 신청')}</td>`
+      + `<td>${sms}</td><td class="oc-actions">${act}</td></tr>${reject}`;
+  }).join('');
+  box.innerHTML = `<div class="oc-scroll"><table class="data-table oc-table"><thead><tr><th>학생 · 반</th><th>회차</th><th>사유</th><th>상태</th><th>처리</th><th>문자</th><th></th></tr></thead><tbody>${body}</tbody></table></div>`;
+}
+function ocOpenReject(id) {
+  _ocRejectId = id;
+  ocRenderRequests();
+  const inp = document.getElementById('oc-reject-note');
+  if (inp) inp.focus();
+}
+
+// 승인·거절 문자 (알림톡 템플릿을 문자로 — 버튼 줄은 주소 줄로). ★ docs/online-clinic-plan.md '알림톡' 확정 문구
+function ocDecisionText(status, name, label, note) {
+  if (status === 'approved') {
+    return `[용산대성N학원 영어과]\n${name} 학생의 온라인 클리닉 참여 신청이 승인되었습니다.\n\n■ 일시: ${label}\n■ 참여 방법: 시간에 맞춰 구글미트에 접속한 뒤, 성적 확인 사이트 '재시험' 탭에서 '입장하기'를 눌러 주세요.\n\n성적 확인 사이트: jongchanenglish.com`;
+  }
+  return `[용산대성N학원 영어과]\n${name} 학생의 ${label} 온라인 클리닉 참여 신청이 승인되지 않았습니다.\n${note || '자세한 내용은 선생님께 문의해 주세요.'}\n오프라인 클리닉 시간을 다시 골라 신청해 주세요.\n\n클리닉 다시 신청하기: jongchanenglish.com`;
+}
+// 받는 번호 — 설정 notifyTo(학부모 students.phone / 학생 students.student_phone / 둘 다). 빈 번호는 건너뛴다
+function ocRecipients(st) {
+  const to = (_ocSavedSettings && _ocSavedSettings.notifyTo) || 'both';
+  const out = [];
+  const add = (who, v) => { const n = String(v || '').replace(/[^0-9]/g, ''); if (n && !out.some(x => x.to === n)) out.push({ who, to: n }); };
+  if (to === 'parent' || to === 'both') add('학부모', st && st.phone);
+  if (to === 'student' || to === 'both') add('학생', st && st.student_phone);
+  return out;
+}
+
+async function ocDecide(id, status) {
+  if (!_ocReq || _ocReqBusy) return;
+  const row = _ocReq.rows.find(r => r.id === id);
+  if (!row || row.status === status || row.status === 'cancelled') return;
+  const name = (_ocReq.students[row.student_id] || {}).name || '학생';
+  const label = row.session_label || ocWhen(row.session_at);
+  let note = null;
+  if (status === 'rejected') {
+    note = ((document.getElementById('oc-reject-note') || {}).value || '').trim().slice(0, 100) || null;
+    const ask = row.status === 'approved' ? `${name} 학생은 이미 승인됐어요. 거절로 바꿀까요?` : `${name} 학생의 ${label} 온라인 클리닉 신청을 거절할까요?`;
+    if (!confirm(`${ask}\n\n안내: ${note || '자세한 내용은 선생님께 문의해 주세요. (기본 문구)'}`)) return;
+  } else if (row.status === 'rejected' && !confirm(`${name} 학생은 거절된 신청이에요. 승인으로 바꿀까요?`)) return;
+  _ocReqBusy = true;
+  try {
+    // 읽은 상태 그대로일 때만 바꾼다 — 그사이 학생이 취소했거나 다른 PC에서 처리했으면 0줄
+    const r = await apiReqRetry(`online_clinic_requests?id=eq.${id}&status=eq.${encodeURIComponent(row.status)}`, 'PATCH',
+      { status, reject_note: status === 'rejected' ? note : null, decided_at: new Date().toISOString() }, 'return=representation');
+    if (!r.ok) { showToast(`❌ 바꾸지 못했어요 (${r.status || '연결 실패'})`, 3500); return; }
+    if (!Array.isArray(r.data) || !r.data.length) { showToast('그사이 신청 상태가 바뀌었어요 — 다시 불러왔어요', 3500); ocLoadRequests(); return; }
+    Object.assign(row, r.data[0]);
+    _ocRejectId = null;
+    ocRenderRequests();
+  } finally { _ocReqBusy = false; }
+  await ocSendDecisionSms(id);
+  if (_ocBoard) ocLoadBoard();
+}
+
+// 승인·거절 문자: 보낼 글과 받는 번호를 확인 창에 보여 준 뒤 보내고, 결과 {sent, failed, at}를 그 신청의 sms 칸에 남긴다
+async function ocSendDecisionSms(id) {
+  if (!_ocReq || _ocReqBusy) return;
+  const row = _ocReq.rows.find(r => r.id === id);
+  if (!row || (row.status !== 'approved' && row.status !== 'rejected')) return;
+  const st = _ocReq.students[row.student_id] || {};
+  const name = st.name || '학생';
+  const tos = ocRecipients(st);
+  const text = ocDecisionText(row.status, name, row.session_label || ocWhen(row.session_at), row.reject_note);
+  const kind = row.status === 'approved' ? '승인' : '거절';
+  if (!tos.length) { showToast(`⚠️ ${name} 학생 받을 번호가 없어 ${kind} 문자를 보내지 않았어요`, 4000); return; }
+  if (!confirm(`${name} 학생 ${kind} 문자를 보낼까요?\n\n받는 번호: ${tos.map(t => `${t.who} ${t.to}`).join(', ')}\n\n${text}`)) {
+    showToast("문자는 보내지 않았어요 — 목록의 '문자 보내기'로 나중에 보낼 수 있어요", 3500);
+    return;
+  }
+  _ocReqBusy = true;   // 두 번 눌러 같은 문자가 두 번 나가지 않게
+  showToast('발송 중...');
+  let sms;
+  try {
+    const data = await postSms(tos.map(t => ({ to: t.to, text })));
+    sms = { sent: data.success ?? 0, failed: data.fail ?? 0, at: new Date().toISOString() };
+    showToast(`✅ 발송 완료 — 성공 ${sms.sent}건 / 실패 ${sms.failed}건`, 4000);
+  } catch (e) {
+    sms = { sent: 0, failed: tos.length, at: new Date().toISOString(), error: String(e.message || e).slice(0, 200) };
+    showToast('❌ 발송 오류: ' + e.message, 4000);
+  } finally { _ocReqBusy = false; }
+  row.sms = sms;
+  const r = await apiReqRetry(`online_clinic_requests?id=eq.${id}`, 'PATCH', { sms }, 'return=minimal');
+  if (!r.ok) showToast('⚠️ 문자는 처리됐지만 결과를 기록하지 못했어요', 3500);
+  ocRenderRequests();
+}
+
+// ── ③ 재시험지 · 본시 항목 연결 · 커트 · 제한 시간 ──
+async function ocLoadPaperWeeks() {
+  const cid = parseInt(document.getElementById('oc-paper-class').value);
+  const sel = document.getElementById('oc-paper-week');
+  const box = document.getElementById('oc-paper');
+  sel.innerHTML = '<option value="">주차를 선택하세요</option>';
+  _ocPaper = null;
+  const seq = ++_ocPaperSeq;
+  if (!cid) { box.innerHTML = '<p class="oc-muted">반과 주차를 고르면 그 주차 재시험지를 올리거나 볼 수 있어요.</p>'; return; }
+  box.innerHTML = OC_LOADING;
+  const r = await apiReqRetry(`weeks?class_id=eq.${cid}&select=id,label,test_date,created_at`);
+  if (seq !== _ocPaperSeq) return;
+  const weeks = sortByTestDate(r.ok ? r.data : []);
+  weeks.forEach(w => { const o = document.createElement('option'); o.value = w.id; o.textContent = w.label || w.test_date; sel.appendChild(o); });
+  if (!weeks.length) { box.innerHTML = '<p class="oc-muted">이 반에 주차가 없어요.</p>'; return; }
+  sel.value = weeks[0].id;
+  ocLoadPaper();
+}
+
+async function ocLoadPaper() {
+  const wid = parseInt(document.getElementById('oc-paper-week').value);
+  const cid = parseInt(document.getElementById('oc-paper-class').value);
+  const box = document.getElementById('oc-paper');
+  const seq = ++_ocPaperSeq;
+  _ocPaper = null;
+  if (!wid) { box.innerHTML = ''; return; }
+  box.innerHTML = OC_LOADING;
+  const wk = await apiReqRetry(`weeks?id=eq.${wid}&select=id,class_id,label,test_date,group_id,item_config,created_at`);
+  if (seq !== _ocPaperSeq) return;
+  if (!wk.ok || !Array.isArray(wk.data) || !wk.data[0]) { box.innerHTML = `<p class="oc-err">❌ 주차를 불러오지 못했어요 (${wk.status || '연결 실패'})</p>`; return; }
+  const w = wk.data[0];
+  let group = [w];
+  if (w.group_id) {
+    const g = await apiReqRetry(`weeks?group_id=eq.${encodeURIComponent(w.group_id)}&select=id,class_id,label,test_date,group_id,item_config,created_at`);
+    if (seq !== _ocPaperSeq) return;
+    if (g.ok && Array.isArray(g.data)) group = [w, ...g.data.filter(x => x.id !== w.id)];
+  }
+  const ids = group.map(x => x.id);
+  const pr = await apiReqRetry(`retest_papers?week_id=in.(${ids.join(',')})&select=id,week_id,data,updated_at`);
+  if (seq !== _ocPaperSeq) return;
+  if (!pr.ok || !Array.isArray(pr.data)) { box.innerHTML = ocFailHtml(pr, '재시험지를 불러오지 못했어요'); return; }
+  const rows = {};
+  pr.data.forEach(x => { rows[x.week_id] = x; });
+  // 같은 비교 그룹 반은 기본으로 함께 체크 (week_papers 저장과 같은 방식)
+  _ocPaper = { weekId: wid, classId: cid, week: w, group, rows, checked: new Set(ids), doc: null };
+  ocRenderPaper();
+}
+
+function ocPaperSummaryHtml(row) {
+  const d = row.data || {};
+  const subs = Array.isArray(d.subjects) ? d.subjects : [];
+  return `<div class="oc-own"><div>이 주차 재시험지: <strong>${escapeHtml(d.title || '(제목 없음)')}</strong> <span class="oc-sub">${escapeHtml(ocWhen(row.updated_at))} 저장</span></div>`
+    + `<div class="oc-sub">${subs.map(s => `${escapeHtml(s.label || ocSubjectLabel(s.key))} ${(s.items || []).length}문항 · ${ocNum(s.max)}점 · 커트 ${ocNum(s.cut)} · ${ocNum(s.minutes)}분 · 연결 ${(s.link || []).length ? escapeHtml(s.link.join(', ')) : '<span class="oc-bad">없음</span>'}`).join('<br>')}</div>`
+    + `<div class="oc-own-btns"><button class="btn btn-light btn-sm" onclick="ocEditPaper()">글 불러와 고치기</button><button class="btn btn-danger btn-sm" onclick="ocDeletePaper()">이 반 재시험지 지우기</button></div></div>`;
+}
+
+function ocRenderPaper() {
+  const box = document.getElementById('oc-paper');
+  const P = _ocPaper;
+  if (!box || !P) return;
+  const own = P.rows[P.weekId];
+  const cls = P.group.map((w, gi) => `<label class="oc-cls${w.id === P.weekId ? ' me' : ''}"><input type="checkbox" ${P.checked.has(w.id) ? 'checked' : ''} ${w.id === P.weekId ? 'disabled' : ''} onchange="ocPaperToggleClass(${gi}, this.checked)"> ${escapeHtml(ocClassName(w.class_id))} <small>${escapeHtml(w.label || w.test_date || '')}${P.rows[w.id] ? ' · 재시험지 있음' : ''}</small></label>`).join('');
+  box.innerHTML = `<div class="oc-row"><span class="oc-lab">같은 시험지 반</span>${cls}${P.group.length === 1 ? '<small class="oc-muted">(같은 비교 그룹 반 없음)</small>' : ''}</div>`
+    + (own ? ocPaperSummaryHtml(own) : '<div class="oc-own oc-muted">이 주차 재시험지: <strong>없음</strong></div>')
+    + `<textarea id="oc-paper-text" class="wr-text oc-paper-text" spellcheck="false" placeholder="재시험지 글을 붙여 넣거나 txt를 고르세요. ChatGPT에 재시험지 PDF를 첨부하고 'ChatGPT용 변환 요청 복사' 글을 보내면 이 모양으로 바꿔 줘요.&#10;&#10;제목: 고1 재시 12.02~05&#10;== 단어 | 시간 15 | 커트 27 | 배점 1&#10;1. abandon = 버리다 / 포기하다"></textarea>`
+    + `<div class="wr-input-actions"><button class="btn btn-primary btn-sm" onclick="ocReadPaper()">읽기</button>`
+    + `<label class="btn btn-light btn-sm" style="cursor:pointer">txt 고르기<input type="file" accept=".txt,text/plain" style="display:none" onchange="ocPaperFile(this)"></label>`
+    + `<button class="btn btn-light btn-sm" onclick="ocCopyPaperPrompt()">ChatGPT용 변환 요청 복사</button></div>`
+    + `<div id="oc-paper-review"></div>`;
+  ocRenderPaperReview();
+}
+
+function ocPaperToggleClass(gi, on) {
+  const P = _ocPaper, w = P && P.group[gi];
+  if (!w || w.id === P.weekId) return;
+  if (on) P.checked.add(w.id); else P.checked.delete(w.id);
+  ocRenderPaperReview();
+}
+
+async function ocPaperFile(input) {
+  const f = input.files && input.files[0];
+  input.value = '';
+  if (!f) return;
+  const ta = document.getElementById('oc-paper-text');
+  if (!ta) return;
+  ta.value = await f.text();
+  ocReadPaper();
+}
+function ocEditPaper() {
+  const P = _ocPaper, own = P && P.rows[P.weekId];
+  const ta = document.getElementById('oc-paper-text');
+  if (!own || !ta) return;
+  ta.value = (own.data && own.data.text) || '';
+  ta.focus();
+  ocReadPaper();
+}
+async function ocCopyPaperPrompt() {
+  const ok = await ocCopyText(OC_PAPER_PROMPT);
+  showToast(ok ? '📋 변환 요청을 복사했어요 — ChatGPT 채팅에 붙여 넣고 재시험지 PDF를 첨부하세요' : '❌ 복사하지 못했어요 — docs/gpt-prompts.md의 D 글을 쓰세요', 4500);
+}
+
+// 같은 반 지난 재시험지의 과목별 연결 { class_id: { 과목 key: [본시 항목 key] } } — 그 반 이전 주차(최근 4주) 중 재시험지가 있는 가장 최근 것
+async function ocPrevLinks(group) {
+  const out = {};
+  try {
+    const cids = [...new Set(group.map(w => w.class_id))];
+    const r = await apiReqRetry(`weeks?class_id=in.(${cids.join(',')})&select=id,class_id,label,test_date,created_at`);
+    if (!r.ok || !Array.isArray(r.data)) return out;
+    const prevOf = {}, pick = [];
+    group.forEach(w => {
+      const t0 = testDateTime(w.test_date || w.label, w.created_at);
+      const earlier = sortByTestDate(r.data.filter(x => x.class_id === w.class_id && x.id !== w.id
+        && t0 !== null && (testDateTime(x.test_date || x.label, x.created_at) ?? Infinity) < t0)).slice(0, 4);
+      prevOf[w.class_id] = earlier.map(x => x.id);
+      pick.push(...prevOf[w.class_id]);
+    });
+    if (!pick.length) return out;
+    const pr = await apiReqRetry(`retest_papers?week_id=in.(${[...new Set(pick)].join(',')})&select=week_id,subjects:data->subjects`);
+    if (!pr.ok || !Array.isArray(pr.data)) return out;
+    const byWeek = {};
+    pr.data.forEach(x => { if (Array.isArray(x.subjects)) byWeek[x.week_id] = x.subjects; });
+    Object.keys(prevOf).forEach(cid => {
+      const wid = prevOf[cid].find(id => byWeek[id]);
+      if (!wid) return;
+      out[cid] = {};
+      byWeek[wid].forEach(s => { if (s && s.key) out[cid][s.key] = Array.isArray(s.link) ? s.link : []; });
+    });
+  } catch (e) {}
+  return out;
+}
+
+async function ocReadPaper() {
+  const P = _ocPaper;
+  const ta = document.getElementById('oc-paper-text');
+  if (!P || !ta) return;
+  if (!ta.value.trim()) { showToast('재시험지 글을 붙여 넣어 주세요'); return; }
+  const { data, errors } = ocParsePaper(ta.value);
+  const doc = { data, errors, cuts: {}, minutes: {}, links: {} };
+  // 커트·시간: 글 머리 줄 값 → 없으면 이 주차에 저장돼 있던 값
+  const own = P.rows[P.weekId] && P.rows[P.weekId].data;
+  data.subjects.forEach(s => {
+    const old = ocPaperSubject(own, s.key);
+    doc.cuts[s.key] = s.cut !== null ? s.cut : (old && old.cut !== undefined ? old.cut : null);
+    doc.minutes[s.key] = s.minutes !== null ? s.minutes : (old && old.minutes ? old.minutes : null);
+  });
+  P.doc = doc;
+  const rv = document.getElementById('oc-paper-review');
+  if (rv) rv.innerHTML = OC_LOADING;
+  const prev = data.subjects.length ? await ocPrevLinks(P.group) : {};
+  if (_ocPaper !== P || P.doc !== doc) return;
+  // 연결 기본값(반마다): ⓪ 이 주차에 저장돼 있던 연결(다시 고칠 때) ① 같은 반 지난번 재시험지의 같은 과목 연결 ② 이름이 같은 본시 항목
+  // — 지금 주차 항목에 있는 key만 쓴다
+  P.group.forEach(w => {
+    const items = ocWeekItems(w), keys = new Set(items.map(it => it.key));
+    const fit = arr => (Array.isArray(arr) ? arr : []).filter(k => keys.has(k));
+    const saved = P.rows[w.id] && P.rows[w.id].data;
+    doc.links[w.id] = {};
+    data.subjects.forEach(s => {
+      let link = fit((ocPaperSubject(saved, s.key) || {}).link);
+      if (!link.length) link = fit(prev[w.class_id] && prev[w.class_id][s.key]);
+      if (!link.length) link = items.filter(it => ocLinkMatch(s, it.label)).map(it => it.key);
+      doc.links[w.id][s.key] = link;
+    });
+  });
+  ocRenderPaperReview();
+}
+
+// 미리보기용 문항 한 줄 (정답 포함 — 관리자 화면에서만)
+function ocItemBrief(s, it) {
+  const q = s.key === 'grammar' ? `밑줄 ${it.n} ${ocSpotWord(s, it.n)}` : ocLine1(it.q || '');
+  const a = s.key === 'grammar' ? (it.fix || []).join(' / ') : ocAnsShow(s.key, it.ans);
+  return `${it.n}. ${q.length > 60 ? q.slice(0, 60) + '…' : q} = ${a}${Number(it.pts) !== 1 ? ` [${it.pts}]` : ''}`;
+}
+function ocSpotCount(s) { return (s.passages || []).reduce((n, p) => n + ((p.text || '').match(/\{\d+\|[^{}|\n]*\}/g) || []).length, 0); }
+
+function ocPaperWarnings() {
+  const P = _ocPaper, doc = P.doc, subs = doc.data.subjects, out = [];
+  P.group.filter(w => P.checked.has(w.id)).forEach(w => {
+    const cn = ocClassName(w.class_id), L = doc.links[w.id] || {};
+    subs.forEach(s => { if (!(L[s.key] || []).length) out.push(`${cn}: ${s.label} 과목이 본시 항목에 연결되지 않았어요 — 이대로면 아무에게도 안 열려요`); });
+    ocWeekItems(w).filter(it => it.cut !== null).forEach(it => {
+      if (!subs.some(s => (L[s.key] || []).includes(it.key))) out.push(`${cn}: 본시 '${(it.label || '').trim() || it.key}'(커트 ${it.cut})에 맞는 재시험 과목이 없어요`);
+    });
+  });
+  subs.forEach(s => {
+    const c = doc.cuts[s.key];
+    if (c !== null && c !== undefined && c !== '' && Number(c) > s.max) out.push(`${s.label}: 커트(${c})가 만점(${s.max})보다 커요`);
+    if (!(Number(doc.minutes[s.key]) > 0)) out.push(`${s.label}: 제한 시간(분)을 넣어 주세요 — 저장하려면 꼭 필요해요`);
+  });
+  P.group.filter(w => !P.checked.has(w.id) && !P.rows[w.id]).forEach(w => out.push(`${ocClassName(w.class_id)}: 이 주차 재시험지가 아직 없어요`));
+  return out;
+}
+function ocRenderPaperWarnings() {
+  const el = document.getElementById('oc-paper-warn');
+  if (el && _ocPaper && _ocPaper.doc) el.innerHTML = ocPaperWarnings().map(w => `<div class="oc-warn">${escapeHtml(w)}</div>`).join('');
+}
+
+function ocRenderPaperReview() {
+  const el = document.getElementById('oc-paper-review');
+  const P = _ocPaper;
+  if (!el || !P) return;
+  const doc = P.doc;
+  if (!doc) {
+    el.innerHTML = P.group.filter(w => !P.checked.has(w.id) && !P.rows[w.id]).map(w => `<div class="oc-warn">${escapeHtml(ocClassName(w.class_id))}: 이 주차 재시험지가 아직 없어요</div>`).join('');
+    return;
+  }
+  const errs = doc.errors.length ? `<div class="oc-errs"><strong>읽지 못한 줄 ${doc.errors.length}개</strong> — 글을 고친 뒤 다시 '읽기'를 눌러 주세요<ul>`
+    + doc.errors.slice(0, 40).map(e => `<li>${e.line}번째 줄: ${escapeHtml(e.msg)}</li>`).join('') + (doc.errors.length > 40 ? `<li>… 외 ${doc.errors.length - 40}개</li>` : '') + '</ul></div>' : '';
+  const subs = doc.data.subjects;
+  if (!subs.length) { el.innerHTML = errs; return; }
+  const targets = P.group.filter(w => P.checked.has(w.id));
+  const cell = h => `<td>${h}</td>`;
+  const row = (name, cells) => `<tr><td class="oc-rowname">${name}</td>${cells.join('')}</tr>`;
+  const count = s => {
+    let t = s.key === 'grammar' ? `틀린 곳 ${s.items.length} / 밑줄 ${ocSpotCount(s)}` : `${s.items.length}문항`;
+    if (s.passages.length && s.key !== 'grammar') t += ` · 지문 ${s.passages.length}`;
+    if (s.key === 'mc') { const two = s.items.filter(it => Array.isArray(it.ans) && it.ans.length > 1).length; if (two) t += ` · 여럿 고르기 ${two}`; }
+    return t;
+  };
+  const links = targets.map(w => {
+    const gi = P.group.indexOf(w), items = ocWeekItems(w);
+    return row(`본시 항목<br><small>${escapeHtml(ocClassName(w.class_id))}</small>`, subs.map((s, si) => cell(items.length ? items.map((it, ii) => {
+      const on = (doc.links[w.id][s.key] || []).includes(it.key);
+      const nm = (it.label || '').trim() || it.key;
+      return `<button type="button" class="oc-link-chip${on ? ' on' : ''}${on && !ocLinkMatch(s, it.label) ? ' pick' : ''}" title="${attrEsc(`본시 ${nm}${it.cut !== null ? ` · 커트 ${it.cut}` : ''}`)}" onclick="ocToggleLink(${gi}, ${si}, ${ii})">${escapeHtml(nm)}</button>`;
+    }).join('') : '<span class="oc-muted">항목 없음</span>')));
+  }).join('');
+  const table = `<div class="oc-scroll"><table class="data-table oc-paper-table"><thead><tr><th>영역</th>${subs.map(s => `<th>${escapeHtml(s.label)}</th>`).join('')}</tr></thead><tbody>`
+    + row('문항', subs.map(s => cell(escapeHtml(count(s)))))
+    + row('만점', subs.map(s => cell(ocNum(s.max))))
+    + row('정답 보기', subs.map(s => cell(`<div class="oc-brief">${s.items.slice(0, 3).map(it => escapeHtml(ocItemBrief(s, it))).join('<br>')}${s.items.length > 3 ? '<br>…' : ''}</div>`)))
+    + links
+    + row('재시험 커트', subs.map(s => cell(`<input type="number" class="oc-small-inp" min="0" step="0.5" value="${attrEsc(doc.cuts[s.key] === null || doc.cuts[s.key] === undefined ? '' : String(doc.cuts[s.key]))}" oninput="ocPaperNum('cuts', '${s.key}', this.value)">`)))
+    + row('제한 시간(분)', subs.map(s => cell(`<input type="number" class="oc-small-inp" min="1" step="1" value="${attrEsc(doc.minutes[s.key] === null || doc.minutes[s.key] === undefined ? '' : String(doc.minutes[s.key]))}" oninput="ocPaperNum('minutes', '${s.key}', this.value)">`)))
+    + '</tbody></table></div>';
+  const all = `<details class="oc-all"><summary>문항 전체 보기 (정답 포함 — 읽은 대로 맞는지 확인)</summary>${subs.map(s => `<div class="oc-all-sub"><strong>${escapeHtml(s.label)}</strong>`
+    + (s.passages.length ? s.passages.map(p => `<div class="oc-all-p"><b>[지문 ${escapeHtml(p.id)}]</b> ${escapeHtml(p.text)}</div>`).join('') : '')
+    + `<ol class="oc-all-items">${s.items.map(it => `<li>${escapeHtml(ocItemBrief(s, it))}${it.opts ? `<div class="oc-sub">${it.opts.map((o, k) => `${OC_CIRCLED[k] || k + 1} ${escapeHtml(o)}`).join('  ')}</div>` : ''}${it.note ? `<div class="oc-sub">유의: ${escapeHtml(it.note)}</div>` : ''}${it.exp ? `<div class="oc-sub">해설: ${escapeHtml(it.exp)}</div>` : ''}</li>`).join('')}</ol></div>`).join('')}</details>`;
+  const canSave = !doc.errors.length;
+  el.innerHTML = errs + `<div class="oc-paper-title">📄 <strong>${escapeHtml(doc.data.title || '(제목 없음)')}</strong> · 과목 ${subs.length}개 · 문항 ${subs.reduce((n, s) => n + s.items.length, 0)}개</div>`
+    + table
+    + '<p class="oc-foot">본시 항목: 이름이 같으면 저절로(회색), 다르면 한 번 골라요(노랑) — 다음 주엔 이번 연결을 먼저 채워 둬요. 본시 한 항목에 재시험 과목 여럿을 이어도 돼요(그 항목이 미달이면 연결된 과목을 모두 봐요).</p>'
+    + all
+    + '<div id="oc-paper-warn"></div>'
+    + `<div class="wt-confirm"><button class="btn btn-gold btn-sm" id="oc-paper-save" onclick="ocSavePaper()" ${canSave && !_ocPaperBusy ? '' : 'disabled'}>재시험지 저장 (${targets.length}개 반)</button>`
+    + `<span class="oc-muted" style="font-size:12px">${canSave ? '체크한 반 주차마다 저장해요(연결만 반마다 달라요)' : '읽지 못한 줄을 고쳐야 저장할 수 있어요'}</span></div>`;
+  ocRenderPaperWarnings();
+}
+
+function ocToggleLink(gi, si, ii) {
+  const P = _ocPaper, doc = P && P.doc;
+  const w = P && P.group[gi], s = doc && doc.data.subjects[si], it = w && ocWeekItems(w)[ii];
+  if (!w || !s || !it) return;
+  const cur = doc.links[w.id][s.key] || [];
+  doc.links[w.id][s.key] = cur.includes(it.key) ? cur.filter(k => k !== it.key) : [...cur, it.key];
+  ocRenderPaperReview();
+}
+function ocPaperNum(field, key, v) {
+  const doc = _ocPaper && _ocPaper.doc;
+  if (!doc) return;
+  doc[field][key] = v === '' ? null : Number(v);
+  ocRenderPaperWarnings();
+}
+
+// 저장할 data — 반(주차)마다 link만 다르다. max는 문항 배점 합
+function ocPaperDataFor(w) {
+  const doc = _ocPaper.doc;
+  return {
+    v: 1, title: doc.data.title, text: doc.data.text,
+    subjects: doc.data.subjects.map(s => {
+      const c = doc.cuts[s.key];
+      const o = { key: s.key, label: s.label, minutes: Number(doc.minutes[s.key]), cut: c === null || c === undefined || c === '' || isNaN(Number(c)) ? null : Number(c),
+        max: ocItemsMax(s.items), link: ((doc.links[w.id] || {})[s.key] || []).slice(), passages: s.passages };
+      if (s.key === 'grammar') o.pick = s.items.length;
+      o.items = s.items;
+      return o;
+    })
+  };
+}
+
+async function ocSavePaper() {
+  const P = _ocPaper;
+  if (!P || !P.doc || _ocPaperBusy) return;
+  const doc = P.doc, subs = doc.data.subjects;
+  if (doc.errors.length || !subs.length) { showToast('⚠️ 읽지 못한 줄을 먼저 고쳐 주세요', 3000); return; }
+  const noMin = subs.filter(s => !(Number(doc.minutes[s.key]) > 0));
+  if (noMin.length) { showToast(`⚠️ 제한 시간(분)을 넣어 주세요: ${noMin.map(s => s.label).join(', ')}`, 3500); return; }
+  const targets = P.group.filter(w => P.checked.has(w.id));
+  const existing = targets.filter(w => P.rows[w.id]);
+  _ocPaperBusy = true;
+  const btn = document.getElementById('oc-paper-save');
+  if (btn) btn.disabled = true;
+  try {
+    if (existing.length) {
+      const a = await apiReqRetry(`retest_attempts?week_id=in.(${existing.map(w => w.id).join(',')})&select=id&limit=1`);
+      const taken = a.ok && Array.isArray(a.data) && a.data.length > 0;
+      if (!confirm(`이미 재시험지가 있는 반: ${existing.map(w => ocClassName(w.class_id)).join(', ')}\n지금 읽은 글로 바꿀까요?`
+        + (taken ? '\n\n⚠️ 이미 온라인 재시험을 본 학생이 있어요. 문항 번호·정답이 바뀌면 지난 채점·결과 화면과 어긋날 수 있어요.' : ''))) return;
+    }
+    const now = new Date().toISOString();
+    const r = await apiReqRetry('retest_papers?on_conflict=week_id', 'POST', targets.map(w => ({ week_id: w.id, data: ocPaperDataFor(w), updated_at: now })), 'resolution=merge-duplicates,return=minimal');
+    if (!r.ok) { showToast(ocNotReady(r) ? '❌ ' + OC_NOT_READY : `❌ 재시험지를 저장하지 못했어요 (${r.status || '연결 실패'}) — 다시 눌러 주세요`, 4500); return; }
+    showToast(`✅ 재시험지를 저장했어요${targets.length > 1 ? ` (${targets.length}개 반)` : ''}!`);
+    P.doc = null;
+    _ocPaperBusy = false;
+    await ocLoadPaper();
+  } finally {
+    _ocPaperBusy = false;
+    const b = document.getElementById('oc-paper-save');
+    if (b && _ocPaper && _ocPaper.doc && !_ocPaper.doc.errors.length) b.disabled = false;
+  }
+}
+
+// 지금 고른 반(주차)의 재시험지만 지운다 — 같은 그룹 다른 반 재시험지는 그대로
+async function ocDeletePaper() {
+  const P = _ocPaper;
+  if (!P || !P.rows[P.weekId]) return;
+  const a = await apiReqRetry(`retest_attempts?week_id=eq.${P.weekId}&select=id&limit=1`);
+  const taken = a.ok && Array.isArray(a.data) && a.data.length > 0;
+  if (!confirm(`${ocClassName(P.week.class_id)} ${P.week.label || ''} 재시험지를 지울까요?\n(같은 그룹 다른 반의 재시험지는 그대로예요)`
+    + (taken ? '\n\n⚠️ 이 주차에 온라인 재시험을 본 학생이 있어요. 지우면 결과 화면에서 문항·정답을 볼 수 없어요.' : ''))) return;
+  try { await apiDelete(`retest_papers?week_id=eq.${P.weekId}`); }
+  catch (e) { showToast('❌ 지우지 못했어요: ' + e.message, 4000); return; }
+  showToast('🗑 재시험지를 지웠어요.');
+  ocLoadPaper();
+}
+
+// ── ④ 진행판 ──
+function ocTabActive() { const t = document.getElementById('tab-online-clinic'); return !!t && t.classList.contains('active'); }
+// 3초 갱신은 탭이 보이고 · 회차 진행 중이고 · 창이 숨겨지지 않았을 때만. 앞 요청이 끝난 뒤 다음을 예약한다(겹치지 않게)
+function ocSchedulePoll() {
+  clearTimeout(_ocPollTimer);
+  _ocPollTimer = null;
+  if (ocTabActive() && ocIsLive() && !document.hidden && !_ocBoardDead) _ocPollTimer = setTimeout(ocPollTick, 3000);
+}
+async function ocPollTick() {
+  _ocPollTimer = null;
+  if (!ocTabActive() || !ocIsLive() || document.hidden) return;
+  await ocLoadBoard();
+  ocSchedulePoll();
+}
+function ocStopPolling() {
+  clearTimeout(_ocPollTimer); _ocPollTimer = null;
+  clearInterval(_ocClockTimer); _ocClockTimer = null;
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { ocStopPolling(); return; }
+  if (ocTabActive() && ocIsLive()) ocLoadBoard().then(ocSchedulePoll);
+});
+
+function ocRemainText(deadline) {
+  const t = Date.parse(deadline || '');
+  if (isNaN(t)) return '';
+  const left = Math.round((t - (Date.now() + _ocSkew)) / 1000);
+  if (left <= 0) return '마감';
+  return `${ocPad(Math.floor(left / 60))}:${ocPad(left % 60)}`;
+}
+function ocTickClock() {
+  document.querySelectorAll('#oc-board .oc-remain').forEach(el => { el.textContent = ocRemainText(el.dataset.deadline); });
+}
+// 입장 표시 — last_seen이 서버 시각보다 20초 넘게 지났으면 접속 끊김
+function ocPresence(st, nowMs) {
+  if (!st.entered) return { cls: 'out', text: '아직 안 들어옴' };
+  const seen = Date.parse(st.last_seen || '');
+  if (!isNaN(seen) && nowMs - seen > 20000) return { cls: 'lost', text: '접속 끊김' };
+  return { cls: 'in', text: (st.subjects || []).some(x => x.attempt && x.attempt.status === 'open') ? '시험 중' : '대기실' };
+}
+
+async function ocLoadBoard() {
+  const box = document.getElementById('oc-board');
+  if (!box || _ocBoardBusy) return;
+  const live = ocIsLive();
+  let body = {};
+  if (!live) {
+    const s = ocSessionById(_ocPickId);
+    if (!s) { _ocBoard = null; _ocBoardSig = ''; box.innerHTML = '<p class="oc-muted">진행 중인 회차가 없어요. ① 칸에서 회차를 넣고 시작하면 여기에 승인된 학생이 나와요.</p>'; return; }
+    body = { session_id: s.id, date: ocNextDate(s.day) };
+  }
+  const seq = ++_ocBoardSeq;
+  if (!_ocBoard) box.innerHTML = OC_LOADING;
+  _ocBoardBusy = true;
+  let r;
+  try { r = await ocCall('board', body); } finally { _ocBoardBusy = false; }
+  if (seq !== _ocBoardSeq) return;
+  if (!r.ok || !r.data || !Array.isArray(r.data.students)) {
+    _ocBoard = null; _ocBoardSig = '';
+    if (ocNotReady(r)) { _ocBoardDead = true; ocStopPolling(); box.innerHTML = `<div class="oc-notready">${OC_NOT_READY}</div>`; }
+    else box.innerHTML = `<p class="oc-err">❌ 진행판을 불러오지 못했어요 — ${escapeHtml(ocErrMsg(r))}</p>`;
+    return;
+  }
+  _ocBoardDead = false;
+  const d = r.data;
+  _ocSkew = d.now && !isNaN(Date.parse(d.now)) ? Date.parse(d.now) - Date.now() : 0;
+  // 서버가 본 진행 상태와 이 화면이 다르면 맞춘다(다른 PC에서 시작·끝냄)
+  const srv = d.live && d.live.session_id ? d.live : null;
+  if (live && !srv) { _ocLive = {}; ocStopPolling(); ocRenderLive(); }
+  else if (srv && (!live || String(srv.session_id) !== _ocLive.session_id || srv.date !== _ocLive.date)) {
+    _ocLive = { session_id: String(srv.session_id), date: srv.date || '', started_at: (_ocLive && _ocLive.started_at) || null };
+    ocRenderLive();
+    if (!live) { _ocBoard = null; _ocBoardSig = ''; await ocLoadBoard(); ocSchedulePoll(); return; }   // 미리보기 대신 진행 중 회차로
+  }
+  _ocBoard = d;
+  const nowMs = Date.parse(d.now) || (Date.now() + _ocSkew);
+  const sig = JSON.stringify([d.live, ocIsLive(), _ocPickId, d.students.map(s => [s, ocPresence(s, nowMs).cls])]);
+  if (sig !== _ocBoardSig) { _ocBoardSig = sig; ocRenderBoard(); }
+  ocTickClock();
+  if (ocIsLive() && !_ocClockTimer) _ocClockTimer = setInterval(ocTickClock, 1000);
+}
+
+function ocRenderBoard() {
+  const box = document.getElementById('oc-board');
+  const d = _ocBoard;
+  if (!box || !d) return;
+  const live = ocIsLive();
+  const nowMs = Date.parse(d.now) || (Date.now() + _ocSkew);
+  const students = d.students || [];
+  const sess = ocSessionById(live ? _ocLive.session_id : _ocPickId);
+  const label = escapeHtml(sess ? ocSessionLabel(sess) : '(설정에서 지운 회차)');
+  const head = live
+    ? `<div class="oc-board-head on"><span class="oc-dot"></span><strong>${label} 진행 중</strong> · 입장 ${students.filter(s => s.entered).length}명 / 승인 ${students.length}명 <span class="oc-muted">· 3초마다 갱신</span></div>`
+    : `<div class="oc-board-head">시작 전 — <strong>${label}</strong> ${escapeHtml(ocDateLabel(sess ? ocNextDate(sess.day) : ''))} 승인 학생 미리보기 <button class="btn btn-light btn-sm" onclick="ocLoadBoard()">새로고침</button></div>`;
+  if (!students.length) { box.innerHTML = head + '<p class="oc-muted">이 회차에 승인된 학생이 없어요.</p>'; return; }
+  box.innerHTML = head + `<div class="oc-scroll"><table class="data-table oc-board-table"><thead><tr><th>학생</th><th>재시험 과목 <small>(본시 커트 미달 · 통과 체크 전 — 자동)</small></th><th>본시 통과</th></tr></thead><tbody>`
+    + students.map(st => ocBoardRow(st, nowMs, live)).join('') + '</tbody></table></div>';
+}
+
+function ocBoardRow(st, nowMs, live) {
+  const sid = parseInt(st.student_id), wid = parseInt(st.week_id);
+  const pres = live ? ocPresence(st, nowMs) : null;
+  const lab = x => (String((x && x.label) || '').trim() || '항목');   // 본시 항목 이름이 빈 칸일 수 있다
+  const fails = (st.failing || []).map(f => `<span class="oc-fail" title="본시 커트 미달">${escapeHtml(lab(f))} ${escapeHtml(ocNum(f.score))}/${escapeHtml(ocNum(f.cut))}</span>`).join('');
+  const warns = [];
+  if (st.paper === false) warns.push('이 주차 재시험지가 없어요 — ③ 칸에서 올려 주세요');
+  (st.unlinked || []).forEach(u => warns.push(`본시 '${lab(u)}'에 연결된 재시험 과목이 없어요`));
+  const subs = (st.subjects || []).map(sub => ocBoardSubj(sid, wid, sub)).join('') || (st.paper === false ? '' : '<span class="oc-muted">재시험 과목 없음</span>');
+  const pass = (st.failing || []).map((f, fi) => `<button class="btn btn-sm oc-btn-ok" onclick="ocBoardPass(${sid}, ${fi})">${escapeHtml(lab(f))} 통과</button>`).join('');
+  return `<tr><td class="oc-st"><strong>${escapeHtml(st.name || '')}</strong><div class="oc-sub">${escapeHtml(st.class_name || '')}${st.week_label ? ` · ${escapeHtml(st.week_label)}` : ''}</div>${pres ? `<div class="oc-pres ${pres.cls}">${pres.text}</div>` : ''}</td>`
+    + `<td>${fails ? `<div class="oc-fails">${fails}</div>` : ''}${warns.map(w => `<div class="oc-warn">${escapeHtml(w)}</div>`).join('')}<div>${subs}</div></td>`
+    + `<td class="oc-actions">${pass || '<span class="oc-muted">—</span>'}</td></tr>`;
+}
+
+function ocBoardSubj(sid, wid, sub) {
+  const a = sub.attempt;
+  const key = OC_SUBJECTS.some(x => x.key === sub.key) ? sub.key : '';
+  const label = escapeHtml(sub.label || ocSubjectLabel(sub.key));
+  if (!a) return `<div class="oc-subj"><button class="btn btn-primary btn-sm" onclick="ocOpen(${sid}, ${wid}, '${key}')" ${key ? '' : 'disabled'}>${label} 열기 · ${ocNum(sub.minutes)}분</button>`
+    + `<div class="oc-meta">${ocNum(sub.count)}문항 · 만점 ${ocNum(sub.max)}${sub.cut !== null && sub.cut !== undefined ? ` · 커트 ${ocNum(sub.cut)}` : ''}</div></div>`;
+  const id = parseInt(a.id);
+  if (a.status === 'open') {
+    return `<div class="oc-subj open"><div><b>${label}</b> · 시험 중 <span class="oc-remain" data-deadline="${attrEsc(a.deadline || '')}">${ocRemainText(a.deadline)}</span></div>`
+      + `<div class="oc-meta">${ocNum(a.tryNo || 1)}번째 시도 · 이탈 ${ocNum(a.leaves || 0)}회${a.extra_min ? ` · 연장 ${ocNum(a.extra_min)}분` : ''}</div>`
+      + `<div class="oc-btns"><button class="btn btn-danger btn-sm" onclick="ocAttemptOp(${id}, 'close')">닫기</button><button class="btn btn-light btn-sm" onclick="ocAttemptOp(${id}, 'close60')">1분 뒤 닫기</button><button class="btn btn-primary btn-sm" onclick="ocAttemptOp(${id}, 'extend5')">+5분</button></div></div>`;
+  }
+  const max = a.max ?? sub.max;
+  const full = a.score !== null && a.score !== undefined && max !== null && max !== undefined && Number(a.score) >= Number(max);
+  const canFix = !a.revealed && !(a.pending > 0) && !full;
+  const why = a.revealed ? '정답을 공개한 과목은 고칠 수 없어요' : a.pending > 0 ? '채점이 끝나야 열 수 있어요' : full ? '만점이에요' : '틀린 문항만 다시 열어요';
+  const cut = sub.cut !== null && sub.cut !== undefined && a.score !== null && a.score !== undefined && !(a.pending > 0)
+    ? (Number(a.score) >= Number(sub.cut) ? ' <span class="oc-ok">커트 넘음</span>' : ' <span class="oc-bad">커트 미달</span>') : '';
+  return `<div class="oc-subj done"><div><b>${label}</b> ${ocNum(a.score)}/${ocNum(max)}${a.pending > 0 ? ` <span class="oc-pend">채점 대기 ${ocNum(a.pending)}</span>` : ''}${cut}</div>`
+    + `<div class="oc-meta">${ocNum(a.tryNo || 1)}번째 시도${a.changed !== null && a.changed !== undefined ? ` · 바꾼 문항 ${ocNum(a.changed)}` : ''} · 이탈 ${ocNum(a.leaves || 0)}회${a.revealed ? ' · 정답 공개함' : ''}</div>`
+    + `<div class="oc-btns"><button class="btn btn-gold btn-sm" onclick="ocAttemptOp(${id}, 'fix')" ${canFix ? '' : 'disabled'} title="${attrEsc(why)}">고칠 기회</button>`
+    + `<button class="btn btn-light btn-sm" onclick="ocAttemptOp(${id}, '${a.revealed ? 'hide' : 'reveal'}')">${a.revealed ? '정답·해설 숨기기' : '정답·해설 공개'}</button></div></div>`;
+}
+
+async function ocOpen(sid, wid, key) {
+  if (_ocActBusy || !key) return;
+  if (!ocIsLive() && !confirm(`회차가 시작 전이에요. 그래도 ${ocSubjectLabel(key)} 과목을 열까요?\n(학생 화면에 바로 문제가 뜨고 시간이 흘러요)`)) return;
+  _ocActBusy = true;
+  let r;
+  try { r = await ocCall('open', { student_id: sid, week_id: wid, subject: key }); } finally { _ocActBusy = false; }
+  if (!r.ok) showToast('❌ ' + ocErrMsg(r), 4000);
+  else showToast(`✅ ${ocSubjectLabel(key)} 과목을 열었어요`);
+  await ocLoadBoard();
+}
+
+const OC_ACTS = {
+  close: { op: 'close', body: {}, ask: '이 과목을 지금 닫을까요?\n학생이 저장한 답까지 제출되고 채점돼요.', done: '닫았어요' },
+  close60: { op: 'close', body: { after_sec: 60 }, done: '1분 뒤에 닫혀요' },
+  extend5: { op: 'extend', body: { minutes: 5 }, done: '5분 연장했어요' },
+  fix: { op: 'fix', body: {}, done: '고칠 기회를 열었어요 — 틀린 문항만 다시 풀어요' },
+  reveal: { op: 'reveal', body: { on: true }, ask: '이 학생에게 이 과목 정답·해설을 보여 줄까요?\n공개한 과목은 더 고칠 수 없고, 학생 화면에 오답 정리가 열려요.', done: '정답·해설을 공개했어요' },
+  hide: { op: 'reveal', body: { on: false }, done: '정답·해설을 숨겼어요' }
+};
+async function ocAttemptOp(id, act) {
+  const A = OC_ACTS[act];
+  if (!A || _ocActBusy) return;
+  if (A.ask && !confirm(A.ask)) return;
+  _ocActBusy = true;
+  let r;
+  try { r = await ocCall(A.op, { attempt_id: id, ...A.body }); } finally { _ocActBusy = false; }
+  if (!r.ok) showToast('❌ ' + ocErrMsg(r), 4000);
+  else showToast('✅ ' + A.done);
+  ocSyncAttempt(r.ok && r.data && r.data.attempt);
+  await ocLoadBoard();
+  if (_ocDet && _ocDet.aid === id) ocResPick(id, true);
+}
+// op 응답의 시도로 결과 목록 한 줄을 맞춘다
+function ocSyncAttempt(at) {
+  if (!at || !_ocRes) return;
+  const row = _ocRes.rows.find(x => x.id === at.id);
+  if (!row) return;
+  ['status', 'try_no', 'score', 'max', 'pending', 'revealed', 'grades', 'tries', 'submitted_at'].forEach(k => { if (at[k] !== undefined) row[k] = at[k]; });
+  ocRenderResults();
+}
+
+function ocBoardPass(sid, fi) {
+  const st = ((_ocBoard && _ocBoard.students) || []).find(s => parseInt(s.student_id) === sid);
+  const f = st && (st.failing || [])[fi];
+  if (f) ocPassItem(sid, parseInt(st.week_id), f.key, String(f.label || '').trim() || '항목', st.name);
+}
+
+// 본시 항목 '재시험 통과' 체크 → scores.retest_pass[key] = true.
+// 점수 입력 탭 자동 저장과 같은 저장 함수(scoreFieldsOf → scoreWritePlan)를 쓴다: 저장 직전 DB를 다시 읽고, retest_pass는 DB 값 위에 이 키만 합친다
+// (그사이 다른 곳에서 체크한 다른 항목을 지우지 않게). 점수 입력 탭이 같은 주차를 띄워 두었으면 그 줄 체크도 맞춘다(syncScoreTabCells).
+async function ocPassItem(sid, wid, key, label, name) {
+  if (!confirm(`${name || '이 학생'} 학생의 본시 '${label}' 재시험 통과를 체크할까요?\n클리닉 배정표·학부모 화면에 '재시험 통과'로 보이고, 이 항목에 연결된 과목 중 아직 안 본 과목은 진행판에서 빠져요(본 기록은 남아요).`)) return false;
+  const [cur, wk] = await Promise.all([
+    apiReqRetry(`scores?student_id=eq.${sid}&week_id=eq.${wid}&select=id,student_id,week_id,retest_pass,item_scores,${ITEM_KEYS.join(',')}`),
+    apiReqRetry(`weeks?id=eq.${wid}&select=id,item_config`)
+  ]);
+  if (!cur.ok || !Array.isArray(cur.data) || !wk.ok || !Array.isArray(wk.data) || !wk.data[0]) { showToast('❌ 최신 점수를 확인하지 못해 저장하지 않았어요. 다시 눌러 주세요.', 4000); return false; }
+  const db = cur.data[0];
+  if (!db) { showToast('❌ 이 주차 점수 행이 없어요 — 점수 입력 탭에서 확인해 주세요', 4000); return false; }
+  const items = normalizeItemConfig(wk.data[0].item_config).filter(it => it.active);
+  const it = items.find(x => x.key === key);
+  const base = scoreFieldsOf(db, items);
+  if (!it || !isBelowCut(base.items[key], it.cut)) { showToast('⚠️ 이 항목은 지금 커트 미달이 아니에요 — 점수 입력 탭에서 확인해 주세요', 4000); if (_ocBoard) ocLoadBoard(); return false; }
+  if (base.retest[key]) { showToast('이미 재시험 통과로 체크돼 있어요'); if (_ocBoard) ocLoadBoard(); return false; }
+  const screen = { ...base, items: { ...base.items }, retest: { ...base.retest, [key]: true } };
+  const plan = scoreWritePlan({ scalars: [], items: [], retest: [key], any: true }, screen, db, items, wid, sid, false);
+  if (!plan) return false;
+  const r = await apiReqRetry(plan.path, plan.method, plan.body, 'return=minimal');
+  if (!r.ok) { showToast(`❌ 저장하지 못했어요 (${r.status || '연결 실패'})`, 4000); return false; }
+  syncScoreTabCells(wid, sid, { [key]: base.items[key] }, plan.body.retest_pass, { [key]: base.items[key] });
+  delete scoreCache[wid];
+  invalidateAfterScoreWrite(wid);
+  showToast(`✅ ${name || ''} '${label}' 재시험 통과로 체크했어요!`);
+  if (_ocRes && _ocRes.scores[`${sid}:${wid}`]) { _ocRes.scores[`${sid}:${wid}`].retest_pass = plan.body.retest_pass; ocRenderResults(); }
+  if (_ocDet && _ocDet.sc && _ocDet.att && _ocDet.att.student_id === sid && _ocDet.att.week_id === wid) { _ocDet.sc.retest_pass = plan.body.retest_pass; ocRenderResDetail(); }
+  if (_ocBoard) ocLoadBoard();
+  return true;
+}
+
+// ── 채점 글 받기 · 채점 결과 붙여 넣기 ──
+async function ocFetchGradeCtx(ids) {
+  const r = await apiReqRetry(`retest_attempts?id=in.(${ids.join(',')})&select=id,student_id,week_id,subject,status,try_no,answers,grades`);
+  if (!r.ok || !Array.isArray(r.data)) { showToast('❌ ' + (ocNotReady(r) ? OC_NOT_READY : `시도를 불러오지 못했어요 (${r.status || '연결 실패'})`), 4000); return null; }
+  const att = {};
+  r.data.forEach(a => { att[a.id] = a; });
+  const wids = [...new Set(r.data.map(a => a.week_id))], sids = [...new Set(r.data.map(a => a.student_id))];
+  const [p, s] = await Promise.all([
+    wids.length ? apiReqRetry(`retest_papers?week_id=in.(${wids.join(',')})&select=week_id,data`) : { ok: true, data: [] },
+    sids.length ? apiReqRetry(`students?id=in.(${sids.join(',')})&select=id,name`) : { ok: true, data: [] }
+  ]);
+  if (!p.ok || !Array.isArray(p.data)) { showToast(`❌ 재시험지를 불러오지 못했어요 (${p.status || '연결 실패'})`, 4000); return null; }
+  const papers = {}, names = {};
+  p.data.forEach(x => { papers[x.week_id] = x.data; });
+  (s.ok && Array.isArray(s.data) ? s.data : []).forEach(x => { names[x.id] = x.name; });
+  return { att, papers, names };
+}
+
+// from: 'board' = 지금 진행판의 시도 · 'results' = 학생별 결과 목록(기간·반 거르기)의 시도. 대기 문항이 있는 제출된 시도만
+async function ocExportGrades(from) {
+  if (_ocGradeBusy) return;
+  let ids = [];
+  if (from === 'board') {
+    ((_ocBoard && _ocBoard.students) || []).forEach(st => (st.subjects || []).forEach(s => { const a = s.attempt; if (a && a.status === 'submitted' && a.pending > 0) ids.push(parseInt(a.id)); }));
+  } else if (_ocRes) {
+    const cf = parseInt(document.getElementById('oc-res-class-filter').value) || 0;
+    ids = _ocRes.rows.filter(a => a.status === 'submitted' && a.pending > 0 && (!cf || (_ocRes.weeks[a.week_id] || {}).class_id === cf)).map(a => a.id);
+  }
+  ids = [...new Set(ids)].filter(Boolean);
+  if (!ids.length) { showToast(from === 'board' ? '진행판에 채점 대기 문항이 있는 시도가 없어요' : '결과 목록에 채점 대기 문항이 있는 시도가 없어요', 3500); return; }
+  _ocGradeBusy = true;
+  try {
+    const ctx = await ocFetchGradeCtx(ids);
+    if (!ctx) return;
+    const ex = ocGradeExport(ids.map(id => ctx.att[id]).filter(Boolean), ctx.papers, ctx.names, ocKstDate());
+    if (!ex.count) { showToast('채점 대기 문항이 없어요 (그사이 채점됐어요)', 3500); return; }
+    const blob = new Blob([ex.text], { type: 'text/plain;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `온라인재시험_채점요청_${ocKstDate().replace(/-/g, '')}.txt`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    const copied = await ocCopyText(ex.text);
+    showToast(`📄 채점 글 — 시도 ${ex.tries}개 · ${ex.count}문항 내려받기${copied ? ' · 복사' : ''} 완료. ChatGPT 결과는 '채점 결과 붙여 넣기'에`, 5000);
+  } finally { _ocGradeBusy = false; }
+}
+
+function ocOpenGradePaste() {
+  const box = document.getElementById('oc-grade-box');
+  if (!box) return;
+  box.style.display = '';
+  if (!box.dataset.ready) {
+    box.innerHTML = `<div class="wr-review"><div class="mrep-preview-head"><span><strong>📥 채점 결과 붙여 넣기</strong> — ChatGPT가 준 'A55-25 = 1 | 사유' 줄들</span><button class="btn btn-light btn-sm" onclick="ocCloseGradePaste()">닫기</button></div>`
+      + `<textarea id="oc-grade-text" class="wr-text" spellcheck="false" placeholder="A55-25 = 1&#10;A61-3 = 2.5 | 해석이 일부 빠짐"></textarea>`
+      + `<div class="wr-input-actions"><button class="btn btn-primary btn-sm" onclick="ocReadGradePaste()">읽기</button><span class="oc-muted" style="font-size:11.5px">읽은 뒤 미리보기를 확인하고 '반영하기'를 눌러야 들어가요</span></div><div id="oc-grade-review"></div></div>`;
+    box.dataset.ready = '1';
+  }
+  box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  const ta = document.getElementById('oc-grade-text');
+  if (ta) ta.focus({ preventScroll: true });
+}
+function ocCloseGradePaste() {
+  const box = document.getElementById('oc-grade-box');
+  if (box) { box.style.display = 'none'; box.innerHTML = ''; delete box.dataset.ready; }
+  _ocGradeDoc = null;
+}
+
+async function ocReadGradePaste() {
+  const ta = document.getElementById('oc-grade-text'), rv = document.getElementById('oc-grade-review');
+  if (!ta || !rv || _ocGradeBusy) return;
+  const { rows, bad } = ocParseGradeText(ta.value);
+  _ocGradeDoc = null;
+  if (!rows.length) {
+    rv.innerHTML = bad.length ? `<div class="oc-errs"><strong>읽지 못한 줄 ${bad.length}개</strong><ul>${bad.map(p => `<li>${p.line}번째 줄: ${escapeHtml(p.msg)} — ${escapeHtml(p.text)}</li>`).join('')}</ul></div>`
+      : "<p class=\"oc-muted\">읽을 줄이 없어요. 'A55-25 = 1' 모양의 줄을 붙여 넣어 주세요.</p>";
+    return;
+  }
+  rv.innerHTML = OC_LOADING;
+  const ctx = await ocFetchGradeCtx([...new Set(rows.map(r => r.aid))]);
+  if (!ctx) { rv.innerHTML = ''; return; }
+  const { by, problems } = ocCheckGrades(rows, ctx.att, ctx.papers);
+  _ocGradeDoc = { by, ctx, problems: [...bad.map(b => ({ line: b.line, msg: `${b.msg} — ${b.text}` })), ...problems].sort((a, b) => a.line - b.line) };
+  ocRenderGradeReview();
+}
+
+function ocRenderGradeReview() {
+  const rv = document.getElementById('oc-grade-review'), G = _ocGradeDoc;
+  if (!rv || !G) return;
+  const aids = Object.keys(G.by);
+  const nItems = aids.reduce((n, k) => n + Object.keys(G.by[k]).length, 0);
+  const probs = G.problems.length ? `<div class="oc-errs"><strong>빼고 넣을 줄 ${G.problems.length}개</strong><ul>${G.problems.map(p => `<li>${p.line}번째 줄: ${escapeHtml(p.msg)}</li>`).join('')}</ul></div>` : '';
+  const tables = aids.map(aid => {
+    const a = G.ctx.att[aid], subj = ocPaperSubject(G.ctx.papers[a.week_id], a.subject);
+    const body = Object.keys(G.by[aid]).map(n => {
+      const it = subj.items.find(x => String(x.n) === n), g = G.by[aid][n], prev = (a.grades || {})[n];
+      const mine = subj.key === 'grammar' ? ((a.answers && a.answers.spots) || {})[n] : (a.answers || {})[n];
+      return `<tr><td>${escapeHtml(n)}</td><td>${escapeHtml(ocAnsShow(subj.key, mine) || '(비움)')}</td><td>${prev ? `${ocNum(prev.s)} (GPT)` : '대기'}</td><td><strong>${ocNum(g.s)}</strong> / ${ocNum(it.pts)}</td><td>${escapeHtml(g.note || '')}</td></tr>`;
+    }).join('');
+    return `<div class="oc-grade-att"><div><strong>A${escapeHtml(aid)}</strong> · ${escapeHtml(G.ctx.names[a.student_id] || '')} · ${escapeHtml(subj.label || ocSubjectLabel(a.subject))} · ${ocNum(a.try_no)}차</div>`
+      + `<table class="data-table oc-mini-table"><thead><tr><th>번호</th><th>학생 답</th><th>지금</th><th>넣을 점수</th><th>사유</th></tr></thead><tbody>${body}</tbody></table></div>`;
+  }).join('');
+  rv.innerHTML = probs + (nItems
+    ? tables + `<div class="wt-confirm"><button class="btn btn-gold btn-sm" id="oc-grade-apply" onclick="ocApplyGrades()">반영하기 (시도 ${aids.length}개 · ${nItems}문항)</button></div>`
+    : '<p class="oc-muted">넣을 줄이 없어요.</p>');
+}
+
+async function ocApplyGrades() {
+  const G = _ocGradeDoc;
+  if (!G || _ocGradeBusy) return;
+  const aids = Object.keys(G.by);
+  const n = aids.reduce((s, k) => s + Object.keys(G.by[k]).length, 0);
+  if (!n || !confirm(`시도 ${aids.length}개 · ${n}문항에 GPT 채점을 넣을까요?`)) return;
+  _ocGradeBusy = true;
+  const btn = document.getElementById('oc-grade-apply');
+  if (btn) btn.disabled = true;
+  let ok = 0;
+  const fail = [];
+  try {
+    for (const aid of aids) {
+      const r = await ocCall('grade', { attempt_id: parseInt(aid), grades: G.by[aid] });
+      if (r.ok) { ok++; ocSyncAttempt(r.data && r.data.attempt); }
+      else fail.push(`A${aid}: ${ocErrMsg(r)}`);
+    }
+  } finally { _ocGradeBusy = false; }
+  _ocGradeDoc = null;
+  const rv = document.getElementById('oc-grade-review');
+  if (rv) rv.innerHTML = `<div class="mrep-result">✅ 시도 ${ok}개에 GPT 채점을 넣었어요${fail.length ? `<br><span class="oc-bad">못 넣은 시도 ${fail.length}개:</span> ${fail.map(escapeHtml).join(' · ')}` : ''}</div>`;
+  showToast(fail.length ? `⚠️ ${ok}개 넣음 · ${fail.length}개 실패` : `✅ GPT 채점을 넣었어요 (시도 ${ok}개)`, 4000);
+  if (_ocBoard) ocLoadBoard();
+  if (_ocDet && _ocDet.att) ocResPick(_ocDet.att.id, true);
+}
+
+// ── ⑤ 학생별 재시험 결과 · 오답 정리 ──
+function ocFillResClassFilter() {
+  const sel = document.getElementById('oc-res-class-filter');
+  if (!sel) return;
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">전체 반</option>' + classes.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
+  sel.value = classes.some(c => String(c.id) === cur) ? cur : '';
+}
+
+async function ocLoadResults() {
+  const list = document.getElementById('oc-res-list');
+  if (!list) return;
+  const seq = ++_ocResSeq;
+  list.innerHTML = OC_LOADING;
+  const days = parseInt(document.getElementById('oc-res-period').value) || 0;
+  const since = days ? new Date(Date.now() - days * 86400000).toISOString() : '';
+  const r = await apiReqRetry(`retest_attempts?${since ? `created_at=gte.${encodeURIComponent(since)}&` : ''}order=created_at.desc&limit=1000&select=id,student_id,week_id,subject,status,try_no,score,max,pending,revealed,grades,tries,created_at,opened_at,submitted_at`);
+  if (seq !== _ocResSeq) return;
+  if (!r.ok || !Array.isArray(r.data)) { _ocRes = null; list.innerHTML = ocFailHtml(r, '재시험 기록을 불러오지 못했어요'); return; }
+  const rows = r.data;
+  const sids = [...new Set(rows.map(x => x.student_id))], wids = [...new Set(rows.map(x => x.week_id))];
+  const empty = { ok: true, data: [] };
+  const [st, wk, pa, sc, nt] = rows.length ? await Promise.all([
+    apiReqRetry(`students?id=in.(${sids.join(',')})&select=id,name,class_id`),
+    apiReqRetry(`weeks?id=in.(${wids.join(',')})&select=id,class_id,label,test_date,item_config,created_at`),
+    apiReqRetry(`retest_papers?week_id=in.(${wids.join(',')})&select=week_id,subjects:data->subjects`),
+    apiReqRetry(`scores?week_id=in.(${wids.join(',')})&student_id=in.(${sids.join(',')})&select=id,student_id,week_id,retest_pass,item_scores,${ITEM_KEYS.join(',')}`),
+    apiReqRetry(`wrong_notes?week_id=in.(${wids.join(',')})&student_id=in.(${sids.join(',')})&select=id,student_id,week_id,subject,item,status`)
+  ]) : [empty, empty, empty, empty, empty];
+  if (seq !== _ocResSeq) return;
+  const list_ = x => (x.ok && Array.isArray(x.data) ? x.data : []);
+  const students = {}, weeks = {}, papers = {}, scores = {};
+  list_(st).forEach(x => { students[x.id] = x; });
+  list_(wk).forEach(x => { weeks[x.id] = x; });
+  list_(pa).forEach(x => { papers[x.week_id] = Array.isArray(x.subjects) ? x.subjects : []; });
+  list_(sc).forEach(x => { scores[`${x.student_id}:${x.week_id}`] = x; });
+  _ocRes = { rows, students, weeks, papers, scores, notes: list_(nt) };
+  ocRenderResults();
+}
+
+// 1차 시도에서 만점이 아니었던 문항 n (오답 정리 대상 — ★ 서버 6-1 results.wrong과 같은 기준)
+function ocWrongItems(a, subj) {
+  if (!a || !subj) return [];
+  const g1 = a.try_no > 1 && Array.isArray(a.tries) && a.tries[0] ? (a.tries[0].grades || {}) : (a.grades || {});
+  return (subj.items || []).filter(it => { const g = g1[it.n]; return !g || Number(g.s) < Number(it.pts); }).map(it => String(it.n));
+}
+
+function ocResChip(a, subj, sc) {
+  const label = escapeHtml((subj && subj.label) || ocSubjectLabel(a.subject));
+  const pass = !!(subj && (subj.link || []).length && sc && subj.link.every(k => sc.retest_pass && sc.retest_pass[k] === true));
+  let cls = '', mark = '';
+  if (a.status === 'open') { cls = 'open'; mark = ' · 시험 중'; }
+  else if (a.pending > 0) { cls = 'pend'; mark = ` · 채점 중 ${ocNum(a.pending)}`; }
+  else if (pass) { cls = 'pass'; mark = ' ✓'; }
+  else if (subj && subj.cut !== null && subj.cut !== undefined && a.score !== null && Number(a.score) < Number(subj.cut)) { cls = 'fail'; mark = ' ✗'; }
+  return `<button class="oc-chip ${cls}${_ocDet && _ocDet.aid === a.id ? ' sel' : ''}" onclick="ocResPick(${parseInt(a.id)})">${label} ${ocNum(a.score)}/${ocNum(a.max)}${mark}${a.try_no > 1 ? ` <small>${ocNum(a.try_no)}차</small>` : ''}</button>`;
+}
+
+function ocRenderResults() {
+  const list = document.getElementById('oc-res-list'), R = _ocRes;
+  if (!list || !R) return;
+  const cf = parseInt(document.getElementById('oc-res-class-filter').value) || 0;
+  const groups = new Map();
+  R.rows.forEach(a => {
+    const w = R.weeks[a.week_id];
+    if (cf && (!w || w.class_id !== cf)) return;
+    const k = `${a.student_id}:${a.week_id}`;
+    if (!groups.has(k)) groups.set(k, { sid: a.student_id, wid: a.week_id, atts: [], first: a.created_at });
+    const g = groups.get(k);
+    g.atts.push(a);
+    if (a.created_at < g.first) g.first = a.created_at;
+  });
+  if (!groups.size) { list.innerHTML = '<p class="oc-muted">이 기간·반에 온라인 재시험 기록이 없어요.</p>'; return; }
+  list.innerHTML = [...groups.values()].map(g => {
+    const st = R.students[g.sid] || {}, w = R.weeks[g.wid] || {};
+    const subs = R.papers[g.wid] || [];
+    const sc = R.scores[`${g.sid}:${g.wid}`];
+    const order = k => { const i = subs.findIndex(s => s.key === k); return i < 0 ? 99 : i; };
+    const atts = g.atts.slice().sort((x, y) => order(x.subject) - order(y.subject));
+    const chips = atts.map(a => ocResChip(a, subs.find(s => s.key === a.subject), sc)).join('');
+    // 아직 안 본 과목: 미달 본시 항목에 연결됐는데 시도가 없는 과목(★ 서버 4장과 같은 계산)
+    const failing = ocFailingItems(w, sc), taken = new Set(g.atts.map(a => a.subject));
+    const left = subs.filter(s => !taken.has(s.key) && (s.link || []).some(k => failing.some(f => f.key === k)))
+      .map(s => `<span class="oc-chip idle">${escapeHtml(s.label || ocSubjectLabel(s.key))} · 아직 안 봄</span>`).join('');
+    const revealed = atts.filter(a => a.revealed);
+    const wrongN = revealed.reduce((n, a) => n + ocWrongItems(a, subs.find(s => s.key === a.subject)).length, 0);
+    const notes = R.notes.filter(x => x.student_id === g.sid && x.week_id === g.wid);
+    const okN = notes.filter(x => x.status === 'ok').length, waitN = notes.filter(x => x.status === 'submitted').length;
+    const noteChip = wrongN || notes.length ? `<button class="oc-chip note" onclick="ocResPick(${parseInt((revealed[0] || atts[0]).id)}, false, true)">오답 정리 ${okN}/${wrongN}${waitN ? ` · 확인 대기 ${waitN}` : ''}</button>` : '';
+    return `<div class="oc-res-st"><div><strong>${escapeHtml(st.name || `학생 ${g.sid}`)}</strong> <span class="oc-sub">${escapeHtml(w.class_id ? ocClassName(w.class_id) : '')} · ${escapeHtml(w.label || w.test_date || '')} · ${escapeHtml(ocWhen(g.first).split(' ')[0])}</span></div><div>${chips}${left}${noteChip}</div></div>`;
+  }).join('');
+}
+
+async function ocResPick(aid, keep, toNotes) {
+  const box = document.getElementById('oc-res-detail');
+  if (!box) return;
+  const seq = ++_ocDetSeq;
+  if (!keep) { box.innerHTML = OC_LOADING; _ocNoteRedo = null; }
+  if (!_ocDet || _ocDet.aid !== aid) _ocDet = { aid };
+  ocRenderResults();
+  const r = await apiReqRetry(`retest_attempts?id=eq.${aid}&select=*`);
+  if (seq !== _ocDetSeq) return;
+  if (!r.ok || !Array.isArray(r.data) || !r.data[0]) { box.innerHTML = ocFailHtml(r, '시도 기록을 불러오지 못했어요'); return; }
+  const att = r.data[0];
+  const [pp, nn, ss, ww, su] = await Promise.all([
+    apiReqRetry(`retest_papers?week_id=eq.${att.week_id}&select=week_id,data`),
+    apiReqRetry(`wrong_notes?student_id=eq.${att.student_id}&week_id=eq.${att.week_id}&subject=eq.${encodeURIComponent(att.subject)}&select=*`),
+    apiReqRetry(`scores?student_id=eq.${att.student_id}&week_id=eq.${att.week_id}&select=id,student_id,week_id,retest_pass,item_scores,${ITEM_KEYS.join(',')}`),
+    apiReqRetry(`weeks?id=eq.${att.week_id}&select=id,class_id,label,test_date,item_config`),
+    apiReqRetry(`students?id=eq.${att.student_id}&select=id,name,class_id`)
+  ]);
+  if (seq !== _ocDetSeq) return;
+  const one = x => (x.ok && Array.isArray(x.data) && x.data[0]) || null;
+  const paper = one(pp) ? one(pp).data : null;
+  _ocDet = { aid, att, paper, subj: ocPaperSubject(paper, att.subject), notes: nn.ok && Array.isArray(nn.data) ? nn.data : [], sc: one(ss), week: one(ww), st: one(su) };
+  ocSyncAttempt(att);
+  ocRenderResDetail();
+  if (!keep && (toNotes || window.innerWidth < 1000)) {
+    const target = toNotes ? document.getElementById('oc-notes') : box;
+    if (target) target.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
+}
+
+function ocAnsOf(kind, answers, n) {
+  if (kind === 'grammar') {
+    const sp = (answers && answers.spots) || {};
+    return Object.prototype.hasOwnProperty.call(sp, n) ? { has: true, text: sp[n] ? String(sp[n]) : '(고친 말 없음)', key: 'Y' + String(sp[n] || '') } : { has: false, text: '—', key: 'N' };
+  }
+  const v = (answers || {})[n];
+  const empty = v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length);
+  return { has: !empty, text: empty ? '(비움)' : ocAnsShow(kind, v), key: empty ? '' : JSON.stringify(v) };
+}
+function ocCorrectText(subj, it) {
+  if (subj.key === 'word') return (it.ans || []).join(' / ') + (it.alt && it.alt.length ? ` (다른 뜻: ${it.alt.join(' / ')})` : '');
+  if (subj.key === 'grammar') return `${ocSpotWord(subj, it.n)} → ${(it.fix || []).join(' / ')}`;
+  return ocAnsShow(subj.key, it.ans);
+}
+function ocQuestionText(subj, it) {
+  if (subj.key === 'grammar') return `밑줄 ${it.n} · ${ocSpotWord(subj, it.n)}`;
+  if (subj.key === 'ox') return `${it.p ? `[지문 ${it.p}] ` : ''}${it.q || ''}`;
+  if (subj.key === 'word') return `${it.q || ''}${it.ex ? ` — ${it.ex}` : ''}`;
+  return ocLine1(it.q || '');
+}
+const OC_BY = { auto: '자동', gpt: 'GPT', ta: '조교' };
+
+function ocRenderResDetail() {
+  const box = document.getElementById('oc-res-detail'), D = _ocDet;
+  if (!box || !D || !D.att) return;
+  const a = D.att, subj = D.subj;
+  const name = escapeHtml(D.st ? D.st.name : '학생');
+  if (!subj) { box.innerHTML = `<h4 class="oc-det-title">${name} · ${escapeHtml(ocSubjectLabel(a.subject))}</h4><div class="oc-warn">이 주차 재시험지에서 이 과목을 찾지 못했어요 — 재시험지를 지웠거나 바꿨을 수 있어요.</div>`; return; }
+  const kind = subj.key;
+  const tries = [...(Array.isArray(a.tries) ? a.tries : []).map(t => ({ ...t, cur: false })),
+    { no: a.try_no, answers: a.answers || {}, grades: a.grades || {}, opened_at: a.opened_at, submitted_at: a.submitted_at, cur: true }];
+  const dur = t => { const s = Date.parse(t.opened_at || ''), e = Date.parse(t.submitted_at || ''); return !isNaN(s) && !isNaN(e) && e >= s ? `${Math.max(1, Math.round((e - s) / 60000))}분` : '—'; };
+  const leaves = Array.isArray(a.leaves) ? a.leaves : [];
+  const max = a.max ?? subj.max;
+  const scoreTxt = `${ocNum(a.score)} / ${ocNum(max)}${subj.cut !== null && subj.cut !== undefined && a.score !== null && a.score !== undefined ? ` (커트 ${ocNum(subj.cut)} ${Number(a.score) >= Number(subj.cut) ? '넘음' : '미달'})` : ''}${a.pending > 0 ? ` · 채점 대기 ${ocNum(a.pending)}` : ''}`;
+  // 통과 버튼은 이 과목에 연결된 본시 항목만(다른 과목의 본시 항목을 여기서 잘못 체크하지 않게). 이미 통과면 표시만
+  const failing = ocFailingItems(D.week, D.sc);
+  const passList = failing.filter(f => (subj.link || []).includes(f.key));
+  const passedTags = ocWeekItems(D.week).filter(it => (subj.link || []).includes(it.key) && D.sc && D.sc.retest_pass && D.sc.retest_pass[it.key] === true)
+    .map(it => `<span class="oc-tag ok">본시 ${escapeHtml((it.label || '').trim() || '항목')} 통과됨 ✓</span>`).join('');
+  const full = a.score !== null && a.score !== undefined && Number(a.score) >= Number(max);
+  const canFix = a.status === 'submitted' && !a.revealed && !(a.pending > 0) && !full;
+  const actions = (a.status === 'submitted'
+    ? `<button class="btn btn-gold btn-sm" onclick="ocAttemptOp(${parseInt(a.id)}, 'fix')" ${canFix ? '' : 'disabled'}>고칠 기회</button>`
+      + `<button class="btn btn-light btn-sm" onclick="ocAttemptOp(${parseInt(a.id)}, '${a.revealed ? 'hide' : 'reveal'}')">${a.revealed ? '정답·해설 숨기기' : '정답·해설 공개'}</button>`
+    : '<span class="oc-pend">시험 중</span>')
+    + passList.map(f => `<button class="btn btn-sm oc-btn-ok" onclick="ocDetPass(${failing.indexOf(f)})">본시 ${escapeHtml(f.label)} 통과</button>`).join('')
+    + passedTags;
+  // 문항 줄: 어법은 정답(틀린 곳) + 학생이 고른 다른 밑줄
+  const items = (subj.items || []).map((it, idx) => ({ it, idx }));
+  const extra = [];
+  if (kind === 'grammar') {
+    const correct = new Set((subj.items || []).map(it => String(it.n)));
+    tries.forEach(t => Object.keys((t.answers && t.answers.spots) || {}).forEach(n => { if (!correct.has(n) && !extra.includes(n)) extra.push(n); }));
+    extra.sort((x, y) => Number(x) - Number(y));
+  }
+  const last = tries[tries.length - 1], prev = tries.length > 1 ? tries[tries.length - 2] : null;
+  const lockedNow = n => {
+    if (!prev || !Array.isArray(a.fix_items)) return false;
+    if (a.fix_items.includes('*')) { const g = (prev.grades || {})[n]; const it = (subj.items || []).find(x => String(x.n) === String(n)); return !!(g && it && Number(g.s) >= Number(it.pts)); }
+    return !a.fix_items.map(String).includes(String(n));
+  };
+  const markOf = (g, pts, cur) => g ? (Number(g.s) >= Number(pts) ? '<span class="oc-ok">O</span>' : Number(g.s) > 0 ? `<span class="oc-pend">${ocNum(g.s)}</span>` : '<span class="oc-bad">X</span>')
+    : (cur && a.status === 'submitted' ? '<span class="oc-pend">대기</span>' : '');
+  const rowsHtml = items.map(({ it, idx }) => {
+    const q = ocQuestionText(subj, it);
+    const cells = tries.map(t => { const v = ocAnsOf(kind, t.answers, it.n); return `<td>${t.cur && lockedNow(it.n) ? '🔒 ' : ''}${escapeHtml(v.text)} ${markOf((t.grades || {})[it.n], it.pts, t.cur)}</td>`; }).join('');
+    const changed = prev && ocAnsOf(kind, last.answers, it.n).key !== ocAnsOf(kind, prev.answers, it.n).key;
+    const g = (a.grades || {})[it.n];
+    const gradeCell = (a.status === 'submitted'
+      ? `<input type="number" class="oc-grade-inp" min="0" max="${attrEsc(String(it.pts))}" step="0.5" value="${g ? attrEsc(ocNum(g.s)) : ''}" placeholder="대기" onchange="ocGradeTa(${idx}, this)">`
+      : (g ? ocNum(g.s) : '—'))
+      + `<span class="oc-by">/${ocNum(it.pts)} ${g ? escapeHtml(OC_BY[g.by] || g.by || '') : ''}</span>${g && g.note ? `<div class="oc-by" title="${attrEsc(g.note)}">${escapeHtml(g.note.length > 40 ? g.note.slice(0, 40) + '…' : g.note)}</div>` : ''}`;
+    return `<tr class="${changed ? 'chg' : ''}"><td>${escapeHtml(String(it.n))}</td><td class="oc-q" title="${attrEsc(q)}">${escapeHtml(q.length > 70 ? q.slice(0, 70) + '…' : q)}</td>${cells}<td>${escapeHtml(ocCorrectText(subj, it))}</td><td class="oc-gcell">${gradeCell}</td></tr>`;
+  }).join('') + extra.map(n => {
+    const cells = tries.map(t => `<td>${escapeHtml(ocAnsOf(kind, t.answers, n).text)}</td>`).join('');
+    return `<tr class="oc-extra"><td>${escapeHtml(n)}</td><td>밑줄 ${escapeHtml(n)} · ${escapeHtml(ocSpotWord(subj, n))} <small>(고칠 곳 아님)</small></td>${cells}<td>—</td><td><span class="oc-by">점수 없음 (감점 없음)</span></td></tr>`;
+  }).join('');
+  // 오답 정리
+  const wrong = a.revealed ? ocWrongItems(a, subj) : [];
+  const okN = D.notes.filter(x => x.status === 'ok').length;
+  const missing = wrong.filter(n => !D.notes.some(x => String(x.item) === n));
+  const ST = { submitted: ['확인 기다림', 'pend'], ok: ['✓ 확인', 'ok'], redo: ['다시 써 오기', 'bad'] };
+  const notes = D.notes.slice().sort((x, y) => Number(x.item) - Number(y.item) || String(x.item).localeCompare(String(y.item))).map(nt => {
+    const [t, c] = ST[nt.status] || [nt.status, 'muted'];
+    const it = (subj.items || []).find(x => String(x.n) === String(nt.item));
+    const id = parseInt(nt.id);
+    return `<div class="oc-note"><div class="oc-note-head"><b>${escapeHtml(String(nt.item))}번</b>${it ? ` <span class="oc-sub">${escapeHtml(ocQuestionText(subj, it).slice(0, 50))}</span>` : ''} <span class="oc-tag ${c}">${t}</span> <span class="oc-sub">${escapeHtml(ocWhen(nt.submitted_at))}</span>`
+      + `<span class="oc-note-btns"><button class="btn btn-sm oc-btn-ok" onclick="ocNoteSet(${id}, 'ok')" ${nt.status === 'ok' ? 'disabled' : ''}>확인 ✓</button><button class="btn btn-light btn-sm" onclick="ocNoteRedoOpen(${id})">다시 써 오기</button></span></div>`
+      + `<div class="oc-note-body">${escapeHtml(nt.body || '')}</div>`
+      + (nt.ta_memo ? `<div class="oc-sub">선생님 메모: ${escapeHtml(nt.ta_memo)}</div>` : '')
+      + (_ocNoteRedo === id ? `<div class="oc-reject"><input type="text" id="oc-redo-memo" maxlength="200" placeholder="다시 써 올 때 볼 메모 (선택)" value="${attrEsc(nt.ta_memo || '')}"><button class="btn btn-primary btn-sm" onclick="ocNoteSet(${id}, 'redo')">보내기</button><button class="btn btn-light btn-sm" onclick="ocNoteRedoOpen(null)">취소</button></div>` : '')
+      + '</div>';
+  }).join('');
+  const leaveTxt = leaves.length ? ` (${leaves.slice(0, 8).map(l => `${ocHM(l.at)}${l.sec ? ` ${ocNum(l.sec)}초` : ''}${l.try ? ` · ${ocNum(l.try)}차` : ''}`).join(', ')}${leaves.length > 8 ? ' …' : ''})` : '';
+  box.innerHTML = `<div class="oc-det-head"><div><h4 class="oc-det-title">${name} · ${escapeHtml(subj.label || ocSubjectLabel(kind))}</h4>`
+    + `<div class="oc-sub">${escapeHtml((D.paper && D.paper.title) || '')} · ${scoreTxt} · 시도 ${tries.length}회 · 걸린 시간 ${tries.map(dur).join(' → ')} · 이탈 ${leaves.length}회${escapeHtml(leaveTxt)}${a.revealed ? ' · 정답 공개함' : ''}</div></div>`
+    + `<div class="oc-btns">${actions}</div></div>`
+    + `<div class="oc-scroll"><table class="data-table oc-det-table"><thead><tr><th>번호</th><th>문제</th>${tries.map((t, i) => `<th>${i + 1}차 답${t.submitted_at || t.opened_at ? ` <small>(${escapeHtml(ocHM(t.submitted_at || t.opened_at))})</small>` : ''}</th>`).join('')}<th>정답 (재시험지)</th><th>채점</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>`
+    + `<p class="oc-foot">노란 줄 = 고칠 기회에 바꾼 문항 · 🔒 = 맞아서 잠긴 문항. 채점 칸에 점수를 넣으면 조교 채점으로 바뀌고, 비우면 채점 대기로 돌아가요.</p>`
+    + `<div class="oc-notes" id="oc-notes"><h5>오답 정리 ${a.revealed ? `<small>1차에 틀린 문항 ${wrong.length}개 · 쓴 것 ${D.notes.length} · 확인 ${okN}</small>` : '<small>정답·해설을 공개하면 학생이 쓸 수 있어요</small>'}</h5>`
+    + (notes || (a.revealed ? '<p class="oc-muted">아직 쓴 오답 정리가 없어요.</p>' : ''))
+    + (missing.length ? `<div class="oc-sub">아직 안 쓴 문항: ${escapeHtml(missing.join(', '))}</div>` : '') + '</div>';
+}
+
+function ocDetPass(fi) {
+  const D = _ocDet;
+  if (!D || !D.att) return;
+  const f = ocFailingItems(D.week, D.sc)[fi];
+  if (f) ocPassItem(D.att.student_id, D.att.week_id, f.key, f.label, D.st && D.st.name);
+}
+
+// 표에서 조교 채점 — grade op(by 'ta'). 비우면 그 문항 채점을 지워 대기로
+async function ocGradeTa(idx, inp) {
+  const D = _ocDet, it = D && D.subj && (D.subj.items || [])[idx];
+  if (!it || !D.att) return;
+  const old = (D.att.grades || {})[it.n];
+  const v = inp.value.trim();
+  const s = v === '' ? null : Number(v);
+  if (s !== null && (!isFinite(s) || s < 0 || s > Number(it.pts))) { showToast(`❌ 0 ~ ${it.pts} 사이로 넣어 주세요`, 3000); inp.value = old ? ocNum(old.s) : ''; return; }
+  if (s === null && !old) return;
+  inp.disabled = true;
+  const r = await ocCall('grade', { attempt_id: D.att.id, grades: { [it.n]: { s, by: 'ta' } } });
+  if (!r.ok) {
+    showToast('❌ ' + ocErrMsg(r), 4000); inp.disabled = false; inp.value = old ? ocNum(old.s) : '';
+    if (r.data && r.data.error === 'changed') ocResPick(D.att.id, true);   // 그사이 고칠 기회가 열렸거나 다른 채점이 들어옴
+    return;
+  }
+  showToast(s === null ? `${it.n}번 채점을 지웠어요 (대기)` : `✅ ${it.n}번 ${s}점 (조교 채점)`);
+  ocSyncAttempt(r.data && r.data.attempt);
+  if (_ocBoard) ocLoadBoard();
+  ocResPick(D.att.id, true);
+}
+
+function ocNoteRedoOpen(id) {
+  _ocNoteRedo = id;
+  ocRenderResDetail();
+  const inp = document.getElementById('oc-redo-memo');
+  if (inp) inp.focus();
+}
+// 오답 정리 확인 ✓ / 다시 써 오기(메모) — wrong_notes PATCH(status, ta_memo, checked_at)
+async function ocNoteSet(id, status) {
+  const D = _ocDet;
+  const nt = D && D.notes.find(x => x.id === id);
+  if (!nt) return;
+  const body = { status, checked_at: new Date().toISOString() };
+  if (status === 'redo') body.ta_memo = ((document.getElementById('oc-redo-memo') || {}).value || '').trim() || null;
+  const r = await apiReqRetry(`wrong_notes?id=eq.${id}`, 'PATCH', body, 'return=minimal');
+  if (!r.ok) { showToast(ocNotReady(r) ? '❌ ' + OC_NOT_READY : `❌ 저장하지 못했어요 (${r.status || '연결 실패'})`, 4000); return; }
+  Object.assign(nt, body);
+  if (_ocRes) { const x = _ocRes.notes.find(n => n.id === id); if (x) x.status = status; ocRenderResults(); }
+  _ocNoteRedo = null;
+  ocRenderResDetail();
+  showToast(status === 'ok' ? '✅ 오답 정리를 확인했어요!' : '✅ 다시 써 오기로 돌려보냈어요');
 }
 
 // ── 변경 이력 · 되돌리기 ──────────────────────────────
@@ -10690,6 +12777,7 @@ function renderStudentInfo() {
     +   `<div class="si-card"><h4 class="si-h">특이사항 <small>칸에서 나가면 저장 · 학생 목록과 같은 값</small><span id="si-note-st" style="font-size:11px;font-weight:600;color:var(--gray)"></span></h4>`
     +   `<textarea class="si-note" id="si-note" onblur="saveStudentInfoNote()" placeholder="예) 형제 재원, 수요일 학원 늦음">${escapeHtml(st.note || '')}</textarea></div>`
     +   `<div class="si-card"><h4 class="si-h">모의고사</h4><div id="si-mocks">${_si.mocks ? '' : failed}</div></div>`
+    +   `<div class="si-card"><h4 class="si-h">온라인 재시험 <small>온라인 클리닉 탭 기록 · 읽기만</small></h4><div id="si-online"></div></div>`
     +   `<div class="si-card"><h4 class="si-h">상담 기록${_si.counsel ? ' <button class="btn btn-gold btn-sm" onclick="editSiNote(\'new\')">＋ 상담 기록 추가</button>' : ''}</h4><div id="si-counsel">${_si.counsel ? '' : failed}</div></div>`
     +   `<div class="si-card"><h4 class="si-h">반 이동 · 퇴원 기록 <small>2026-09 이후 변경 이력</small></h4><div id="si-moves">${_si.history ? '' : failed}</div></div>`
     + `</div></div>`;
@@ -10698,6 +12786,7 @@ function renderStudentInfo() {
   if (_si.mocks) renderSiMocks();
   if (_si.counsel) renderSiCounsel();
   if (_si.history) renderSiMoves();
+  renderSiOnline();
 }
 
 // 출결 칸: 주차마다 수업 출석과 클리닉 출석. 기록이 없는 주는 흐리게.
@@ -11040,6 +13129,49 @@ function renderSiMoves() {
   box.innerHTML = lines.length
     ? `<ul style="margin:0;padding-left:18px;font-size:12.5px;line-height:1.9;color:var(--navy)">${lines.map(l => `<li>${l}</li>`).join('')}</ul>`
     : '<p class="si-muted" style="font-size:12.5px;margin:0">반 이동·퇴원 기록이 없습니다.</p>';
+}
+
+// ── 온라인 재시험 (학생 상세 화면, 2026-12) — 읽기만. 고치기·채점·오답 정리 확인은 온라인 클리닉 탭에서 ──
+// 학생 정보를 다 그린 뒤 따로 불러온다(표가 아직 없으면 '서버 준비 전' 안내만 — 다른 칸에 영향 없음)
+function renderSiOnline() {
+  const box = document.getElementById('si-online');
+  if (!box || !_si) return;
+  if (_si.oc === undefined) { _si.oc = null; loadSiOnline(_si.st.id, _siSeq); }
+  if (!_si.oc) { box.innerHTML = '<div class="mini-loading"><span class="spinner-sm"></span>불러오는 중...</div>'; return; }
+  if (_si.oc.fail) { box.innerHTML = _si.oc.notReady ? `<div class="oc-notready">${OC_NOT_READY}</div>` : '<p style="font-size:12px;color:var(--red)">불러오지 못했어요. 목록으로 돌아가 다시 눌러주세요.</p>'; return; }
+  const { rows, notes, weekLabel } = _si.oc;
+  if (!rows.length) { box.innerHTML = '<p class="si-muted" style="font-size:12.5px;margin:0">온라인 재시험 기록이 없습니다.</p>'; return; }
+  const cnt = s => notes.filter(n => n.status === s).length;
+  const noteOf = r => notes.filter(n => n.week_id === r.week_id && n.subject === r.subject);
+  const chips = `<div class="si-chips"><span class="si-chip">온라인 재시험 <b>${rows.length}</b>과목</span>`
+    + `<span class="si-chip">오답 정리 <b>${notes.length}</b>건 (확인 ${cnt('ok')}${cnt('submitted') ? ` · 확인 대기 ${cnt('submitted')}` : ''}${cnt('redo') ? ` · 다시 써 오기 ${cnt('redo')}` : ''})</span></div>`;
+  const body = rows.map(r => {
+    const ns = noteOf(r);
+    const state = r.status === 'open' ? '<span class="oc-pend">시험 중</span>' : r.pending > 0 ? `<span class="oc-pend">채점 대기 ${ocNum(r.pending)}</span>` : '';
+    return `<tr><td>${escapeHtml(weekLabel[r.week_id] || '')}</td><td>${escapeHtml(ocSubjectLabel(r.subject))}</td>`
+      + `<td>${ocNum(r.score)} / ${ocNum(r.max)} ${state}</td><td>${ocNum(r.try_no)}회</td><td>${r.revealed ? '공개' : '<span class="si-muted">안 함</span>'}</td>`
+      + `<td>${ns.length ? `${ns.length}건${ns.filter(n => n.status === 'ok').length ? ` · 확인 ${ns.filter(n => n.status === 'ok').length}` : ''}` : '<span class="si-muted">–</span>'}</td></tr>`;
+  }).join('');
+  box.innerHTML = chips + `<table class="si-table"><thead><tr><th>주차</th><th>과목</th><th>점수</th><th>시도</th><th>정답 공개</th><th>오답 정리</th></tr></thead><tbody>${body}</tbody></table>`;
+}
+
+async function loadSiOnline(id, seq) {
+  const [a, n] = await Promise.all([
+    apiReqRetry(`retest_attempts?student_id=eq.${id}&order=created_at.desc&select=id,week_id,subject,status,try_no,score,max,pending,revealed,created_at`),
+    apiReqRetry(`wrong_notes?student_id=eq.${id}&select=id,week_id,subject,status`)
+  ]);
+  if (seq !== _siSeq || !_si) return;
+  if (!a.ok || !Array.isArray(a.data)) { _si.oc = { fail: true, notReady: ocNotReady(a) }; renderSiOnline(); return; }
+  const weekLabel = {};
+  (_si.weeks || []).forEach(x => { weekLabel[x.w.id] = x.w.label || x.w.test_date || ''; });
+  const miss = [...new Set(a.data.map(r => r.week_id))].filter(w => !(w in weekLabel));
+  if (miss.length) {
+    const w = await apiReqRetry(`weeks?id=in.(${miss.join(',')})&select=id,label,test_date`);
+    if (seq !== _siSeq || !_si) return;
+    (w.ok && Array.isArray(w.data) ? w.data : []).forEach(x => { weekLabel[x.id] = x.label || x.test_date || ''; });
+  }
+  _si.oc = { rows: a.data, notes: n.ok && Array.isArray(n.data) ? n.data : [], weekLabel };
+  renderSiOnline();
 }
 
 // ── 퇴원생 (학생 관리 탭 맨 아래 접이식 카드) ─────────────────

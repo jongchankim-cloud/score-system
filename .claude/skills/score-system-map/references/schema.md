@@ -5,7 +5,7 @@
 
 ## 목차
 - [classes](#classes) · [students](#students) · [weeks](#weeks) · [scores](#scores)
-- [mock_exams](#mock_exams) · [mock_scores](#mock_scores) · [memos](#memos) · [school_grades](#school_grades-학교-성적--2026-11-도입) · counsel_notes · clinic_bookings
+- [mock_exams](#mock_exams) · [mock_scores](#mock_scores) · [memos](#memos) · [school_grades](#school_grades-학교-성적--2026-11-도입) · counsel_notes · clinic_bookings · 온라인 클리닉(retest_papers · online_clinic_requests · retest_attempts · retest_presence · wrong_notes)
 - [item_config JSON 규약](#item_config-json-규약)
 - [비교 그룹(group_id) 규약](#비교-그룹group_id-규약)
 - [삭제 순서 (외래키)](#삭제-순서-외래키)
@@ -133,6 +133,17 @@
   학생 쪽은 Supabase 함수 `clinic-book`(세션 쿠키, 문자 발송, 그 주 `scores.clinic_memo`에 '일요일 3시' 한 줄 관리(직전 신청 줄을 찾아 바꿈) — 점수 행이 없으면 만들지 않음: scores 기본값이 점수 0·출석 true), 전날 안내는 `clinic-remind`(pg_cron 매일 09:00 UTC = 18:00 KST, reminded_at으로 한 번만). 관리자 배정표·문자가 읽는다(admin-api v18).
 - 신청 설정은 `app_settings` key `clinicBooking.v1` = `{ enabled, teacherPhone, hours: [{ day, start:'HH:MM', end:'HH:MM' }], interval: 30|60, templates: { change, cancel, remind } }` — hours는 모든 학년 공통 운영 시간(학생은 start부터 interval분마다 end 전까지의 시각을 고름, clinic-book `slotsFromHours` ★ admin `cbRowTimes`와 같은 규칙) — templates는 문자 문구(칸 `{이름}` `{반}` `{클리닉}` `{이전 클리닉}`), 없거나 비면 함수의 기본 문구.
 - 클리닉 필요 없음 자동 취소(2026-11-22, `supabase/clinic-autocancel.sql`): 설정 `autoCancel: { enabled, hwMin }`(없으면 켜짐·90). clinic-book `isExempt` — 그 주 커트 있는 사용 항목이 모두 커트 이상(또는 retest_pass true, 빈 점수 있으면 아님) + (`no_homework` 또는 `homework_rate` ≥ hwMin)이면 신청 막음(POST 409 `not_needed`)·앞으로 있을 신청 취소(문자 없음, 메모 신청 줄 지움 `cancelForPass`). 신청 뒤 점수가 들어오면 pg_cron 'clinic-pass-sweep'(10분마다 POST `clinic-book?sweep=1` → `sweepPassed`)이 정리, clinic-remind도 안내 전에 정리를 부른다. ★ 항목 규칙은 admin `normalizeItemConfig`·`itemVal`·`isBelowCut`과 같아야 함(clinic-book `cutItems`·`itemScore`). **2026-12-03:** 같은 주(주차 시험일 ±3일) 그 반 모의고사에서 커트 미달(항목 커트·총점 커트 `item_config.totalCut`, 총점은 사용 항목이 다 들어온 뒤에만)이고 `retest_pass` 체크가 없으면 클리닉 필요 없음이 아니다(clinic-book `mockRetestKeys`/`mockRetestLeft` ★ admin `loadClinicMockRetests`/`mockRetestParts`와 같은 규칙). 모의고사를 못 읽으면 취소하지 않는다(정리는 그 회차 건너뜀).
+
+## 온라인 클리닉 (2026-12-13, `supabase/online-clinic.sql`)
+
+admin-api **v24**부터 허용 목록. 다섯 표 모두 RLS 켜짐 · anon/authenticated 권한 없음 · students/weeks ON DELETE CASCADE. 학생 쪽은 함수 `clinic-retest`(세션 쿠키)만.
+- `retest_papers` — 주차(반)별 재시험지 한 행(`week_id` unique). `data = {v:1, title, text, subjects:[{key: word|reading|grammar|ox|mc|writing, label, minutes, cut, max, link:[본시 항목 key — 반마다], passages, pick, items}]}` — **정답이 들어 있음**(학생에게는 함수가 골라 보냄).
+- `online_clinic_requests` — 학생 × 주차 한 건: session_id·session_at·session_label·reason·status(pending|approved|rejected|cancelled)·reject_note·decided_at·sms.
+- `retest_attempts` — 학생 × 주차 × 과목 한 줄: status(open|submitted)·try_no·opened_at·deadline·submitted_at·extra_min·answers·grades `{n:{s,by,note?}}`·score·max·pending·fix_items·changed·tries[]·revealed·leaves[]. **UPDATE 이력은 상태·시도·채점·공개·마감이 바뀔 때만**(답 자동 저장은 안 남김), DELETE는 항상.
+- `retest_presence` — 대기실 입장·접속(student_id PK, live_date, entered_at, last_seen). 이력 없음.
+- `wrong_notes` — 오답 정리: 학생 × 주차 × 과목 × 문항 한 줄, body·status(submitted|ok|redo)·ta_memo.
+- 설정: app_settings `onlineClinic.v1`(회차·미트 링크·문자 받는 사람·신청 받기) · `onlineClinic.live`(진행 중 회차, 끝내면 {}).
+- 재시험 통과는 기존 `scores.retest_pass`(본시 항목 key 단위)를 그대로 쓴다.
 
 ## item_config JSON 규약
 
