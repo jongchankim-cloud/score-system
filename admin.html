@@ -3564,8 +3564,6 @@ async function saveItemConfig() {
   const noName = items.map((it, i) => ({ ...it, no: i + 1 })).filter(it => it.active && !it.label);
   if (noName.length) { showToast(`❌ ${noName.map(it => it.no + '번째').join(', ')} 항목의 이름을 입력하세요.`); return; }
 
-  // 열 구성이 바뀌므로 입력 중이던 점수를 보존한 뒤 재렌더
-  const preserved = collectCurrentScores();
   const classId = document.getElementById('score-class').value;
   // 항목·만점은 비교 그룹 전체에 동일하게 적용한다.
   // 그룹 내 주차마다 활성 항목·만점이 다르면 학부모 화면의 평균·석차가
@@ -3590,23 +3588,81 @@ async function saveItemConfig() {
       ? (cutAll ? `✅ 항목 설정이 저장됐어요! (커트라인 포함 비교 그룹 ${n}개 반 공통 적용)`
                 : `✅ 항목 설정이 저장됐어요! (항목·만점은 ${n}개 반 공통, 커트라인은 이 반만)`)
       : '✅ 항목 설정이 저장됐어요!';
+    // 열 구성이 바뀌므로 입력 중이던 점수를 보존한 뒤 재렌더(rerenderScoreKeepingEdits). 먼저 진행 중인 자동 저장을 마친다 —
+    // 다 그린 뒤에 끝난 저장이 새 기준값을 옛 값으로 덮지 않게, 캐시에도 방금 쓴 값이 들어가게.
+    const container = document.getElementById('score-inputs-container');
+    const seq = _scoreLoadSeq;
+    await flushScoreAutoSave();
     // 점수 캐시가 없으면(전체 저장 · 다른 반 학생 입력 · 변경 이력 되돌리기 뒤 등 캐시를 비운 경우) 빈 값으로 다시 그리면 안 된다 —
     // 과제%·평가·메모가 빈 칸, 출석이 모두 체크로 보이고 자동 저장 기준값도 '행 없음'이 돼
-    // 다음 저장이 실제 값을 덮거나 행을 새로 만든다. 그럴 땐 표를 DB에서 새로 읽어 다시 그린다.
+    // 다음 저장이 실제 값을 덮거나 행을 새로 만든다. 그럴 땐 그 주차 점수를 DB에서 새로 읽어 캐시를 채운 뒤 같은 길로 다시 그린다.
+    // ★ loadScoreInputs로 다시 읽으면 만점 초과로 저장을 보류한 칸 때문에 '주차를 이동하면 변경사항이 사라집니다' 확인 창이 떠,
+    //   [확인]이면 입력값이 사라지고 [취소]면 표 머리(만점·총점)가 옛 값으로 남았다(2026-12 R3). 못 읽으면 옛 값으로 그리지 않고 안내만.
     if (!scoreCache[weekId]) {
-      await flushScoreAutoSave();
-      syncScoreDirty();
-      showToast(doneMsg, 3500);
-      await loadScoreInputs();
-      return;
-    }
-    // 캐시된 점수 위에 입력 중이던 값 병합 후 재렌더 (미저장 점수 유지)
-    const base = JSON.parse(JSON.stringify(scoreCache[weekId]));
-    Object.keys(preserved).forEach(sid => { base[sid] = { ...(base[sid] || {}), ...preserved[sid] }; });
-    renderScoreInputs(classId, weekId, base);
+      const [rows] = await Promise.all([
+        api(`scores?week_id=eq.${weekId}&select=*`).catch(() => null),
+        fetchCarriedEvals(classId, weekId).catch(() => null)    // 이어온 과제%·평가 표시(loadScoreInputs와 같게)
+      ]);
+      if (seq !== _scoreLoadSeq || container.dataset.weekId !== String(weekId)) { showToast(doneMsg, 3500); return; }   // 그사이 다른 반·주차를 열었다
+      if (!Array.isArray(rows)) {
+        refreshGroupInfo();
+        showToast('❌ 항목 설정은 저장됐지만 점수를 다시 읽지 못했어요 — 주차를 다시 열어 주세요.', 5000);
+        return;
+      }
+      scoreCache[weekId] = {};
+      rows.forEach(s => { scoreCache[weekId][s.student_id] = s; });
+    } else if (seq !== _scoreLoadSeq || container.dataset.weekId !== String(weekId)) { showToast(doneMsg, 3500); return; }
+    rerenderScoreKeepingEdits(classId, weekId);
     refreshGroupInfo();
     showToast(doneMsg, 3500);
   } catch (e) { showToast('❌ 오류 발생: ' + e.message); }
+}
+
+// 항목 설정을 바꾼 뒤 표를 다시 그린다(saveItemConfig). 칸은 DB 값(scoreCache)으로 그리되, 화면이 자동 저장 기준값과 다른 점수 칸 —
+// 아직 저장되지 않은 입력(만점 초과로 보류 · 저장 실패) — 만 화면 값을 살린다(미저장 점수 유지).
+// ★ 기준값은 DB 값이다: 살린 칸은 그 칸의 원래 기준값(고치기 전 DB 값 — 그사이 다른 곳에서 바뀌었으면 저장할 때 묻는다), 나머지 칸은 DB 값.
+//   예전엔 살린 화면 값을 그대로 기준값으로 삼아, 만점을 고쳐 유효해진 값이나 저장에 실패했던 값이 '바뀐 칸'이 아니어서
+//   끝내 저장되지 않았다(2026-12 R3). 살린 칸이 있는 줄(과 보류 중이던 줄)은 자동 저장을 다시 줄 세운다 —
+//   새 만점 안이면 저장되고, 여전히 넘으면 '만점 초과라 저장 안 함'이 그대로 뜬다.
+function rerenderScoreKeepingEdits(classId, weekId) {
+  const wid = parseInt(weekId);
+  const cache = scoreCache[weekId] || {};
+  const oldBase = _autoBase[weekId] || {};
+  const preserved = collectCurrentScores();   // 지금 표(옛 열 구성)의 점수 칸·재시험 체크
+  const items = activeItems();                 // 새 항목 설정
+  const view = {}, kept = {};
+  Object.keys(cache).forEach(sid => { view[sid] = cache[sid]; });
+  Object.keys(preserved).forEach(sid => {
+    const p = preserved[sid], db = cache[sid] || null;
+    const ref = oldBase[sid] || scoreFieldsOf(db, items);
+    let v = null;
+    items.forEach(it => {
+      const k = it.key;
+      if (!(k in p)) return;                                     // 새로 켠 항목 — 화면에 없던 칸은 DB 값으로
+      const sv = p[k], sr = !!(p.retest_pass && p.retest_pass[k]);
+      if (scoreValEq(sv, ref.items[k]) && sr === !!ref.retest[k]) return;   // 손대지 않았거나 저장된 칸 → DB 값으로
+      if (!v) v = db ? JSON.parse(JSON.stringify(db)) : {};
+      if (!ITEM_KEYS.includes(k) || (v.item_scores && v.item_scores[k] !== undefined)) v.item_scores = { ...(v.item_scores || {}), [k]: sv };
+      else v[k] = sv;
+      const rp = { ...(v.retest_pass || {}) };
+      if (sr) rp[k] = true; else delete rp[k];
+      v.retest_pass = Object.keys(rp).length ? rp : null;
+      (kept[sid] = kept[sid] || []).push(k);
+    });
+    if (v) view[sid] = v;
+  });
+  renderScoreInputs(classId, weekId, view);
+  const B = _autoBase[weekId] || {};
+  Object.keys(kept).forEach(sid => {
+    const ref = oldBase[sid] || scoreFieldsOf(cache[sid] || null, items);
+    if (!cache[sid] && B[sid]) B[sid] = scoreFieldsOf(null, items);   // 행이 없던 학생은 '행 없음' 기준값 그대로(출석 체크 규칙 등)
+    if (!B[sid]) return;
+    kept[sid].forEach(k => { B[sid].items[k] = ref.items[k] ?? null; B[sid].retest[k] = !!ref.retest[k]; });
+  });
+  document.querySelectorAll('#score-inputs-container .score-input-row').forEach(row => {
+    const sid = row.dataset.studentId;
+    if (kept[sid] || _autoRange.has(`${wid}:${sid}`)) queueScoreAutoSave(wid, row);
+  });
 }
 
 // 점수 입력행들의 현재 값을 { studentId: {컬럼:값} } 형태로 수집
@@ -4125,6 +4181,10 @@ let _autoChains = {};    // studentId → 진행 중인 저장(Promise)
 let _autoPending = 0;    // 진행 중인 저장 수
 let _autoFailed = {};    // `${weekId}:${studentId}` → 다시 시도할 정보
 const _autoRange = new Set(); // 만점 초과로 저장을 보류한 행 `${weekId}:${studentId}`
+// 저장이 실행되며 그 줄의 칸을 정한 기록(충돌 [취소]로 되돌림 · 손대지 않은 칸을 DB 값으로 맞춤, 2026-12 R1·R2).
+// 그보다 먼저 줄 선 저장은 떠 둔 화면이 그 전 값이라, 실행될 때 이 기록대로 고쳐 쓴다(autoSaveScoreRow).
+let _autoGen = {};       // `${weekId}:${studentId}` → 기록 번호(늘기만 함). 저장을 줄 세울 때의 번호를 함께 떠 둔다
+let _autoRevs = {};      // `${weekId}:${studentId}` → [{ gen, cells:[{ k | f, v, rt, from, fromRt, always }] }]
 let _autoGroupTimer = null;
 let _autoListening = false;
 
@@ -4189,7 +4249,9 @@ function paintAutoStatus(el, state, retry) {
 
 function syncScoreDirty() { scoreDirty = _autoRange.size > 0; }
 
-function queueScoreAutoSave(weekId, row) {
+// opt.reverted: 충돌 [취소] 뒤 그 줄을 다시 줄 세운 저장 — '저장된 값으로 되돌림' 표시를 그대로 두고, 쓸 칸이 없으면 표시를 지우지 않는다.
+// opt.att: [취소]한 저장에서 숨긴 출석이 출결과 달랐다 — 쓸 칸이 없어도 다시 읽어 출석만 맞춘다.
+function queueScoreAutoSave(weekId, row, opt) {
   const sid = parseInt(row.dataset.studentId);
   const name = row.dataset.studentName || '';
   const items = activeItems();
@@ -4204,12 +4266,104 @@ function queueScoreAutoSave(weekId, row) {
     return;
   }
   _autoRange.delete(key); syncScoreDirty();
-  setAutoStatus(weekId, sid, 'saving');
+  enqueueScoreSave(weekId, sid, name, screen, items, noHw, lock, opt);
+}
+
+// 저장 한 건을 그 학생 줄에 세운다(앞 저장이 끝나야 실행). gen = 지금의 기록 번호 — 실행될 때 그 뒤 기록(_autoRevs)으로 떠 둔 화면을 고친다.
+function enqueueScoreSave(weekId, sid, name, screen, items, noHw, lock, opt) {
+  const gen = _autoGen[`${weekId}:${sid}`] || 0;
+  if (!(opt && opt.reverted)) setAutoStatus(weekId, sid, 'saving');
   _autoPending++;
-  const run = () => autoSaveScoreRow(weekId, sid, name, screen, items, noHw, lock);
+  const run = () => autoSaveScoreRow(weekId, sid, name, screen, items, noHw, lock, gen, opt);
   _autoChains[sid] = (_autoChains[sid] || Promise.resolve()).then(run, run)
     .catch(() => autoSaveFailed(weekId, sid, name))
     .finally(() => { _autoPending--; });
+}
+
+// 그 줄의 칸을 정한 기록을 남긴다(칸이 있을 때만). 이 뒤에 줄 세우는 저장은 새 번호를 떠 둔다.
+function pushScoreRevs(key, cells) {
+  if (!cells.length) return;
+  const gen = (_autoGen[key] = (_autoGen[key] || 0) + 1);
+  (_autoRevs[key] = _autoRevs[key] || []).push({ gen, cells });
+}
+
+// 떠 둔 화면(screen, 고쳐 씀)에 기록을 적용한다. always(충돌 [취소]) = 화면을 그 값으로 되돌렸으므로 언제나,
+// 아니면(DB 값으로 맞춤) 떠 둔 값이 맞추기 전 값(from) 그대로일 때만 — 그 칸을 손대지 않은 화면이었을 때만.
+function applyScoreRevs(screen, revs) {
+  revs.forEach(r => r.cells.forEach(c => {
+    if (c.k) {
+      if (!(c.k in screen.items)) return;
+      if (!c.always && !(scoreValEq(screen.items[c.k], c.from) && !!screen.retest[c.k] === !!c.fromRt)) return;
+      screen.items[c.k] = c.v; screen.retest[c.k] = !!c.rt;
+      return;
+    }
+    if (!c.always && !scoreValEq(screen[c.f], c.from)) return;
+    screen[c.f] = c.v;
+  }));
+  return screen;
+}
+
+// 점수 표 한 줄의 칸 하나(c = { k: 항목 키 } 또는 { f: 칸 이름 })를 now(scoreFieldsOf 모양) 값으로 다시 그린다. change 이벤트는 내지 않는다.
+// 충돌 [취소] 되돌리기와 손대지 않은 칸 DB 값 맞추기(R2)가 함께 쓴다.
+function paintScoreRowCell(row, c, now) {
+  if (c.k) {
+    const inp = row.querySelector(`.inp-item[data-key="${c.k}"]`);
+    if (!inp) return;
+    inp.value = now.items[c.k] ?? ''; onScoreInput(inp);
+    // 점수가 바뀌므로 그 항목의 재시험 체크도 같은 값으로
+    const chk = row.querySelector(`.inp-retest[data-key="${c.k}"]`), lab = chk && chk.closest('.retest-chk');
+    if (lab && lab.classList.contains('show')) { chk.checked = !!now.retest[c.k]; lab.classList.toggle('passed', chk.checked); }
+    return;
+  }
+  if (c.f === 'attendance') {
+    const el = row.querySelector('.inp-attend');
+    if (el) el.checked = now.attendance !== false;
+    // 숨긴 출석(그 학생 출결 기록 없음)이면 마우스를 올렸을 때의 '점수 탭 값(출석)' 설명도 맞춘다(paintScoreAttendance)
+    const cell = el && el.closest('.sa-cell.from-att');
+    if (cell && cell.title) cell.title = cell.title.replace(/점수 탭 값\((출석|결석)\)/, `점수 탭 값(${el.checked ? '출석' : '결석'})`);
+    return;
+  }
+  const el = row.querySelector({ homework_rate: '.inp-hw', homework_eval: '.inp-eval', clinic_memo: '.inp-clinic-memo' }[c.f]);
+  if (!el) return;
+  el.value = now[c.f] ?? '';
+  if (el.tagName === 'TEXTAREA') { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; }
+  if (c.f !== 'clinic_memo') el.title = String(el.value).trim() !== '' ? '이번 주차에 저장된 값' : '';
+}
+
+// ★ 손대지 않은 칸은 DB 값으로 맞춘다(2026-12 R2). 저장 직전 다시 읽은 DB 행에서, 이번 저장의 '바뀐 칸'(d)이 아닌 칸 — 떠 둔 화면 = 기준값 —
+//   이 기준값과 다르면(그사이 다른 PC·다른 반 학생 창 등에서 바뀜) 그 칸의 기준값과 화면을 DB 값으로 맞춘다. 예전엔 화면에 옛 값이 남아
+//   '전체 저장'이 확인 없이 되돌렸다(예: 행이 없던 학생의 '출석' 체크 ↔ 다른 곳이 만든 행의 '결석', 다른 곳이 넣은 점수 ↔ 빈 칸).
+//   지금 화면도 기준값 그대로일 때만 맞춘다 — 그사이 그 칸을 고쳤으면 그 저장이 따로 줄 서 있고 그때 충돌로 묻는다(syncScoreTabCells와 같은 규칙).
+//   출결로 정해진 숨긴 출석(그 학생 출결 기록이 있음)은 출결 값이 우선이라 맞추지 않는다(scoreAttFix). 과제 없음 주차의 과제%도 그대로.
+//   base·next(저장이 끝난 뒤의 기준값)를 고쳐 쓰고, 맞춘 칸을 기록해 먼저 줄 선 저장이 옛 값을 '바뀐 칸'으로 보내지 않게 한다.
+function scoreSyncUntouched(weekId, sid, d, base, next, db, items, lock, noHw) {
+  const now = scoreFieldsOf(db, items);
+  const row = scoreRowEl(weekId, sid);
+  const cur = row ? autoScreenOfRow(row, items) : null;
+  const cells = [];
+  Object.keys(SCORE_SCALAR_FIELDS).forEach(f => {
+    if (d.scalars.includes(f)) return;
+    if (f === 'attendance' && lock && lock.v !== null) return;
+    if (f === 'homework_rate' && noHw) return;
+    const b = f === 'attendance' && base.attendance === null ? true : base[f];   // 행이 없던 학생의 출석은 '출석'(체크)으로 그려진다
+    if (scoreValEq(now[f], b) || (cur && !scoreValEq(cur[f], b))) return;
+    base[f] = now[f]; next[f] = now[f];
+    if (row) paintScoreRowCell(row, { f }, now);
+    cells.push({ f, v: now[f], from: b });
+  });
+  items.forEach(it => {
+    const k = it.key;
+    if (d.items.includes(k) || d.retest.includes(k)) return;
+    const bv = base.items[k] ?? null, br = !!base.retest[k];
+    if (scoreValEq(now.items[k], bv) && !!now.retest[k] === br) return;
+    if (cur && !(scoreValEq(cur.items[k], bv) && !!cur.retest[k] === br)) return;
+    base.items[k] = now.items[k]; base.retest[k] = now.retest[k];
+    next.items[k] = now.items[k]; next.retest[k] = now.retest[k];
+    if (row) paintScoreRowCell(row, { k }, now);
+    cells.push({ k, v: now.items[k], rt: now.retest[k], from: bv, fromRt: br });
+  });
+  pushScoreRevs(`${weekId}:${sid}`, cells);
+  return cells.length;
 }
 
 function retryScoreAutoSave(weekId, sid) {
@@ -4223,10 +4377,15 @@ function autoSaveFailed(weekId, sid, name) {
   showToast(`❌ ${name} 저장 실패 — 이름 아래 '눌러서 다시 시도'를 눌러주세요.`, 4500);
 }
 
-async function autoSaveScoreRow(weekId, sid, name, screen, items, noHw, lock) {
+async function autoSaveScoreRow(weekId, sid, name, screen, items, noHw, lock, gen, opt) {
   const key = `${weekId}:${sid}`;
   const baseMap = _autoBase[weekId] || (_autoBase[weekId] = {});
   const base = baseMap[sid] || scoreFieldsOf(null, items);
+  // ★ 이 저장을 줄 세운 뒤 같은 줄의 앞 저장이 칸을 정했으면(충돌 [취소]로 되돌림 · DB 값으로 맞춤) 떠 둔 화면의 그 칸은 그 전 값이다 →
+  //   정한 값으로 고쳐 본다. 예전엔 기준값(되돌린 DB 값)과 달라 '바뀐 칸'이 돼, 조교가 [취소]한 값이 이어진 저장에 실려 나갔다(2026-12 R1).
+  const revs = (_autoRevs[key] || []).filter(r => r.gen > (gen || 0));
+  if (revs.length) screen = applyScoreRevs(JSON.parse(JSON.stringify(screen)), revs);
+  else delete _autoRevs[key];   // 이 줄에 남은 저장은 모두 이 번호 뒤에 떠 둔 것 — 지난 기록은 쓸 데가 없다
   const d = scoreDiff(base, screen, items);
   const recount = () => { d.any = d.scalars.length + d.items.length + d.retest.length > 0; };
   // ★ 조교가 실제로 바꾼 칸만 쓴다(2026-12 M1·P2).
@@ -4235,65 +4394,67 @@ async function autoSaveScoreRow(weekId, sid, name, screen, items, noHw, lock) {
   //  ② 행이 없던 학생의 출석 칸은 '출석'(체크)으로 그려진다 — 그대로면 바꾼 칸이 아니다(그사이 다른 곳에서 만든 행의 출석을 덮지 않게).
   //    행을 새로 만들 때(POST)는 지금처럼 화면 값 전부가 들어간다.
   if (lock || (base.attendance === null && screen.attendance === true)) { d.scalars = d.scalars.filter(f => f !== 'attendance'); recount(); }
-  if (!d.any) { delete _autoFailed[key]; setAutoStatus(weekId, sid, 'idle'); return; }
+  if (!d.any && !(opt && opt.att)) {
+    delete _autoFailed[key];
+    if (!revs.length && !(opt && opt.reverted)) setAutoStatus(weekId, sid, 'idle');   // 앞 저장이 띄운 '되돌림'·'저장됨' 표시는 그대로
+    return;
+  }
   setAutoStatus(weekId, sid, 'saving');
 
   // 저장 직전 DB 값을 다시 읽는다 — 화면을 연 뒤 다른 곳에서 같은 칸을 바꿨는지 확인
   const got = await apiReqRetry(`scores?week_id=eq.${weekId}&student_id=eq.${sid}&select=*`, 'GET');
   if (!got.ok || !Array.isArray(got.data)) { autoSaveFailed(weekId, sid, name); return; }
   const db = got.data[0] || null;
+  if (scoreCache[weekId] && db) scoreCache[weekId][sid] = { ...(scoreCache[weekId][sid] || {}), ...db };   // 캐시 = 마지막으로 읽은 DB 값(표를 다시 그릴 때 씀)
   const attFix = lock ? await scoreAttFix(lock, weekId, sid, db) : null;
-  const next = JSON.parse(JSON.stringify(screen));   // 저장이 끝나면 이 줄의 기준값(내가 손대지 않은 칸은 화면 = 옛 기준값 그대로)
+  const next = JSON.parse(JSON.stringify(screen));   // 저장이 끝나면 이 줄의 기준값(내가 손대지 않은 칸은 화면 = 옛 기준값 그대로 — 아래에서 DB 값으로 맞춘 칸 빼고)
   if (lock) {   // 숨긴 출석의 기준값 = 숨긴 체크 값(scoreAttFix가 다시 읽어 고쳐 그렸을 수 있다) — 출결 탭 반영(syncScoreTabAttendance)이 함께 맞추게
     const chk = scoreRowEl(weekId, sid)?.querySelector('.inp-attend');
     next.attendance = attFix !== null ? attFix : chk ? chk.checked : screen.attendance;
   }
+  if (db && scoreSyncUntouched(weekId, sid, d, base, next, db, items, lock, noHw)) baseMap[sid] = base;   // R2 — 손대지 않은 칸은 DB 값으로
 
   const conflicts = scoreConflicts(d, base, screen, db, items);
   if (conflicts.length) {
     const lines = conflicts.map(c => ` · ${c.label}: 지금 저장된 값 ${fmtScoreVal(c.db)} / 내가 입력한 값 ${fmtScoreVal(c.mine)}`).join('\n');
     if (!confirm(`⚠️ ${name} 학생의 칸을 그사이 다른 곳에서 바꿨어요.\n\n${lines}\n\n[확인] 내가 입력한 값으로 덮어쓰기\n[취소] 저장된 값으로 되돌리기`)) {
-      // [취소] 충돌 난 칸은 저장된 값으로 화면·기준값을 맞추고 쓰지 않는다. 쓰는 것은 충돌하지 않은 '내가 바꾼 칸'(d − 충돌)뿐이다.
-      // ★ 예전엔 기준값을 DB 값으로 통째로 바꾼 뒤 줄을 다시 저장해, 내가 손대지 않은 칸의 옛 화면 값이 다른 곳에서 넣은 점수를 지웠다(P2).
-      //   손대지 않은 칸은 기준값 = 화면(옛 값) 그대로 둔다 → 다음 저장에서도 '바뀐 칸'이 아니고, 나중에 그 칸을 고치면 충돌을 다시 확인한다.
+      // [취소] 충돌 난 칸만 저장된 값으로 화면·기준값을 맞추고, 그 줄을 지금 화면으로 다시 줄 세운다(2026-12 R1 — c63612e까지처럼).
+      //  · 충돌하지 않은 '내가 바꾼 칸'은 다시 줄 선 저장이 DB를 다시 읽어 확인한 뒤 쓴다(확인 창을 띄워 둔 사이 바뀐 칸도 다시 묻는다).
+      //    그 사이 조교가 더 고친 칸도 지금 화면에 있으므로 함께 저장된다.
+      //  · ★ 기준값은 충돌 칸만 DB 값으로 바꾼다. 예전엔 기준값을 DB 값으로 통째로 바꾼 뒤 줄을 다시 저장해, 내가 손대지 않은 칸의
+      //    옛 화면 값이 다른 곳에서 넣은 점수를 지웠다(P2). 손대지 않은 칸은 기준값 = 화면이라 다시 줄 선 저장에서도 쓰이지 않는다.
+      //  · 되돌린 칸은 기록해 둔다 — 이 저장보다 먼저 줄 서 있던 저장(떠 둔 화면에 취소한 값)이 그 칸을 '바뀐 칸'으로 보내지 않게(위 revs).
+      //    (2026-12 d6eb1ff는 다시 줄 세우지 않아, 줄 서 있던 다음 저장이 취소한 값을 그대로 썼다 — R1)
       const now = scoreFieldsOf(db, items);
       const row = scoreRowEl(weekId, sid);
+      const cells = [];
       conflicts.forEach(c => {
         if (c.k) {
-          next.items[c.k] = now.items[c.k];
-          next.retest[c.k] = now.retest[c.k];      // 점수가 저장된 값으로 돌아가므로 그 항목의 재시험 체크도 저장된 값으로
-          const inp = row && row.querySelector(`.inp-item[data-key="${c.k}"]`);
-          if (inp) {
-            inp.value = now.items[c.k] ?? ''; onScoreInput(inp);
-            const chk = row.querySelector(`.inp-retest[data-key="${c.k}"]`), lab = chk && chk.closest('.retest-chk');
-            if (lab && lab.classList.contains('show')) { chk.checked = !!now.retest[c.k]; lab.classList.toggle('passed', chk.checked); }
-          }
-          return;
+          base.items[c.k] = now.items[c.k];
+          base.retest[c.k] = now.retest[c.k];      // 점수가 저장된 값으로 돌아가므로 그 항목의 재시험 체크도 저장된 값으로
+          cells.push({ k: c.k, v: now.items[c.k], rt: now.retest[c.k], always: true });
+        } else {
+          base[c.f] = now[c.f];
+          cells.push({ f: c.f, v: now[c.f], always: true });
         }
-        next[c.f] = now[c.f];
-        if (!row) return;
-        if (c.f === 'attendance') row.querySelector('.inp-attend').checked = now.attendance !== false;
-        else if (c.f === 'homework_rate') row.querySelector('.inp-hw').value = now.homework_rate ?? '';
-        else if (c.f === 'homework_eval') row.querySelector('.inp-eval').value = now.homework_eval ?? '';
-        else if (c.f === 'clinic_memo') row.querySelector('.inp-clinic-memo').value = now.clinic_memo ?? '';
+        if (row) paintScoreRowCell(row, c, now);
       });
-      if (scoreCache[weekId] && db) scoreCache[weekId][sid] = { ...(scoreCache[weekId][sid] || {}), ...db };   // 표를 다시 그릴 때도 저장된 값으로
-      const hit = new Set(conflicts.map(c => c.k ? 'i:' + c.k : c.f));
-      d.scalars = d.scalars.filter(f => !hit.has(f));
-      d.items = d.items.filter(k => !hit.has('i:' + k));
-      d.retest = d.retest.filter(k => !hit.has('i:' + k));
-      recount();
+      baseMap[sid] = base;
+      pushScoreRevs(key, cells);
       setAutoStatus(weekId, sid, 'reverted');
-      if (!d.any && attFix === null) { baseMap[sid] = next; delete _autoFailed[key]; return; }
+      const again = { reverted: true, att: attFix !== null };   // 숨긴 출석이 출결과 달랐으면 다시 줄 선 저장이 (쓸 칸이 없어도) 맞춘다
+      if (row) queueScoreAutoSave(weekId, row, again);
+      else enqueueScoreSave(weekId, sid, name, applyScoreRevs(JSON.parse(JSON.stringify(screen)), [{ cells }]), items, noHw, lock, again);   // 표가 바뀌었으면 떠 둔 화면으로
+      return;
     }
   }
 
-  let plan = scoreWritePlan(d, screen, db, items, weekId, sid, noHw);
+  let plan = d.any ? scoreWritePlan(d, screen, db, items, weekId, sid, noHw) : null;
   if (attFix !== null && db) {   // 숨긴 출석이 출결과 달랐다 — 그 줄을 쓰는 김에 출결 값으로
     plan = plan || { method: 'PATCH', path: `scores?id=eq.${db.id}`, body: {} };
     plan.body.attendance = attFix;
   }
-  if (!plan) { baseMap[sid] = next; setAutoStatus(weekId, sid, 'saved'); return; }
+  if (!plan) { baseMap[sid] = next; delete _autoFailed[key]; setAutoStatus(weekId, sid, d.any ? 'saved' : opt && opt.reverted ? 'reverted' : 'idle'); return; }
   const res = await apiReqRetry(plan.path, plan.method, plan.body, plan.method === 'POST' ? 'return=representation' : 'return=minimal');
   if (!res.ok) { autoSaveFailed(weekId, sid, name); return; }
 
@@ -4537,9 +4698,14 @@ async function guestSave() {
 
 // 진행 중인 자동 저장이 끝날 때까지 기다린다 (반·주차를 바꾸거나 전체 저장하기 전에)
 async function flushScoreAutoSave(maxMs = 10000) {
-  const chains = Object.values(_autoChains);
-  if (!chains.length || _autoPending === 0) return;
-  await Promise.race([Promise.allSettled(chains), new Promise(r => setTimeout(r, maxMs))]);
+  // 충돌 [취소]는 그 줄을 다시 줄 세운다(R1) — 기다리는 사이 새로 선 저장도 끝날 때까지 몇 번 더 기다린다(모두 합쳐 maxMs까지)
+  const end = Date.now() + maxMs;
+  for (let i = 0; i < 5 && _autoPending > 0; i++) {
+    const chains = Object.values(_autoChains);
+    const left = end - Date.now();
+    if (!chains.length || left <= 0) return;
+    await Promise.race([Promise.allSettled(chains), new Promise(r => setTimeout(r, left))]);
+  }
 }
 
 // ── 반 이동 ──────────────────────────────────────────────
