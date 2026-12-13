@@ -2585,7 +2585,9 @@
       const RT_KIND_LABEL = { word: "단어", reading: "해석", grammar: "어법", ox: "O/X", mc: "객관식", writing: "영작" };
       // 과목 이름(재시험지 머리에 쓴 이름) — 비어 있으면 기본 이름, 그것도 없으면 '항목'
       function rtLabel(x) {
-        return (x && String(x.label || "").trim()) || (x && RT_KIND_LABEL[x.kind || x.key || x.subject]) || "항목";
+        const name = (x && String(x.label || "").trim()) || (x && RT_KIND_LABEL[x.kind || x.key || x.subject]) || "항목";
+        // 지난 주차(최근 4주) 남은 과목·결과·시험이면 앞에 주차를 붙인다 — 예: '11.29 주차 · 단어' (2026-12-13)
+        return x && x.current === false && x.week_label ? `${x.week_label} 주차 · ${name}` : name;
       }
       function rtCard(title, body) {
         return `<div class="card"><div class="card-header"><h2>${escapeHtml(title)}</h2></div><div class="card-body">${body}</div></div>`;
@@ -2886,7 +2888,8 @@
       function rtResultHtml(res, ri, R) {
         const k = res.kind || res.subject;
         const items = Array.isArray(res.items) ? res.items : [];
-        const notes = (R.notes && R.notes[res.subject]) || {};
+        // 결과마다 그 주차·과목의 오답 정리(res.notes). 옛 응답은 신청 주차 것(R.notes)
+        const notes = res.notes || (R.notes && R.notes[res.subject]) || {};
         const wrong = (Array.isArray(res.wrong) ? res.wrong : []).map(String);
         const sub = (Array.isArray(R.subjects) ? R.subjects : []).find((x) => x.key === res.subject);
         const pend = Number(res.pending) > 0;
@@ -3017,7 +3020,7 @@
         let h = `<div class="rt-note-h">오답 정리 <span class="rt-note-st ${st || "todo"}">${label}</span></div>`;
         if (st === "redo" && nt.ta_memo) h += `<div class="rt-note-memo"><span class="wres-k">선생님 메모</span>${wresTxt(nt.ta_memo)}</div>`;
         if (st === "ok") return `<div class="rt-note">${h}<div class="rt-note-body">${wresTxt(nt.body)}</div></div>`;
-        const draft = _rtNotes[`${res.subject}:${n}`];
+        const draft = _rtNotes[`${res.week_id || ""}:${res.subject}:${n}`];
         const val = draft !== undefined ? draft : nt ? nt.body || "" : "";
         return `<div class="rt-note">${h}
           <textarea id="rt-note-${ri}-${wi}" class="rt-note-in" maxlength="1000" rows="3" placeholder="왜 틀렸나 / 정답 근거를 써 주세요" oninput="rtNoteInput(${ri}, ${wi}, this)">${escapeHtml(val)}</textarea>
@@ -3026,13 +3029,13 @@
       }
       function rtNoteInput(ri, wi, el) {
         const res = _rtState && _rtState.retest && (_rtState.retest.results || [])[ri];
-        if (res && Array.isArray(res.wrong)) _rtNotes[`${res.subject}:${res.wrong[wi]}`] = el.value;
+        if (res && Array.isArray(res.wrong)) _rtNotes[`${res.week_id || ""}:${res.subject}:${res.wrong[wi]}`] = el.value;
       }
       async function rtNoteSubmit(ri, wi) {
         const res = _rtState && _rtState.retest && (_rtState.retest.results || [])[ri];
         const n = res && Array.isArray(res.wrong) ? res.wrong[wi] : undefined;
         if (n === undefined) return;
-        const key = `${res.subject}:${n}`;
+        const key = `${res.week_id || ""}:${res.subject}:${n}`;
         const el = document.getElementById(`rt-note-${ri}-${wi}`);
         const msg = document.getElementById(`rt-note-msg-${ri}-${wi}`);
         const btn = document.getElementById(`rt-note-btn-${ri}-${wi}`);

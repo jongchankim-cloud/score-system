@@ -355,6 +355,7 @@
   .oc-pres.lost { color:var(--orange); }
   .oc-pres.out { color:var(--gray); font-weight:400; }
   .oc-fails { margin-bottom:4px; }
+  .oc-fail.oc-fail-old { border-style:dashed; }
   .oc-fail { display:inline-block; background:var(--red-light); color:var(--red); border:1px solid #f5c6c2; border-radius:4px; padding:0 5px; font-size:11px; font-weight:600; margin:1px 4px 1px 0; }
   .oc-subj { display:inline-block; border:1px solid var(--border); border-radius:8px; padding:6px 8px; margin:4px 6px 0 0; font-size:12px; vertical-align:top; background:var(--white); color:var(--navy); }
   .oc-subj.open { border-color:#f6d5b0; background:var(--orange-light); }
@@ -6798,12 +6799,21 @@ function ocBoardRow(st, nowMs, live) {
   const sid = parseInt(st.student_id), wid = parseInt(st.week_id);
   const pres = live ? ocPresence(st, nowMs) : null;
   const lab = x => (String((x && x.label) || '').trim() || '항목');   // 본시 항목 이름이 빈 칸일 수 있다
-  const fails = (st.failing || []).map(f => `<span class="oc-fail" title="본시 커트 미달">${escapeHtml(lab(f))} ${escapeHtml(ocNum(f.score))}/${escapeHtml(ocNum(f.cut))}</span>`).join('');
+  // 지난 주차(최근 4주) 남은 과목도 함께 — 서버가 st.older(미달 본시 항목이 남은 주차)와 subjects(current:false)로 준다 (2026-12-13)
+  const older = Array.isArray(st.older) ? st.older : [];
+  const wl = o => `${escapeHtml(o.week_label || '')} 주차`;
+  const fails = (st.failing || []).map(f => `<span class="oc-fail" title="본시 커트 미달">${escapeHtml(lab(f))} ${escapeHtml(ocNum(f.score))}/${escapeHtml(ocNum(f.cut))}</span>`).join('')
+    + older.map(o => (o.failing || []).map(f => `<span class="oc-fail oc-fail-old" title="지난 주차 본시 커트 미달 — 아직 재시험 통과 전">${wl(o)} ${escapeHtml(lab(f))} ${escapeHtml(ocNum(f.score))}/${escapeHtml(ocNum(f.cut))}</span>`).join('')).join('');
   const warns = [];
   if (st.paper === false) warns.push('이 주차 재시험지가 없어요 — ③ 칸에서 올려 주세요');
   (st.unlinked || []).forEach(u => warns.push(`본시 '${lab(u)}'에 연결된 재시험 과목이 없어요`));
-  const subs = (st.subjects || []).map(sub => ocBoardSubj(sid, wid, sub)).join('') || (st.paper === false ? '' : '<span class="oc-muted">재시험 과목 없음</span>');
-  const pass = (st.failing || []).map((f, fi) => `<button class="btn btn-sm oc-btn-ok" onclick="ocBoardPass(${sid}, ${fi})">${escapeHtml(lab(f))} 통과</button>`).join('');
+  older.forEach(o => {
+    if (o.paper === false) warns.push(`${o.week_label || ''} 주차 재시험지가 없어요 — 남은 과목을 열려면 ③ 칸에서 올려 주세요`);
+    (o.unlinked || []).forEach(u => warns.push(`${o.week_label || ''} 주차 본시 '${lab(u)}'에 연결된 재시험 과목이 없어요`));
+  });
+  const subs = (st.subjects || []).map(sub => ocBoardSubj(sid, parseInt(sub.week_id) || wid, sub)).join('') || (st.paper === false ? '' : '<span class="oc-muted">재시험 과목 없음</span>');
+  const pass = (st.failing || []).map((f, fi) => `<button class="btn btn-sm oc-btn-ok" onclick="ocBoardPass(${sid}, ${fi})">${escapeHtml(lab(f))} 통과</button>`).join('')
+    + older.map(o => (o.failing || []).map((f, fi) => `<button class="btn btn-sm oc-btn-ok" onclick="ocBoardPass(${sid}, ${fi}, ${parseInt(o.week_id)})">${wl(o)} ${escapeHtml(lab(f))} 통과</button>`).join('')).join('');
   return `<tr><td class="oc-st"><strong>${escapeHtml(st.name || '')}</strong><div class="oc-sub">${escapeHtml(st.class_name || '')}${st.week_label ? ` · ${escapeHtml(st.week_label)}` : ''}</div>${pres ? `<div class="oc-pres ${pres.cls}">${pres.text}</div>` : ''}</td>`
     + `<td>${fails ? `<div class="oc-fails">${fails}</div>` : ''}${warns.map(w => `<div class="oc-warn">${escapeHtml(w)}</div>`).join('')}<div>${subs}</div></td>`
     + `<td class="oc-actions">${pass || '<span class="oc-muted">—</span>'}</td></tr>`;
@@ -6812,7 +6822,8 @@ function ocBoardRow(st, nowMs, live) {
 function ocBoardSubj(sid, wid, sub) {
   const a = sub.attempt;
   const key = OC_SUBJECTS.some(x => x.key === sub.key) ? sub.key : '';
-  const label = escapeHtml(sub.label || ocSubjectLabel(sub.key));
+  // 지난 주차 남은 과목이면 앞에 주차를 붙인다(예: '11.29 주차 · 단어')
+  const label = (sub.current === false && sub.week_label ? `${escapeHtml(sub.week_label)} 주차 · ` : '') + escapeHtml(sub.label || ocSubjectLabel(sub.key));
   if (!a) return `<div class="oc-subj"><button class="btn btn-primary btn-sm" onclick="ocOpen(${sid}, ${wid}, '${key}')" ${key ? '' : 'disabled'}>${label} 열기 · ${ocNum(sub.minutes)}분</button>`
     + `<div class="oc-meta">${ocNum(sub.count)}문항 · 만점 ${ocNum(sub.max)}${sub.cut !== null && sub.cut !== undefined ? ` · 커트 ${ocNum(sub.cut)}` : ''}</div></div>`;
   const id = parseInt(a.id);
@@ -6874,10 +6885,14 @@ function ocSyncAttempt(at) {
   ocRenderResults();
 }
 
-function ocBoardPass(sid, fi) {
+// owid: 지난 주차 통과 버튼이면 그 주차 id(st.older), 없으면 신청 주차
+function ocBoardPass(sid, fi, owid) {
   const st = ((_ocBoard && _ocBoard.students) || []).find(s => parseInt(s.student_id) === sid);
-  const f = st && (st.failing || [])[fi];
-  if (f) ocPassItem(sid, parseInt(st.week_id), f.key, String(f.label || '').trim() || '항목', st.name);
+  if (!st) return;
+  const o = owid ? (st.older || []).find(x => parseInt(x.week_id) === owid) : null;
+  if (owid && !o) return;
+  const f = ((o || st).failing || [])[fi];
+  if (f) ocPassItem(sid, o ? owid : parseInt(st.week_id), f.key, (o ? `${o.week_label || ''} 주차 ` : '') + (String(f.label || '').trim() || '항목'), st.name);
 }
 
 // 본시 항목 '재시험 통과' 체크 → scores.retest_pass[key] = true.

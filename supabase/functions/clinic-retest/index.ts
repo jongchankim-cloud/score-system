@@ -1,4 +1,5 @@
 // clinic-retest / index.ts  (2026-12-13 배포 — JWT 확인 끔)
+// 2026-12-13 v2: 진행판 · 대기실에 신청 주차 외에 최근 4주 지난 주차의 남은 과목(통과 체크 전)도 — 여는 건 조교만(BACK_DAYS 참고)
 // 온라인 클리닉(재시험). 계획: docs/online-clinic-plan.md · 표와 data 모양: supabase/online-clinic.sql
 // 학생 화면(index.html '재시험' 탭 · '클리닉 신청' 카드의 온라인 신청)은 Vercel 도메인의 /api/clinic-retest 로만 부른다
 // (vercel.json rewrite). parent-login이 발급한 세션 쿠키(parent_session)를 같은 SESSION_SECRET으로 확인해 그 학생 것만 다룬다.
@@ -374,6 +375,43 @@ function retestPlan(itemConfig: any, row: any, subs: Subject[], attempts: any[])
   return { failing, subjects, unlinked };
 }
 
+// ── 지난 주차 남은 과목 (2026-12-13 운영 요청) ──
+// 신청한 주차(W)만이 아니라 W 시험일 기준 최근 4주(BACK_DAYS) 안의 지난 주차 중 아직 '재시험 통과' 체크가 없는 미달 과목도
+// 진행판 · 대기실에 보인다. 여는 건 언제나 조교(진행판 '열기') — 학생 혼자 여는 길은 없고, 통과 체크하면 사라진다.
+// 그래서 '남은 과목을 언제까지 볼 수 있나'는 따로 정하지 않는다(조교가 진행판에서 정함). 반을 옮긴 학생도 그 주차 점수 행이 있으면 포함.
+const BACK_DAYS = 28;
+const RECENT_WEEKS_MS = 70 * DAY_MS;   // 후보 주차를 읽는 범위(주차를 만든 시각 기준 — 넉넉히)
+async function recentRows(sids: number[]): Promise<{ wkOf: Map<number, any>; rows: any[] }> {
+  const wks = await getRows(`weeks?created_at=gte.${qv(iso(Date.now() - RECENT_WEEKS_MS))}&select=id,label,test_date,created_at,item_config`);
+  const wkOf = new Map<number, any>(wks.map((w: any) => [w.id, w]));
+  if (!wks.length || !sids.length) return { wkOf, rows: [] };
+  const rows = await getRows(`scores?student_id=in.(${sids.join(",")})&week_id=in.(${wks.map((w: any) => w.id).join(",")})`
+    + `&select=id,student_id,week_id,${PLAN_COLS}&order=id.asc`);
+  return { wkOf, rows };
+}
+// 학생 sid의 지난 주차 후보 [{ week, row }] — 신청 주차보다 시험일이 앞서고(같은 날은 다른 주차만) BACK_DAYS 안. 최근 것 먼저
+function olderWeeksOf(sid: number, main: any, wkOf: Map<number, any>, rows: any[]): { week: any; row: any }[] {
+  const tMain = (main ? testDateOf(main) : null) ?? todayKST();
+  const seen = new Set<number>();
+  const out: { week: any; row: any; t: number }[] = [];
+  for (const r of rows) {
+    if (r.student_id !== sid || (main && r.week_id === main.id) || seen.has(r.week_id)) continue;
+    const w = wkOf.get(r.week_id);
+    const t = w ? testDateOf(w) : null;
+    if (!w || t === null || t > tMain || tMain - t > BACK_DAYS * DAY_MS) continue;
+    seen.add(r.week_id);
+    out.push({ week: w, row: r, t });
+  }
+  return out.sort((a, b) => (b.t - a.t) || (b.week.id - a.week.id)).map(({ week, row }) => ({ week, row }));
+}
+// 지난 주차 하나의 남은 과목: 통과 체크 전(미달)인 과목 + 열려 있는 시도(그사이 통과 체크해도 끝까지 보게)
+function olderPlan(week: any, row: any, subs: Subject[], atts: any[]) {
+  const plan = retestPlan(week.item_config, row, subs, atts);
+  const openKeys = new Set(atts.filter((a) => a.status === "open").map((a) => a.subject));
+  return { ...plan, subjects: plan.subjects.filter((x) => !x.passed || openKeys.has(x.sub.key)) };
+}
+const weekLabel = (w: any) => (w && (w.label || w.test_date)) || "";
+
 // ── 채점 ──
 // 정규화: NFC · 소문자 · 공백 여러 개 → 하나 · 앞뒤 공백 · 끝 문장부호(.,!?;: 따옴표) 제거
 function norm(s: unknown): string {
@@ -669,17 +707,34 @@ async function loadRetest(sid: number, ctx: any) {
   if (!approved.length) return null;
   const req = approved.find((r: any) => isLiveFor(ctx.live, r)) || approved[0];
   const W = req.week_id;
-  const [wk, pp, atts, notes, pres, sc] = await Promise.all([
-    getRows(`weeks?id=eq.${W}&select=id,label,test_date,item_config`),
-    getRows(`retest_papers?week_id=eq.${W}&select=week_id,data`),
-    // 다른 주차에 열린 채 남은 시도도 함께 읽어 마감 처리한다
-    getRows(`retest_attempts?student_id=eq.${sid}&or=(week_id.eq.${W},status.eq.open)&select=*&order=id.asc`),
-    getRows(`wrong_notes?student_id=eq.${sid}&week_id=eq.${W}&select=subject,item,body,status,ta_memo,submitted_at,checked_at`),
+  const [wk, pres, sc, recent] = await Promise.all([
+    getRows(`weeks?id=eq.${W}&select=id,label,test_date,created_at,item_config`),
     getRows(`retest_presence?student_id=eq.${sid}&select=*`),
     getRows(`scores?student_id=eq.${sid}&week_id=eq.${W}&select=${PLAN_COLS}&order=id.asc&limit=1`),
+    recentRows([sid]),
   ]);
-  const subs = pp[0] ? subjectsOf(pp[0].data) : [];
-  const attempts = (await settleAll(atts, new Map([[W, subs]]))).filter((a) => a.week_id === W);
+  const cands = olderWeeksOf(sid, wk[0] || { id: W }, recent.wkOf, recent.rows);
+  const ids = [W, ...cands.map((c) => c.week.id)].join(",");
+  const [pps, attsW, attsOpen, notes] = await Promise.all([
+    getRows(`retest_papers?week_id=in.(${ids})&select=week_id,data`),
+    getRows(`retest_attempts?student_id=eq.${sid}&week_id=in.(${ids})&select=*&order=id.asc`),
+    // 다른 주차에 열린 채 남은 시도도 함께 읽어 마감 처리한다
+    getRows(`retest_attempts?student_id=eq.${sid}&status=eq.open&select=*&order=id.asc`),
+    getRows(`wrong_notes?student_id=eq.${sid}&week_id=in.(${ids})&select=week_id,subject,item,body,status,ta_memo,submitted_at,checked_at`),
+  ]);
+  const seenA = new Set(attsW.map((a: any) => a.id));
+  const atts = [...attsW, ...attsOpen.filter((a: any) => !seenA.has(a.id))].sort((a: any, b: any) => a.id - b.id);
+  const cache = new Map<number, Subject[]>();
+  [W, ...cands.map((c) => c.week.id)].forEach((id) => cache.set(id, []));
+  pps.forEach((p: any) => cache.set(p.week_id, subjectsOf(p.data)));
+  const settled = await settleAll(atts, cache);
+  const subs = cache.get(W) || [];
+  const attempts = settled.filter((a) => a.week_id === W);
+  const older = cands.map(({ week, row }) => {
+    const s2 = cache.get(week.id) || [];
+    const a2 = settled.filter((a) => a.week_id === week.id);
+    return { week, subs: s2, attempts: a2, plan: olderPlan(week, row, s2, a2) };
+  });
   const live = isLiveFor(ctx.live, req);
   const p = pres[0] || null;
   const entered = !!(live && p && p.entered_at && String(p.live_date) === ctx.live.date);
@@ -687,7 +742,7 @@ async function loadRetest(sid: number, ctx: any) {
     await rest(`retest_presence?student_id=eq.${sid}`, { method: "PATCH", body: JSON.stringify({ last_seen: iso(Date.now()) }) });
   }
   const week = wk[0] || { id: W };
-  return { req, week, subs, paper: subs.length > 0, attempts, notes, live, entered, plan: retestPlan(week.item_config, sc[0] || null, subs, attempts) };
+  return { req, week, subs, paper: subs.length > 0, attempts, notes, live, entered, plan: retestPlan(week.item_config, sc[0] || null, subs, attempts), older };
 }
 
 // 열린 시험 — 정답 · alt · fix · note · exp는 넣지 않는다. 잠긴 문항은 locked · 내 답 · ok:true.
@@ -792,16 +847,24 @@ function stateJson(ctx: any, rt: any) {
     retest: null,
   };
   if (!rt) return state;
-  const attOf = (key: string) => rt.attempts.find((a: any) => a.subject === key) || null;
+  // 신청 주차(current) + 최근 4주 지난 주차(남은 과목만) — 모든 과목·결과에 week_id · week_label · current를 붙인다
+  const groups = [
+    { week: rt.week, subs: rt.subs, attempts: rt.attempts, plan: rt.plan, current: true },
+    ...(rt.older || []).map((o: any) => ({ ...o, current: false })),
+  ];
+  const wf = (g: any) => ({ week_id: g.week.id, week_label: weekLabel(g.week), current: g.current });
   // 열린 시험(하나만 — 여러 개면 가장 늦게 연 것). 마감 뒤 GRACE_MS 안이면 아직 보내 준다(화면은 0초로 잠그고 마지막 저장 · 제출을 보냄)
-  const open = rt.attempts
-    .filter((a: any) => a.status === "open" && rt.subs.some((s: Subject) => s.key === a.subject))
-    .sort((a: any, b: any) => Date.parse(b.opened_at) - Date.parse(a.opened_at))[0] || null;
-  const order = (key: string) => { const i = rt.subs.findIndex((s: Subject) => s.key === key); return i < 0 ? 99 : i; };
-  const notes: Record<string, Record<string, unknown>> = {};
-  for (const w of rt.notes) {
-    (notes[w.subject] ||= {})[w.item] = { body: w.body, status: w.status, ta_memo: w.ta_memo ?? null, submitted_at: w.submitted_at ?? null, checked_at: w.checked_at ?? null };
-  }
+  const open = groups
+    .flatMap((g: any) => g.attempts.filter((a: any) => a.status === "open" && g.subs.some((s: Subject) => s.key === a.subject)).map((a: any) => ({ a, g })))
+    .sort((x: any, y: any) => (Date.parse(y.a.opened_at) - Date.parse(x.a.opened_at)) || (y.a.id - x.a.id))[0] || null;   // 같은 시각이면 나중에 만든 것
+  const noteJson = (w: any) => ({ body: w.body, status: w.status, ta_memo: w.ta_memo ?? null, submitted_at: w.submitted_at ?? null, checked_at: w.checked_at ?? null });
+  const notesOf = (wid: number, subject: string) => {
+    const o: Record<string, unknown> = {};
+    for (const w of rt.notes) if (w.week_id === wid && w.subject === subject) o[w.item] = noteJson(w);
+    return o;
+  };
+  const notes: Record<string, Record<string, unknown>> = {};   // 신청 주차 것(예전 모양 — 결과마다 notes도 붙인다)
+  for (const w of rt.notes) if (w.week_id === rt.week.id) (notes[w.subject] ||= {})[w.item] = noteJson(w);
   state.retest = {
     week: { id: rt.week.id, label: rt.week.label || rt.week.test_date || "" },
     label: rt.req.session_label,
@@ -810,21 +873,24 @@ function stateJson(ctx: any, rt: any) {
     entered: rt.entered,
     meetUrl: rt.live ? ctx.cfg.meetUrl || null : null,
     paper: rt.paper,
-    subjects: rt.plan.subjects.map(({ sub, passed }: { sub: Subject; passed: boolean }) => {
-      const a = attOf(sub.key);
+    subjects: groups.flatMap((g: any) => g.plan.subjects.map(({ sub, passed }: { sub: Subject; passed: boolean }) => {
+      const a = g.attempts.find((x: any) => x.subject === sub.key) || null;
       return {
         key: sub.key, label: sub.label, count: sub.items.length, minutes: sub.minutes, max: sub.max, cut: sub.cut,
         state: a ? a.status : "left", tryNo: a ? a.try_no : 0,
         score: a && a.status === "submitted" ? numOr(a.score) : null,
         pending: a && a.status === "submitted" ? a.pending || 0 : 0,
-        revealed: !!(a && a.revealed), passed,
+        revealed: !!(a && a.revealed), passed, ...wf(g),
       };
+    })),
+    attempt: open ? { ...attemptJson(open.g.subs.find((s: Subject) => s.key === open.a.subject), open.a), ...wf(open.g) } : null,
+    results: groups.flatMap((g: any) => {
+      const order = (key: string) => { const i = g.subs.findIndex((s: Subject) => s.key === key); return i < 0 ? 99 : i; };
+      return g.attempts
+        .filter((a: any) => a.status === "submitted")
+        .sort((a: any, b: any) => order(a.subject) - order(b.subject))
+        .map((a: any) => ({ ...resultJson(g.subs.find((s: Subject) => s.key === a.subject) || null, a), ...wf(g), notes: notesOf(g.week.id, a.subject) }));
     }),
-    attempt: open ? attemptJson(rt.subs.find((s: Subject) => s.key === open.subject), open) : null,
-    results: rt.attempts
-      .filter((a: any) => a.status === "submitted")
-      .sort((a: any, b: any) => order(a.subject) - order(b.subject))
-      .map((a: any) => resultJson(rt.subs.find((s: Subject) => s.key === a.subject) || null, a)),
     notes,
   };
   return state;
@@ -984,22 +1050,32 @@ async function board(body: any) {
   const reqs = await getRows(`online_clinic_requests?status=eq.approved&session_id=eq.${qv(sessionId)}`
     + `&session_at=gte.${qv(iso(from))}&session_at=lt.${qv(iso(from + DAY_MS))}&select=id,student_id,week_id,session_at&order=id.asc`);
   if (!reqs.length) return out;
-  const sids = [...new Set(reqs.map((r: any) => r.student_id))].join(",");
+  const sidList = [...new Set(reqs.map((r: any) => r.student_id as number))];
+  const sids = sidList.join(",");
   const wids = [...new Set(reqs.map((r: any) => r.week_id))].join(",");
-  const [sts, wks, scs, pps, atts, prs] = await Promise.all([
+  const [sts, wks, scs, prs, recent] = await Promise.all([
     getRows(`students?id=in.(${sids})&select=id,name,classes(name)`),
-    getRows(`weeks?id=in.(${wids})&select=id,label,test_date,item_config`),
+    getRows(`weeks?id=in.(${wids})&select=id,label,test_date,created_at,item_config`),
     getRows(`scores?student_id=in.(${sids})&week_id=in.(${wids})&select=id,student_id,week_id,${PLAN_COLS}&order=id.asc`),
-    getRows(`retest_papers?week_id=in.(${wids})&select=week_id,data`),
-    getRows(`retest_attempts?student_id=in.(${sids})&week_id=in.(${wids})&select=*&order=id.asc`),
     getRows(`retest_presence?student_id=in.(${sids})&select=*`),
+    recentRows(sidList),
+  ]);
+  const wkOf = new Map(wks.map((w: any) => [w.id, w]));
+  // 학생마다 지난 주차 후보(최근 4주) — 재시험지·시도는 신청 주차와 함께 한 번에 읽는다
+  const candOf = new Map<number, { week: any; row: any }[]>();
+  reqs.forEach((r: any) => candOf.set(r.id, olderWeeksOf(r.student_id, wkOf.get(r.week_id) || { id: r.week_id }, recent.wkOf, recent.rows)));
+  const allW = new Set<number>(reqs.map((r: any) => r.week_id));
+  candOf.forEach((cs) => cs.forEach((c) => allW.add(c.week.id)));
+  const allIds = [...allW].join(",");
+  const [pps, atts] = await Promise.all([
+    getRows(`retest_papers?week_id=in.(${allIds})&select=week_id,data`),
+    getRows(`retest_attempts?student_id=in.(${sids})&week_id=in.(${allIds})&select=*&order=id.asc`),
   ]);
   const cache = new Map<number, Subject[]>();
-  reqs.forEach((r: any) => cache.set(r.week_id, []));
+  allW.forEach((id) => cache.set(id, []));
   pps.forEach((p: any) => cache.set(p.week_id, subjectsOf(p.data)));
   const settled = await settleAll(atts, cache);
   const stOf = new Map(sts.map((s: any) => [s.id, s]));
-  const wkOf = new Map(wks.map((w: any) => [w.id, w]));
   const prOf = new Map(prs.map((p: any) => [p.student_id, p]));
   const rowOf = new Map<string, any>();
   scs.forEach((r: any) => { const k = `${r.student_id}:${r.week_id}`; if (!rowOf.has(k)) rowOf.set(k, r); });
@@ -1011,18 +1087,32 @@ async function board(body: any) {
     const plan = retestPlan(wk.item_config, rowOf.get(`${r.student_id}:${r.week_id}`) || null, subs, mine);
     const p: any = prOf.get(r.student_id);
     const entered = !!(p && p.entered_at && String(p.live_date) === date);
+    const chip = (sub: Subject, passed: boolean, atts2: any[], w: any, current: boolean) => {
+      const a = atts2.find((x) => x.subject === sub.key);
+      return {
+        key: sub.key, label: sub.label, minutes: sub.minutes, max: sub.max, cut: sub.cut, link: sub.link,
+        count: sub.items.length, passed, attempt: a ? attemptSummary(a) : null,
+        week_id: w.id, week_label: weekLabel(w), current,
+      };
+    };
+    // 지난 주차(최근 4주) 남은 과목 — 통과 체크 전 미달 과목 + 열린 시도. older는 미달 본시 항목이 있는 주차(통과 버튼 · 재시험지 없음 경고용)
+    const older = (candOf.get(r.id) || []).map(({ week, row }) => {
+      const s2 = cache.get(week.id) || [];
+      const a2 = settled.filter((a) => a.student_id === r.student_id && a.week_id === week.id);
+      return { week, subs: s2, atts: a2, plan: olderPlan(week, row, s2, a2) };
+    });
     return {
       student_id: r.student_id, name: st.name || "", class_name: (st.classes && st.classes.name) || "",
       request_id: r.id, week_id: r.week_id, week_label: wk.label || wk.test_date || "",
       entered, last_seen: entered ? p.last_seen ?? null : null, paper: subs.length > 0,
       failing: plan.failing, unlinked: plan.unlinked,
-      subjects: plan.subjects.map(({ sub, passed }) => {
-        const a = mine.find((x) => x.subject === sub.key);
-        return {
-          key: sub.key, label: sub.label, minutes: sub.minutes, max: sub.max, cut: sub.cut, link: sub.link,
-          count: sub.items.length, passed, attempt: a ? attemptSummary(a) : null,
-        };
-      }),
+      subjects: [
+        ...plan.subjects.map(({ sub, passed }) => chip(sub, passed, mine, wk.id ? wk : { id: r.week_id }, true)),
+        ...older.flatMap((o) => o.plan.subjects.map(({ sub, passed }) => chip(sub, passed, o.atts, o.week, false))),
+      ],
+      older: older.filter((o) => o.plan.failing.length || o.plan.subjects.length).map((o) => ({
+        week_id: o.week.id, week_label: weekLabel(o.week), paper: o.subs.length > 0, failing: o.plan.failing, unlinked: o.plan.unlinked,
+      })),
     };
   }).sort((a: any, b: any) => (Number(b.entered) - Number(a.entered)) || a.name.localeCompare(b.name, "ko"));
   return out;
