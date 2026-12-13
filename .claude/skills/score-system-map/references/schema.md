@@ -11,8 +11,9 @@
 - [삭제 순서 (외래키)](#삭제-순서-외래키)
 
 ## classes
-반. `id, name, grade, day, time`
+반. `id, name, grade, day, time, day2, time2`
 `day`는 한글 요일 문자열('월'~'일'), `DAY_INDEX`(L959)로 숫자 변환된다. `time`은 NULL 허용.
+- `day2`·`time2`(2026-12-13, `supabase/class-second-day.sql`): 이틀 수업 반의 둘째 수업 요일·시간, 나머지 반은 NULL. 읽을 때는 `classDays(c)`(요일 순서·중복 없음)·`classDayText(c)`('화·목요일'). 주차는 반마다 한 개 — 주차 추가 미리보기에서 이틀 수업 반은 수업 날을 고르고(`_weekDayPick`, 기본 첫 수업 날 `weekDayFor`), 반 이동 새 주차는 첫 수업 날.
 
 ## students
 `id, name, pin, phone, student_phone, class_id, is_active, note`

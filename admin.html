@@ -594,6 +594,7 @@
   .item-config-sum input.cfg-total-cut:focus { border-color:var(--gold); }
   .mock-input-row .total-cell.below-cut { color:var(--red); }
   .mock-input-row .total-wrap { display:flex; flex-direction:column; align-items:center; gap:3px; }
+  .wk-day-pick { padding:2px 4px; border:1.5px solid var(--gold); border-radius:5px; font-size:12px; font-weight:700; color:var(--navy); background:var(--white); font-family:'Noto Sans KR',sans-serif; }
   .mock-total-cut-head { color:var(--red); font-weight:500; }
   .item-config-total strong { color:var(--navy); }
   .cfg-cut-share { display:flex; align-items:center; gap:6px; flex-wrap:wrap; font-size:12px; color:var(--navy); margin-top:8px; cursor:pointer; }
@@ -1032,6 +1033,23 @@
             </select>
           </div>
           <div class="form-group"><label>수업 시간 (선택)</label><input type="text" id="new-class-time" placeholder="예: 15:30"></div>
+        </div>
+        <!-- 이틀 수업 반(2026-12-13): 둘째 수업 요일·시간 (classes.day2 / time2) -->
+        <div class="form-row">
+          <div class="form-group">
+            <label>둘째 수업 요일 (이틀 수업 반만)</label>
+            <select id="new-class-day2">
+              <option value="">없음</option>
+              <option value="월">월</option>
+              <option value="화">화</option>
+              <option value="수">수</option>
+              <option value="목">목</option>
+              <option value="금">금</option>
+              <option value="토">토</option>
+              <option value="일">일</option>
+            </select>
+          </div>
+          <div class="form-group"><label>둘째 수업 시간 (선택)</label><input type="text" id="new-class-time2" placeholder="예: 18:00"></div>
         </div>
         <button class="btn btn-gold" onclick="addClass()">반 추가</button>
       </div>
@@ -1714,6 +1732,26 @@ function dateForDay(baseDate, day) {
   return d;
 }
 
+// ── 반 수업 요일 (2026-12-13: 이틀 수업 반) ─────────────
+// classes.day/time = 첫째 수업, day2/time2 = 둘째 수업(이틀 수업 반만, supabase/class-second-day.sql).
+// 주간 테스트를 몇 번 볼지는 아직 정하지 않아, 주차는 지금처럼 반마다 한 개 — 이틀 수업 반은 주차 추가 미리보기에서
+// 어느 수업 날로 만들지 고른다(기본은 그 주 첫 수업 날, _weekDayPick에 기억).
+function classDays(c) {
+  const out = [];
+  [c && c.day, c && c.day2].forEach(d => { if (d && DAY_INDEX[d] && !out.includes(d)) out.push(d); });
+  return out.sort((a, b) => DAY_INDEX[a] - DAY_INDEX[b]);
+}
+function classDayText(c) {
+  const d = classDays(c);
+  return d.length ? d.join('·') + '요일' : '요일 미지정';
+}
+const _weekDayPick = {};   // 반 id → 주차를 만들 수업 요일 (이틀 수업 반)
+function weekDayFor(c) {
+  const days = classDays(c);
+  return days.includes(_weekDayPick[c.id]) ? _weekDayPick[c.id] : (days[0] || '');
+}
+function pickWeekDay(classId, day) { _weekDayPick[classId] = day; }
+
 // ── 반 체크박스 선택기 (주차/모의고사 공용) ──────────────
 function renderClassPicker(containerId, onChangeFn) {
   const el = document.getElementById(containerId);
@@ -1732,7 +1770,7 @@ function renderClassPicker(containerId, onChangeFn) {
         <label class="picker-item" data-class-id="${c.id}">
           <input type="checkbox" value="${c.id}" onchange="onPickerToggle(this, '${onChangeFn}')">
           <span>${escapeHtml(c.name)}</span>
-          <small>${c.day ? c.day + '요일' : '요일 미지정'}</small>
+          <small>${classDayText(c)}</small>
         </label>`).join('')}</div>
     </div>`;
   }).join('');
@@ -1783,8 +1821,14 @@ function renderWeekPreview() {
     return;
   }
   const lines = picked.map(c => {
-    const d = c.day ? dateForDay(base, c.day) : null;
-    return d ? `${escapeHtml(c.name)} <strong>${fmtMD(d)}</strong>(${c.day})`
+    const days = classDays(c);
+    if (days.length > 1) {
+      const cur = weekDayFor(c);
+      return `${escapeHtml(c.name)} <select class="wk-day-pick" data-class-id="${c.id}" onchange="pickWeekDay(${c.id}, this.value)" title="이틀 수업 반 — 이 주차를 만들 수업 날">`
+        + days.map(d => `<option value="${d}"${d === cur ? ' selected' : ''}>${fmtMD(dateForDay(base, d))}(${d})</option>`).join('') + `</select>`;
+    }
+    const d = days[0] ? dateForDay(base, days[0]) : null;
+    return d ? `${escapeHtml(c.name)} <strong>${fmtMD(d)}</strong>(${days[0]})`
              : `${escapeHtml(c.name)} <strong>${fmtMD(base)}</strong><span class="warn">(요일 미지정 → 기준 날짜 사용)</span>`;
   });
   preview.innerHTML = `선택된 반 <strong>${picked.length}개</strong> — 하나의 비교 그룹으로 평균이 계산됩니다.<br>${lines.join(' · ')}`;
@@ -1802,7 +1846,8 @@ async function addWeek() {
   const groupId = `grp-${fmtMD(base)}-${Date.now()}`;
   const created = [], failed = [];
   for (const c of picked) {
-    const d = c.day ? dateForDay(base, c.day) : base;
+    const day = weekDayFor(c);   // 이틀 수업 반은 미리보기에서 고른 수업 날(기본 첫 수업 날)
+    const d = day ? dateForDay(base, day) : base;
     const label = fmtMD(d);
     try {
       const res = await apiRaw('weeks', 'POST', { class_id: c.id, test_date: label, label, group_id: groupId });
@@ -3705,11 +3750,12 @@ function renderMoveMatch() {
   updateMoveMatchSummary();
 }
 
-// 새로 만들 주차의 날짜: 원래 주차가 속한 주(월~일)에서 이동할 반의 수업 요일. 요일이 없으면 원래 날짜.
+// 새로 만들 주차의 날짜: 원래 주차가 속한 주(월~일)에서 이동할 반의 수업 요일(이틀 수업 반은 첫 수업 날). 요일이 없으면 원래 날짜.
 function moveNewWeekLabel(fw, toClass) {
   const label = fw.label || fw.test_date || '';
   const base = resolveBaseDate(fw.test_date || fw.label);
-  const d = base && toClass && toClass.day ? dateForDay(base, toClass.day) : null;
+  const day = toClass ? classDays(toClass)[0] : '';   // 이틀 수업 반은 그 주 첫 수업 날
+  const d = base && day ? dateForDay(base, day) : null;
   return d ? fmtMD(d) : label;
 }
 
@@ -7532,8 +7578,9 @@ async function loadClassList() {
   const inp = "padding:6px 8px;border:1.5px solid var(--border);border-radius:6px;font-size:13px;font-family:'Noto Sans KR',sans-serif;outline:none";
   const days = ['월','화','수','목','금','토','일'];
 
-  container.innerHTML = `<table class="data-table">
-    <thead><tr><th>반 이름</th><th>학년</th><th>요일</th><th>시간</th><th></th></tr></thead>
+  container.innerHTML = `<p style="font-size:12px;color:var(--gray);margin:0 0 8px">이틀 수업 반은 요일·시간 칸의 아랫줄에 둘째 수업을 넣으세요. 주차를 추가할 때 어느 수업 날로 만들지 고를 수 있어요.</p>
+    <table class="data-table">
+    <thead><tr><th>반 이름</th><th>학년</th><th>수업 요일</th><th>시간</th><th></th></tr></thead>
     <tbody>${classList.map(c => `
     <tr${!c.grade ? ' style="background:var(--red-light)"' : ''}>
       <td><input type="text" value="${attrEsc(c.name)}" onblur="updateClassName(${c.id}, this.value)" style="${inp};width:160px;font-weight:600"></td>
@@ -7545,12 +7592,23 @@ async function loadClassList() {
         </select>
       </td>
       <td>
-        <select onchange="updateClassDay(${c.id}, this.value)" style="${inp};width:60px;text-align:center">
+        <div style="display:flex;flex-direction:column;gap:4px">
+        <select onchange="updateClassDay(${c.id}, this.value)" style="${inp};width:84px;text-align:center" title="첫째 수업 요일">
           <option value="">-</option>
           ${days.map(d => `<option value="${d}"${c.day === d ? ' selected' : ''}>${d}</option>`).join('')}
         </select>
+        <select onchange="updateClassDay2(${c.id}, this.value)" style="${inp};width:84px;text-align:center;${c.day2 ? '' : 'color:var(--gray)'}" title="둘째 수업 요일 (이틀 수업 반만)">
+          <option value="">+둘째</option>
+          ${days.map(d => `<option value="${d}"${c.day2 === d ? ' selected' : ''}>${d}</option>`).join('')}
+        </select>
+        </div>
       </td>
-      <td><input type="text" value="${attrEsc(c.time || '')}" onblur="updateClassTime(${c.id}, this.value)" style="${inp};width:80px;text-align:center"></td>
+      <td>
+        <div style="display:flex;flex-direction:column;gap:4px">
+        <input type="text" value="${attrEsc(c.time || '')}" onblur="updateClassTime(${c.id}, this.value)" style="${inp};width:80px;text-align:center" title="첫째 수업 시간">
+        <input type="text" value="${attrEsc(c.time2 || '')}" onblur="updateClassTime2(${c.id}, this.value)" style="${inp};width:80px;text-align:center${c.day2 ? '' : ';visibility:hidden'}" title="둘째 수업 시간" placeholder="둘째 시간">
+        </div>
+      </td>
       <td><button class="btn btn-danger btn-sm" onclick="deleteClass(${c.id}, ${attrEsc(JSON.stringify(c.name))})">삭제</button></td>
     </tr>`).join('')}</tbody></table>`;
 }
@@ -7596,9 +7654,42 @@ async function updateClassGrade(id, grade) {
 }
 
 async function updateClassDay(id, day) {
+  const c = classes.find(x => x.id === id);
+  if (day && c && c.day2 === day) { showToast('둘째 수업과 같은 요일이에요. 다른 요일을 고르세요.', 3000); loadClassList(); return; }
   await api(`classes?id=eq.${id}`, 'PATCH', { day: day || null });
   classes = await api('classes?order=id.asc&select=*') || [];
+  refreshClassPickers();
   showToast('✅ 요일이 수정됐어요.');
+}
+
+// 둘째 수업 요일·시간 (이틀 수업 반, classes.day2 / time2). 둘째 요일을 비우면 둘째 시간도 지운다.
+async function updateClassDay2(id, day) {
+  const c = classes.find(x => x.id === id);
+  if (day && c && c.day === day) { showToast('첫째 수업과 같은 요일이에요. 다른 요일을 고르세요.', 3000); loadClassList(); return; }
+  const r = await apiReqRetry(`classes?id=eq.${id}`, 'PATCH', day ? { day2: day } : { day2: null, time2: null }, 'return=minimal');
+  if (!r.ok) { showToast(`❌ 둘째 수업 요일을 저장하지 못했어요. (${r.status || '연결 실패'}) 서버 설정이 아직이면 반영 후 다시 해 주세요.`, 5000); loadClassList(); return; }
+  classes = await api('classes?order=id.asc&select=*') || [];
+  refreshClassPickers();
+  showToast(day ? `✅ 둘째 수업 요일이 저장됐어요. (${classDayText(classes.find(x => x.id === id))})` : '✅ 둘째 수업을 지웠어요.', 3000);
+  loadClassList();
+}
+
+async function updateClassTime2(id, time) {
+  const c = classes.find(x => x.id === id);
+  const v = time.trim() || null;
+  if (c && (c.time2 || null) === v) return;
+  const r = await apiReqRetry(`classes?id=eq.${id}`, 'PATCH', { time2: v }, 'return=minimal');
+  if (!r.ok) { showToast(`❌ 둘째 수업 시간을 저장하지 못했어요. (${r.status || '연결 실패'})`, 4000); return; }
+  if (c) c.time2 = v;
+  showToast('✅ 둘째 수업 시간이 수정됐어요.');
+}
+
+// 반 요일이 바뀌면 주차·모의고사 추가의 반 체크 목록(요일 표시)만 다시 그린다 — 다른 탭의 반 선택은 건드리지 않는다
+function refreshClassPickers() {
+  renderClassPicker('week-class-picker', 'renderWeekPreview');
+  renderClassPicker('mock-class-picker', 'renderMockPreview');
+  renderWeekPreview();
+  renderMockPreview();
 }
 
 async function updateClassTime(id, time) {
@@ -7611,18 +7702,27 @@ async function addClass() {
   const grade = document.getElementById('new-class-grade').value;
   const day   = document.getElementById('new-class-day').value;
   const time  = document.getElementById('new-class-time').value.trim();
+  const day2  = document.getElementById('new-class-day2').value;
+  const time2 = document.getElementById('new-class-time2').value.trim();
 
   if (!name)  { showToast('반 이름을 입력해주세요.'); return; }
   if (!grade) { showToast('학년을 선택해주세요. 미선택 시 주차가 생성되지 않습니다.', 3500); return; }
   if (!day)   { showToast('수업 요일을 선택해주세요.'); return; }
+  if (day2 && day2 === day) { showToast('둘째 수업 요일이 첫째와 같아요. 다른 요일을 고르거나 비워 두세요.', 3500); return; }
 
-  await api('classes', 'POST', { name, grade, day, time: time || null });
+  const body = { name, grade, day, time: time || null };
+  if (day2) { body.day2 = day2; body.time2 = time2 || null; }   // 이틀 수업 반만 보낸다(둘째 칸이 없는 DB에서도 한 요일 반은 그대로 추가됨)
+  let res;   // 다시 보내면 반이 두 번 생길 수 있어 재시도하지 않는다
+  try { res = await apiReq('classes', 'POST', body, 'return=minimal'); } catch (e) { res = { ok: false }; }
+  if (!res.ok) { showToast(`❌ 반을 추가하지 못했어요. (${res.status || '연결 실패'})${day2 ? ' 둘째 수업 칸 서버 설정이 아직일 수 있어요.' : ''}`, 5000); return; }
   showToast(`✅ ${name}이 추가됐어요. 주차 관리에서 주차를 추가해주세요.`, 4000);
 
   document.getElementById('new-class-name').value  = '';
   document.getElementById('new-class-grade').value = '';
   document.getElementById('new-class-day').value   = '';
   document.getElementById('new-class-time').value  = '';
+  document.getElementById('new-class-day2').value  = '';
+  document.getElementById('new-class-time2').value = '';
 
   classes = await api('classes?order=id.asc&select=*') || [];
   refreshClassSelects();
