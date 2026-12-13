@@ -7335,8 +7335,85 @@ async function loadMockList() {
   if (!classId) { container.innerHTML = '<p style="font-size:13px;color:var(--gray)">반을 선택하면 목록이 표시됩니다.</p>'; return; }
   container.innerHTML = '<div class="mini-loading"><span class="spinner-sm"></span>불러오는 중...</div>';
   const exams = sortByTestDate(await api(`mock_exams?class_id=eq.${classId}&order=id.desc&select=*`));
+  if (document.getElementById('mock-list-class').value !== classId) return;   // 그사이 반을 바꿨다
+  _mockListExams = {};
+  exams.forEach(e => { _mockListExams[e.id] = e; });
   if (!exams.length) { container.innerHTML = '<p style="font-size:13px;color:var(--gray)">등록된 모의고사가 없습니다.</p>'; return; }
-  container.innerHTML = `<table class="data-table"><thead><tr><th>시험명</th><th>날짜</th><th></th></tr></thead><tbody>${exams.map(e => `<tr><td><strong>${e.label || e.exam_date}</strong></td><td style="color:var(--gray);font-size:12px">${e.exam_date}</td><td><button class="btn btn-danger btn-sm" onclick="deleteMockExam(${e.id})">삭제</button></td></tr>`).join('')}</tbody></table>`;
+  container.innerHTML = `<table class="data-table"><thead><tr><th>시험명</th><th>날짜</th><th></th></tr></thead><tbody>${exams.map(e => `<tr data-mock-id="${e.id}"><td class="mock-name-cell">${mockNameCellHtml(e)}</td><td style="color:var(--gray);font-size:12px">${escapeHtml(e.exam_date || '')}</td><td><button class="btn btn-danger btn-sm" onclick="deleteMockExam(${e.id})">삭제</button></td></tr>`).join('')}</tbody></table>`;
+}
+
+// ── 모의고사 이름 수정 (2026-12-13 운영 요청) ─────────────────
+// 목록의 '이름 수정' → 그 칸이 입력칸으로 바뀌고 Enter·저장으로 mock_exams.label을 고친다(Esc·취소는 원래대로).
+// 비교 그룹으로 함께 만든 다른 반 시험이 같은 이름이면 함께 바꿀지 묻는다(취소 = 이 반만).
+// 비우면 만들 때처럼 시험 날짜를 이름으로 쓴다. UPDATE는 data_history에 남아 '변경 이력'에서 되돌릴 수 있다.
+let _mockListExams = {};   // 목록에 보이는 시험 { id: 행 }
+
+function mockNameCellHtml(e) {
+  return `<strong>${escapeHtml(e.label || e.exam_date || '')}</strong> `
+    + `<button class="btn btn-light btn-sm" style="margin-left:6px;padding:4px 9px" onclick="startMockRename(${e.id})">이름 수정</button>`;
+}
+
+function mockNameCell(id) {
+  return document.querySelector(`#mock-list tr[data-mock-id="${id}"] .mock-name-cell`);
+}
+
+function startMockRename(id) {
+  const e = _mockListExams[id];
+  const cell = mockNameCell(id);
+  if (!e || !cell) return;
+  cell.innerHTML = `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">`
+    + `<input type="text" class="mock-rename-inp" value="${escapeAttr(e.label || e.exam_date || '')}" maxlength="80" style="flex:1;min-width:160px;padding:7px 10px;border:1.5px solid var(--gold);border-radius:6px;font-size:13px;font-family:'Noto Sans KR',sans-serif"`
+    + ` onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();saveMockRename(${id})}else if(event.key==='Escape'){cancelMockRename(${id})}">`
+    + `<button class="btn btn-primary btn-sm" onclick="saveMockRename(${id})">저장</button>`
+    + `<button class="btn btn-light btn-sm" onclick="cancelMockRename(${id})">취소</button></div>`;
+  const inp = cell.querySelector('input');
+  inp.focus();
+  inp.select();
+}
+
+function cancelMockRename(id) {
+  const e = _mockListExams[id];
+  const cell = mockNameCell(id);
+  if (e && cell) cell.innerHTML = mockNameCellHtml(e);
+}
+
+async function saveMockRename(id) {
+  const e = _mockListExams[id];
+  const cell = mockNameCell(id);
+  if (!e || !cell) return;
+  const inp = cell.querySelector('.mock-rename-inp');
+  if (!inp || inp.disabled) return;
+  const oldName = e.label || e.exam_date || '';
+  const name = inp.value.trim() || e.exam_date || '';
+  if (!name || name === oldName) { cancelMockRename(id); return; }
+  cell.querySelectorAll('input, button').forEach(x => { x.disabled = true; });
+  // 같은 비교 그룹에서 이름이 같았던 다른 반 시험 — 함께 바꿀지 묻는다
+  let ids = [id];
+  if (e.group_id) {
+    const g = await apiReq(`mock_exams?group_id=eq.${encodeURIComponent(e.group_id)}&select=id,class_id,label,exam_date`);
+    const others = (g.ok && Array.isArray(g.data) ? g.data : []).filter(x => x.id !== id && (x.label || x.exam_date || '') === oldName);
+    if (others.length) {
+      const names = others.map(x => (classes.find(c => c.id === x.class_id) || {}).name || `반 ${x.class_id}`);
+      if (confirm(`같은 비교 그룹의 다른 반 ${others.length}개(${names.join(', ')})도 이름이 '${oldName}'이에요.\n함께 '${name}'(으)로 바꿀까요?\n\n[확인] 함께 바꾸기   [취소] 이 반만 바꾸기`)) ids = ids.concat(others.map(x => x.id));
+    }
+  }
+  const results = await Promise.all(ids.map(x => apiReqRetry(`mock_exams?id=eq.${x}`, 'PATCH', { label: name }, 'return=minimal')));
+  const failed = results.filter(r => !r.ok).length;
+  if (failed === ids.length) {
+    showToast(`❌ 이름을 저장하지 못했어요. (${results[0].status || '연결 실패'})`, 4000);
+    cell.querySelectorAll('input, button').forEach(x => { x.disabled = false; });
+    return;
+  }
+  showToast(failed ? `⚠️ ${ids.length - failed}개 반은 바꿨지만 ${failed}개 반은 저장하지 못했어요. 그 반 목록에서 다시 해 주세요.`
+    : (ids.length > 1 ? `✅ 이름이 수정됐어요 (비교 그룹 ${ids.length}개 반)` : '✅ 이름이 수정됐어요.'), failed ? 5000 : 2500);
+  loadMockList();
+  // 점수 입력 카드의 모의고사 선택 목록에 같은 시험이 있으면 글자만 바꾼다
+  // (refreshMockExamOptions는 아무 시험도 안 보고 있으면 최신 시험을 열어 버리므로 쓰지 않는다)
+  const sel = document.getElementById('mock-score-exam');
+  if (sel) ids.forEach((x, i) => {
+    const opt = results[i].ok ? sel.querySelector(`option[value="${x}"]`) : null;
+    if (opt) opt.textContent = name;
+  });
 }
 
 async function deleteMockExam(id) {
