@@ -805,6 +805,7 @@ function stateJson(ctx: any, rt: any) {
   state.retest = {
     week: { id: rt.week.id, label: rt.week.label || rt.week.test_date || "" },
     label: rt.req.session_label,
+    at: rt.req.session_at,   // 회차 시작 시각 — 학생 화면이 지난 회차를 알아본다
     live: rt.live,
     entered: rt.entered,
     meetUrl: rt.live ? ctx.cfg.meetUrl || null : null,

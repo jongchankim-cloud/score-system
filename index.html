@@ -2570,7 +2570,8 @@
       function rtText(s, opt) {
         let h = escapeHtml(s === null || s === undefined ? "" : String(s));
         if (opt && opt.spot) h = h.replace(/\{(\d+)\|([^{}]*)\}/g, (m, n, x) => opt.spot(n, x));
-        return h.replace(/__(.+?)__/g, "<u>$1</u>").replace(/\n/g, "<br>");
+        // 빈칸(s______ · He __ go __)은 그대로 둔다 — 밑줄 표시는 __ 바로 안쪽이 _·공백이 아닐 때만(QA 2026-12-13)
+        return h.replace(/__([^_\s](?:[^_]*[^_\s])?)__/g, "<u>$1</u>").replace(/\n/g, "<br>");
       }
       function rtSpotWord(passages, n) {
         if (!/^\d+$/.test(String(n))) return "";
@@ -2800,7 +2801,12 @@
         const R = S.retest;
         if (!R) return rtCard(title, rtRequestHtml(S.online));
         let h = "";
-        if (!R.live) {
+        // 회차 날짜(KST)가 오늘보다 앞이면 끝난 회차 — '시간이 되면 켜져요'를 계속 보이지 않는다
+        const rtPast = !R.live && R.at && rtKst(Date.parse(R.at)).slice(0, 10) < rtKst(rtNow()).slice(0, 10);
+        if (!R.live && rtPast) {
+          h += `<div class="rt-status">${escapeHtml(R.label)} 온라인 클리닉이 끝났어요</div>
+            <div class="rt-hint">결과와 공개된 정답·해설은 아래에서 볼 수 있어요. 남은 재시험은 선생님께 여쭤 보세요.</div>`;
+        } else if (!R.live) {
           h += `<div class="rt-status ok">승인됨 · ${escapeHtml(R.label)}</div>
             <div class="rt-hint">시간이 되면 '입장하기'가 켜져요. 그 시간에 구글미트에 들어갈 준비를 해 두세요.</div>`;
         } else if (!R.entered) {
