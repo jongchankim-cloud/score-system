@@ -1,4 +1,4 @@
-// clinic-retest / index.ts  (2026-12, 아직 배포 전)
+// clinic-retest / index.ts  (2026-12-13 배포 — JWT 확인 끔)
 // 온라인 클리닉(재시험). 계획: docs/online-clinic-plan.md · 표와 data 모양: supabase/online-clinic.sql
 // 학생 화면(index.html '재시험' 탭 · '클리닉 신청' 카드의 온라인 신청)은 Vercel 도메인의 /api/clinic-retest 로만 부른다
 // (vercel.json rewrite). parent-login이 발급한 세션 쿠키(parent_session)를 같은 SESSION_SECRET으로 확인해 그 학생 것만 다룬다.
