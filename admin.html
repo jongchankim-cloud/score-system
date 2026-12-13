@@ -161,7 +161,8 @@
   /* min-width:max-content — 항목 수가 늘어나면 칸이 찌그러지는 대신 부모(overflow-x:auto)가 가로 스크롤되게 한다 */
   /* 과제평가 칸(110px→275px): 'p13, p27, p118-127x, 복습노트 지문이해검증x'처럼 긴 평가가 서너 줄로 접혀
      한눈에 안 들어온다는 요청으로 2.5배 넓혔다. 늘어난 폭은 위 가로 스크롤이 흡수한다. */
-  .score-input-row { display:grid; grid-template-columns:180px 50px 44px repeat(var(--item-count,3),62px) 62px 275px minmax(150px,1fr); gap:6px; align-items:center; padding:8px 0; border-bottom:1px solid var(--light-gray); min-width:max-content; }
+  /* 출석 칸(44px→62px, 2026-12): 출결 탭 기록이 있는 주에는 수업별 표시 '화 ○ 목 ✕'가 들어간다(아래 .sa-*). .score-header·모바일 규칙도 같이 */
+  .score-input-row { display:grid; grid-template-columns:180px 50px 62px repeat(var(--item-count,3),62px) 62px 275px minmax(150px,1fr); gap:6px; align-items:center; padding:8px 0; border-bottom:1px solid var(--light-gray); min-width:max-content; }
   .score-input-row .total-cell { font-size:15px; font-weight:700; color:var(--navy); text-align:center; }
   .score-input-row:last-child { border-bottom:none; }
   /* 자동 저장 상태 (학생 이름 아래 작은 글씨) */
@@ -172,6 +173,15 @@
   .autosave-st.range { color:var(--orange); }
   .autosave-st.failed { color:var(--red); font-weight:700; cursor:pointer; text-decoration:underline; }
   .autosave-hint { font-size:11px; color:var(--gray); }
+  /* 점수 입력 탭 출석 칸 ← 출결 탭 (2026-12, 결정 D3). 그 주 출결 기록이 있으면 체크박스를 숨기고(지우지 않음) 수업별 표시 */
+  .sa-cell { display:flex; flex-direction:column; align-items:center; justify-content:center; min-width:0; }
+  .sa-cell.from-att .inp-attend { display:none; }
+  .sa-lessons { display:flex; flex-wrap:wrap; justify-content:center; gap:1px 4px; }
+  .sa-lessons:empty { display:none; }
+  .sa-l { font-size:11px; font-weight:700; line-height:1.5; white-space:nowrap; cursor:default; }
+  .sa-l.p { color:var(--green); }
+  .sa-l.a { color:var(--red); }
+  .sa-l.n { color:var(--gray); font-weight:500; }
   /* 클리닉 메모 창 '최근 4주 점수' 표 — 맨 윗줄(이번 주)은 입력칸 */
   .cm-hist { width:100%; border-collapse:collapse; font-size:12px; line-height:1.35; }
   .cm-hist th { font-size:11px; color:var(--gray); font-weight:600; padding:2px 3px 6px; text-align:center; white-space:nowrap; vertical-align:bottom; }
@@ -301,7 +311,7 @@
   .score-input-row input[type=number] { -moz-appearance:textfield; appearance:textfield; }
   .score-input-row textarea { padding:6px 8px; border:1.5px solid var(--border); border-radius:6px; font-size:12px; font-family:'Noto Sans KR',sans-serif; color:var(--navy); outline:none; width:100%; transition:border-color 0.2s; resize:none; overflow:hidden; min-height:34px; line-height:1.5; }
   .score-input-row textarea:focus { border-color:var(--gold); background:var(--white); }
-  .score-header { display:grid; grid-template-columns:180px 50px 44px repeat(var(--item-count,3),62px) 62px 275px minmax(150px,1fr); gap:6px; padding:8px 0 4px; font-size:11px; color:var(--gray); font-weight:600; letter-spacing:0.5px; border-bottom:2px solid var(--border); margin-bottom:4px; min-width:max-content; }
+  .score-header { display:grid; grid-template-columns:180px 50px 62px repeat(var(--item-count,3),62px) 62px 275px minmax(150px,1fr); gap:6px; padding:8px 0 4px; font-size:11px; color:var(--gray); font-weight:600; letter-spacing:0.5px; border-bottom:2px solid var(--border); margin-bottom:4px; min-width:max-content; }
   /* 반 이동 — 주차 매칭 표 */
   .move-row { display:grid; grid-template-columns:1fr 16px 1.4fr; gap:6px; align-items:center; padding:5px 0; border-bottom:1px solid var(--border); }
   .move-row:last-child { border-bottom:none; }
@@ -506,8 +516,62 @@
   .memo-card-del:hover { color:var(--red); }
   .spinner-sm { width:20px; height:20px; border:2px solid var(--border); border-top-color:var(--gold); border-radius:50%; animation:spin 0.7s linear infinite; display:inline-block; vertical-align:middle; margin-right:8px; }
   @keyframes spin { to { transform:rotate(360deg); } }
+  /* ── 출결 탭 (2026-12) — 조교가 휴대폰으로도 쓰므로 600px 아래 전용 규칙을 따로 둔다 ── */
+  #tab-attendance { max-width:980px; }
+  .att-top { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:10px; }
+  .att-top input[type=date] { padding:7px 10px; border:1.5px solid var(--border); border-radius:8px; font-size:14px; font-family:'Noto Sans KR',sans-serif; color:var(--navy); background:var(--cream); outline:none; }
+  .att-date-label { font-size:13.5px; font-weight:700; color:var(--navy); margin-left:4px; }
+  .att-date-label small { font-weight:500; color:var(--gray); font-size:12px; margin-left:4px; }
+  .att-notify { display:flex; align-items:center; gap:6px; flex-wrap:wrap; font-size:12.5px; color:var(--navy); padding:8px 10px; background:var(--cream); border-radius:8px; margin-bottom:12px; }
+  .att-notify .hint { font-size:11.5px; color:var(--gray); }
+  .att-opt { padding:5px 12px; border:1.5px solid var(--border); border-radius:16px; font-size:12px; font-family:'Noto Sans KR',sans-serif; color:var(--gray); background:var(--white); cursor:pointer; }
+  .att-opt.active { background:var(--navy); border-color:var(--navy); color:var(--white); font-weight:700; }
+  .att-opt:disabled { cursor:wait; opacity:.6; }
+  .att-chips { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  /* 모양은 .clinic-grade-chip과 같지만 클래스를 따로 둔다 — 배정표 학년 필터가 자기 칩만 건드리게 */
+  .att-chip { padding:7px 14px; border:1.5px solid var(--border); border-radius:20px; font-size:12.5px; font-weight:600; font-family:'Noto Sans KR',sans-serif; color:var(--navy); background:var(--white); cursor:pointer; transition:all 0.15s; }
+  .att-chip:hover { border-color:var(--gold); }
+  .att-chip small { font-weight:400; color:var(--gray); margin-left:4px; }
+  .att-chip .st { margin-left:6px; font-size:11px; font-weight:600; color:var(--gray); }
+  .att-chip.done .st { color:var(--green); }
+  .att-chip.active { background:var(--navy); border-color:var(--navy); color:var(--white); }
+  .att-chip.active small, .att-chip.active .st { color:var(--gold); }
+  .att-other { margin-top:10px; font-size:12px; color:var(--gray); }
+  .att-other select { padding:6px 8px; border:1.5px solid var(--border); border-radius:6px; font-size:12.5px; font-family:'Noto Sans KR',sans-serif; color:var(--navy); background:var(--white); outline:none; margin-left:4px; max-width:100%; }
+  .att-head-sub { font-size:12px; font-weight:500; color:var(--gray); margin-left:6px; }
+  .att-row { display:grid; grid-template-columns:minmax(110px,170px) auto minmax(0,1fr) auto; gap:6px 10px; align-items:center; padding:8px 0; border-bottom:1px solid var(--light-gray); }
+  .att-row:last-child { border-bottom:none; }
+  .att-name { font-size:13.5px; font-weight:600; color:var(--navy); min-width:0; word-break:keep-all; }
+  .att-name .badge { margin-left:4px; font-size:10.5px; padding:1px 6px; vertical-align:middle; }
+  .att-seg { display:inline-flex; border:1.5px solid var(--border); border-radius:8px; overflow:hidden; }
+  .att-seg button { padding:7px 13px; border:none; border-left:1px solid var(--border); background:var(--white); color:var(--gray); font-size:12.5px; font-family:'Noto Sans KR',sans-serif; cursor:pointer; }
+  .att-seg button:first-child { border-left:none; }
+  .att-seg button.on.present { background:var(--green); color:var(--white); font-weight:700; }
+  .att-seg button.on.late { background:var(--orange); color:var(--white); font-weight:700; }
+  .att-seg button.on.absent { background:var(--red); color:var(--white); font-weight:700; }
+  .att-seg button:disabled { opacity:.35; cursor:not-allowed; }
+  .att-extra { min-width:0; display:flex; align-items:center; gap:6px; font-size:12px; color:var(--gray); }
+  .att-extra input { padding:6px 8px; border:1.5px solid var(--border); border-radius:6px; font-size:12.5px; font-family:'Noto Sans KR',sans-serif; color:var(--navy); background:var(--white); outline:none; }
+  .att-extra input:focus { border-color:var(--gold); }
+  .att-extra input[type=text] { flex:1; min-width:0; }
+  .att-note { font-size:11.5px; color:var(--gray); text-align:right; white-space:nowrap; }
+  .att-note .sent { color:var(--green); font-weight:600; }
+  .att-note .will { color:var(--navy); }
+  .att-actions { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:14px; padding-top:12px; border-top:1px solid var(--border); }
+  #tab-attendance .btn:disabled { opacity:.45; cursor:not-allowed; }
+  .att-msg { font-size:12px; color:var(--gray); line-height:1.6; }
+  .att-msg.warn { color:var(--red); font-weight:600; }
+  .att-sync { font-size:12px; color:var(--red); font-weight:600; cursor:pointer; text-decoration:underline; }
+  @media (max-width:600px) {
+    #tab-attendance { padding:10px 6px; }
+    .att-row { grid-template-columns:minmax(0,1fr) auto; }
+    .att-extra, .att-note { grid-column:1 / -1; }
+    .att-note { text-align:left; white-space:normal; }
+    .att-extra:empty, .att-note:empty { display:none; }
+    .att-seg button { padding:9px 12px; font-size:13px; }
+  }
   @media(max-width:480px) {
-    .score-input-row, .score-header { grid-template-columns:60px 44px 36px repeat(var(--item-count,3),50px) 50px 225px 80px 36px 36px 80px; gap:4px; }
+    .score-input-row, .score-header { grid-template-columns:60px 44px 58px repeat(var(--item-count,3),50px) 50px 225px 80px 36px 36px 80px; gap:4px; }
     .score-input-row input, .score-input-row textarea { padding:6px 4px; font-size:12px; }
   }
 </style>
@@ -530,7 +594,8 @@
     <span onclick="location.reload()" style="cursor:pointer">로그아웃</span>
   </div>
   <div class="tab-bar">
-    <button class="tab-btn active" onclick="switchTab('tab-score')">점수 입력</button>
+    <button class="tab-btn active" onclick="switchTab('tab-attendance')">출결</button>
+    <button class="tab-btn" onclick="switchTab('tab-score')">점수 입력</button>
     <button class="tab-btn" onclick="switchTab('tab-score-sms')">성적 문자 발송</button>
     <button class="tab-btn" onclick="switchTab('tab-clinic-schedule')">클리닉 배정표</button>
     <button class="tab-btn" onclick="switchTab('tab-history')">변경 이력</button>
@@ -541,8 +606,40 @@
     <button class="tab-btn" onclick="switchTab('tab-memo')">조교 메모</button>
   </div>
 
+  <!-- 탭0: 출결 (2026-12, 로그인 직후 기본 탭). 함수: '// ── 출결' 블록.
+       기록 표 class_attendance(supabase/class-attendance.sql · admin-api v24), 알림 설정 app_settings 'attendance.v1',
+       반 수업 시간표 classes.schedule(반 관리 탭에서 고침). 출결을 저장하면 그 주 scores.attendance도 맞춘다(attSyncScores).
+       ★ #admin-screen 안에 있어야 한다 — 기본 active라 밖에 두면 로그인 화면 아래에 보인다 -->
+  <div id="tab-attendance" class="tab-content active">
+    <div class="section-card">
+      <div class="section-head">
+        <h3>출결</h3>
+        <button class="btn btn-sm" style="background:var(--light-gray);color:var(--navy)" onclick="loadAttendanceTab()">새로고침</button>
+      </div>
+      <div class="section-body">
+        <div class="att-top">
+          <button class="btn btn-light btn-sm" title="하루 전" onclick="shiftAttDate(-1)">◀</button>
+          <input type="date" id="att-date" onchange="loadAttendanceDate()">
+          <button class="btn btn-light btn-sm" title="하루 뒤" onclick="shiftAttDate(1)">▶</button>
+          <button class="btn btn-light btn-sm" onclick="attGoToday()">오늘</button>
+          <span class="att-date-label" id="att-date-label"></span>
+        </div>
+        <div class="att-notify" id="att-notify">
+          <span>학부모 알림:</span>
+          <button type="button" class="att-opt" data-mode="off" onclick="setAttNotify('off')">보내지 않음(기록만)</button>
+          <button type="button" class="att-opt" data-mode="sms" onclick="setAttNotify('sms')">문자로 보내기</button>
+          <span class="hint">알림톡 승인 뒤에는 알림톡으로 바뀝니다</span>
+          <span class="hint" id="att-notify-st"></span>
+        </div>
+        <div class="att-chips" id="att-chips"></div>
+        <div class="att-other" id="att-other-box"></div>
+      </div>
+    </div>
+    <div id="att-body"></div>
+  </div>
+
   <!-- 탭1: 점수 입력 -->
-  <div id="tab-score" class="tab-content active">
+  <div id="tab-score" class="tab-content">
     <div class="section-card">
       <div class="section-head"><h3>반 · 주차 선택</h3></div>
       <div class="section-body">
@@ -1449,6 +1546,8 @@ document.addEventListener('wheel', e => {
 async function initAdmin() {
   classes = await api('classes?order=id.asc&select=*') || [];
   refreshClassSelects();
+  // 출결 탭이 로그인 직후 기본 탭이다(2026-12). switchTab은 event.target을 쓰므로 코드에서 부르지 않고 로더를 직접 부른다.
+  loadAttendanceTab();
   await loadScoreSmsSettings();
 }
 
@@ -1473,6 +1572,743 @@ function switchTab(tabId) {
   if (tabId === 'tab-memo') loadMemos();
   if (tabId === 'tab-clinic-schedule') loadClinicSchedule(false);
   if (tabId === 'tab-student') refreshWithdrawnCard();
+  if (tabId === 'tab-attendance') loadAttendanceTab();
+  if (tabId === 'tab-score') refreshScoreAttendance();   // 출결 탭에서 고친 출결을 출석 칸에 (점수 칸은 그대로)
+}
+
+// ── 출결 (2026-12) ──────────────────────────────────
+// 날짜 → 그날 수업 있는 반 칩(반 시간표 classSchedule + 그날 기록이 있는 반 + '다른 반 열기') → 반 카드에서 학생마다 출석·지각·결석.
+// 고르기·사유·지각 시각은 바로 저장한다(알림은 안 나감). 고른 것을 다시 누르면 고름 취소(행 삭제 — 확정·발송된 행은 막음).
+// '출결 확정'은 안 고른 학생이 없을 때만 — 그 반 그날 행에 confirmed_at을 채우고, 알림 설정(app_settings 'attendance.v1')이
+// '문자로 보내기'이고 고른 날이 오늘(KST)이면 학생마다 한 통씩 보낸다(attSendNotices — 선점 PATCH 뒤 발송, 실패면 되돌림).
+// 보낸 알림은 행의 notified_key(템플릿 코드 키)로 남는다 → 같은 알림은 두 번 안 가고, 확정 뒤 상태가 바뀐 학생만 다시 보낸다.
+// 상태를 저장할 때마다 그 학생의 그 주 scores.attendance를 맞춘다(attSyncScores — 이미 있는 점수 행만, 새로 만들지 않는다).
+// 표가 아직 없거나(SQL 전 404) 허용 전(admin-api v24 전 403)이면 탭 안에 안내만 띄운다 — 다른 탭은 그대로.
+const ATTENDANCE_KEY = 'attendance.v1';
+let _attNotify = 'off';        // 'off'(기록만) | 'sms' — 설정을 못 읽었으면 'off'
+let _attNotifyOk = false;      // 설정을 읽었는지(못 읽었으면 바꾸기를 막는다 — 다른 PC가 켠 설정을 모르고 덮지 않게)
+let _att = null;               // { date, ready, status, data, rows:{classId:{studentId:행}}, rosters:{classId:[학생]|null}, extra:Set(classId), sel }
+let _attSeq = 0;               // 날짜를 빨리 넘길 때 늦게 끝난 옛 조회가 화면을 덮지 않게
+const _attChains = {};         // attKey → 진행 중인 저장(Promise). 한 학생 저장을 한 줄로 세운다(결석 고른 직후 사유를 적어도 순서대로)
+const _attPendingKeys = {};    // attKey → 줄 선 저장 수
+const _attOpSeq = {};          // attKey → 마지막으로 고른 순번(늦게 끝난 옛 저장이 화면을 되돌리지 않게)
+const _attServer = {};         // attKey → 마지막으로 서버와 맞춘 행(null=행 없음). 저장 실패 때 화면을 이 값으로 되돌린다
+const _attSyncFail = {};       // `${classId}:${date}` → Set(studentId) — 점수 탭 반영(scores.attendance)에 실패한 학생
+const _attWeeks = {};          // classId → 그 반 주차 목록(점수 탭 반영용 — 날짜를 다시 열 때 비운다)
+let _attBusy = false;          // 확정·발송·모두 출석 처리 중(버튼 잠금)
+let _attSendNote = '';         // 발송 진행 글자
+
+function attKey(cid, date, sid) { return `${cid}:${date}:${sid}`; }
+function attPendingCount() { return Object.values(_attPendingKeys).reduce((n, v) => n + v, 0); }
+function attPhone(s) { return String((s && s.phone) || '').trim(); }
+function attClassOf(cid) { return classes.find(c => c.id === cid) || null; }
+function attRowOf(cid, sid) { return (_att && _att.rows[cid] && _att.rows[cid][sid]) || null; }
+// 고른 날이 오늘(KST) · 지난 날 · 앞날 — 알림은 오늘만, 앞날은 결석 미리 등록만
+function attDateKind() {
+  const today = siTodayKST();
+  return !_att || _att.date === today ? 'today' : _att.date < today ? 'past' : 'future';
+}
+function attCanNotify() { return _attNotify === 'sms' && !!_att && _att.date === siTodayKST(); }
+// 그 반 그날 '확정됨' = 행 중 confirmed_at이 있는 것이 하나라도 있음(가장 이른 확정 시각)
+function attConfirmedAt(cid) {
+  return Object.values((_att && _att.rows[cid]) || {}).map(r => r.confirmed_at).filter(Boolean).sort()[0] || null;
+}
+function attConfirmed(cid) { return !!attConfirmedAt(cid); }
+// 재원생 기준 인원(퇴원생 기록은 세지 않는다)
+function attCounts(cid) {
+  const n = { present: 0, late: 0, absent: 0, none: 0, total: 0 };
+  ((_att && _att.rosters[cid]) || []).forEach(s => {
+    n.total++;
+    const r = attRowOf(cid, s.id);
+    if (r && ATT_STATUS_LABELS[r.status]) n[r.status]++; else n.none++;
+  });
+  return n;
+}
+// 그 반 그날 수업 시각 'HH:MM' 또는 '': 시간표의 그 요일 → 저장된 기록의 시각 → (그 요일 수업이 없는 반이면) 시간표 첫 줄
+function attClassTime(c) {
+  if (!c || !_att) return '';
+  const t = classLessonTimeOn(c, _att.date);
+  if (t) return t;
+  const rec = Object.values(_att.rows[c.id] || {}).map(r => normHHMM(r.class_time)).find(Boolean);
+  if (rec) return rec;
+  if (t === null) { const first = classSchedule(c).find(r => r.time); if (first) return first.time; }
+  return '';
+}
+// 그날 카드로 열 반: 시간표상 그 요일 수업이 있는 반 + 그날 기록이 있는 반 + '다른 반 열기'로 연 반 — 시각 순 → 반 순서
+function attDayClasses() {
+  if (!_att) return [];
+  const out = [];
+  classes.forEach((c, idx) => {
+    const scheduled = classLessonTimeOn(c, _att.date) !== null;
+    const recorded = Object.keys(_att.rows[c.id] || {}).length > 0;
+    if (!scheduled && !recorded && !_att.extra.has(c.id)) return;
+    out.push({ c, idx, scheduled, time: attClassTime(c) });
+  });
+  return out.sort((a, b) => (!a.time - !b.time) || a.time.localeCompare(b.time) || a.idx - b.idx);
+}
+
+async function loadAttendanceTab() {
+  const inp = document.getElementById('att-date');
+  if (!inp) return;
+  if (!ymdParts(inp.value)) inp.value = siTodayKST();
+  loadAttNotify();          // 기다리지 않는다 — 설정을 못 읽어도 출결은 기록할 수 있게(못 읽으면 '보내지 않음')
+  await loadAttendanceDate();
+}
+
+async function loadAttNotify() {
+  const st = document.getElementById('att-notify-st');
+  const r = await apiReqRetry(`app_settings?key=eq.${encodeURIComponent(ATTENDANCE_KEY)}&select=value`);
+  if (!r.ok || !Array.isArray(r.data)) {
+    _attNotify = 'off'; _attNotifyOk = false;
+    if (st) st.textContent = '· 설정을 불러오지 못해 보내지 않음으로 둬요';
+  } else {
+    const v = (r.data[0] && r.data[0].value) || {};
+    _attNotify = v.notify === 'sms' ? 'sms' : 'off'; _attNotifyOk = true;
+    if (st) st.textContent = '';
+  }
+  renderAttNotify();
+  if (_att && _att.ready && _att.sel) { (_att.rosters[_att.sel] || []).forEach(s => paintAttRow(_att.sel, s.id)); renderAttCardMeta(); }
+}
+
+function renderAttNotify() {
+  document.querySelectorAll('#att-notify .att-opt').forEach(b => b.classList.toggle('active', b.dataset.mode === _attNotify));
+}
+
+// 알림 켜기/끄기 — 조교 PC마다 같아야 하므로 DB(app_settings)에만 둔다(clinicBooking.v1과 같은 방식)
+async function setAttNotify(mode) {
+  mode = mode === 'sms' ? 'sms' : 'off';
+  if (!_attNotifyOk) { showToast('알림 설정을 아직 불러오지 못했어요. 새로고침 후 다시 눌러주세요.'); return; }
+  if (mode === _attNotify) return;
+  if (mode === 'sms' && !confirm('학부모 알림을 문자로 보낼까요?\n\n이제부터 오늘 수업의 \'출결 확정\'을 누르면 학부모님께 등원·미등원·지각·결석 확인 안내 문자가 학생마다 한 통씩 나가요(문자 비용이 들어요).\n알림톡이 승인되면 알림톡으로 바뀝니다.')) return;
+  const btns = document.querySelectorAll('#att-notify .att-opt');
+  btns.forEach(b => { b.disabled = true; });
+  const r = await apiReqRetry('app_settings?on_conflict=key', 'POST', { key: ATTENDANCE_KEY, value: { notify: mode }, updated_at: new Date().toISOString() }, 'resolution=merge-duplicates,return=minimal');
+  btns.forEach(b => { b.disabled = false; });
+  if (!r.ok) { showToast(`❌ 알림 설정을 저장하지 못했어요 (${r.status || '연결 실패'})`, 4000); return; }
+  _attNotify = mode;
+  renderAttNotify();
+  if (_att && _att.ready && _att.sel) { (_att.rosters[_att.sel] || []).forEach(s => paintAttRow(_att.sel, s.id)); renderAttCardMeta(); }
+  showToast(mode === 'sms' ? '✅ 출결 확정 때 학부모님께 문자를 보내요.' : '✅ 알림은 보내지 않고 출결만 기록해요.');
+}
+
+function shiftAttDate(n) {
+  const inp = document.getElementById('att-date');
+  inp.value = ymdAddDays(ymdParts(inp.value) ? inp.value : siTodayKST(), n);
+  loadAttendanceDate();
+}
+function attGoToday() {
+  document.getElementById('att-date').value = siTodayKST();
+  loadAttendanceDate();
+}
+
+function renderAttDateLabel(date) {
+  const el = document.getElementById('att-date-label');
+  if (!el) return;
+  const today = siTodayKST();
+  el.innerHTML = `${escapeHtml(lessonLabel(date, ''))}<small>${date === today ? '오늘' : date < today ? '지난 날짜 — 알림 없이 출결만 고쳐요' : '앞 날짜 — 결석 미리 등록만'}</small>`;
+}
+
+// 그날 기록(모든 반)과 그날 수업 있는 반의 재원생 명단을 읽는다
+async function loadAttendanceDate() {
+  const inp = document.getElementById('att-date');
+  if (!inp) return;
+  if (!ymdParts(inp.value)) inp.value = siTodayKST();
+  const date = inp.value;
+  const seq = ++_attSeq;
+  const same = _att && _att.date === date ? _att : null;
+  Object.keys(_attWeeks).forEach(k => delete _attWeeks[k]);   // 그사이 주차가 추가됐을 수 있다
+  _attSendNote = '';
+  renderAttDateLabel(date);
+  if (!same) {
+    document.getElementById('att-chips').innerHTML = '';
+    document.getElementById('att-other-box').innerHTML = '';
+    document.getElementById('att-body').innerHTML = '<div class="section-card"><div class="section-body"><div class="mini-loading"><span class="spinner-sm"></span>불러오는 중...</div></div></div>';
+  }
+  const r = await apiReqRetry(`class_attendance?class_date=eq.${date}&order=id.asc&select=*`);
+  if (seq !== _attSeq) return;
+  const next = { date, ready: r.ok && Array.isArray(r.data), status: r.status, data: r.data, rows: {}, rosters: {},
+    extra: same ? same.extra : new Set(), sel: same ? same.sel : null };
+  if (next.ready) {
+    r.data.forEach(x => { (next.rows[x.class_id] = next.rows[x.class_id] || {})[x.student_id] = x; });
+    // 아직 저장 중인 학생은 화면에 보이던 값(곧 저장될 값)을 그대로 둔다
+    if (same) Object.keys(_attPendingKeys).forEach(k => {
+      const [cid, d, sid] = k.split(':');
+      if (d !== date) return;
+      const local = same.rows[cid] && same.rows[cid][sid];
+      const map = (next.rows[cid] = next.rows[cid] || {});
+      if (local) map[sid] = local; else delete map[sid];
+    });
+  }
+  _att = next;
+  if (next.ready) {
+    const ids = attDayClasses().map(x => x.c.id);
+    if (ids.length) {
+      const st = await apiReqRetry(`students?class_id=in.(${ids.join(',')})&is_active=eq.true&order=name.asc&select=id,name,phone,class_id`);
+      if (seq !== _attSeq) return;
+      ids.forEach(id => { next.rosters[id] = st.ok && Array.isArray(st.data) ? st.data.filter(s => s.class_id === id) : null; });
+    }
+    attRememberServer(next, Object.keys(next.rosters));
+  }
+  renderAttChips();
+  renderAttOther();
+  renderAttBody();
+}
+
+// 읽어 온 값을 '서버와 맞춘 값'으로 기억한다(저장 실패 때 되돌릴 값). 저장 중인 학생은 건드리지 않는다
+function attRememberServer(att, cids) {
+  cids.forEach(cid => {
+    const sids = new Set([...((att.rosters[cid]) || []).map(s => String(s.id)), ...Object.keys(att.rows[cid] || {})]);
+    sids.forEach(sid => {
+      const k = attKey(cid, att.date, sid);
+      if (_attPendingKeys[k]) return;
+      _attServer[k] = (att.rows[cid] && att.rows[cid][sid]) || null;
+    });
+  });
+}
+
+async function attLoadRoster(cid) {
+  const att = _att;
+  const st = await apiReqRetry(`students?class_id=eq.${cid}&is_active=eq.true&order=name.asc&select=id,name,phone,class_id`);
+  if (_att !== att) return;
+  att.rosters[cid] = st.ok && Array.isArray(st.data) ? st.data : null;
+  attRememberServer(att, [cid]);
+}
+
+function renderAttChips() {
+  const box = document.getElementById('att-chips');
+  if (!box) return;
+  if (!_att || !_att.ready) { box.innerHTML = ''; return; }
+  const list = attDayClasses();
+  if (_att.sel && !list.some(x => x.c.id === _att.sel)) _att.sel = null;
+  if (!_att.sel && list.length) _att.sel = (list.find(x => !attConfirmed(x.c.id)) || list[0]).c.id;
+  box.innerHTML = list.length ? list.map(x => {
+    const done = attConfirmed(x.c.id), n = attCounts(x.c.id);
+    const st = done ? '확정' : n.total ? `${n.total - n.none}/${n.total}` : '';
+    return `<button type="button" class="att-chip${x.c.id === _att.sel ? ' active' : ''}${done ? ' done' : ''}" onclick="pickAttClass(${x.c.id})">`
+      + `${escapeHtml(x.c.name)}<small>${escapeHtml(x.time ? hhmmLabel(x.time) : '시각 없음')}${x.scheduled ? '' : ' · 보강'}</small>`
+      + `${st ? `<span class="st">${st}</span>` : ''}</button>`;
+  }).join('')
+    : `<span class="att-msg">${escapeHtml(ymdDow(_att.date))}요일에 수업이 있는 반이 없어요. 반 관리 탭의 '수업 시간표'를 확인하거나, 보강이면 아래에서 반을 열어 주세요.</span>`;
+}
+
+// '다른 반 열기' — 그날 시간표에 없는 반(보강 등). 시각은 그 반 시간표 첫 줄
+function renderAttOther() {
+  const box = document.getElementById('att-other-box');
+  if (!box) return;
+  if (!_att || !_att.ready) { box.innerHTML = ''; return; }
+  const shown = new Set(attDayClasses().map(x => x.c.id));
+  const rest = classes.filter(c => !shown.has(c.id));
+  box.innerHTML = rest.length
+    ? `다른 반 열기(보강 등)<select id="att-other" onchange="openAttOtherClass(this.value)"><option value="">반을 고르세요</option>${rest.map(c => {
+        const sc = classSchedule(c);
+        return `<option value="${c.id}">${escapeHtml(c.name)}${sc.length ? ` (${escapeHtml(scheduleSummary(sc))})` : ''}</option>`;
+      }).join('')}</select>`
+    : '';
+}
+
+async function pickAttClass(cid) {
+  if (!_att || !_att.ready) return;
+  _att.sel = cid;
+  _attSendNote = '';
+  renderAttChips();
+  if (!_att.rosters[cid]) {
+    _att.rosters[cid] = undefined;
+    renderAttBody();
+    await attLoadRoster(cid);
+    if (!_att || _att.sel !== cid) return;
+    renderAttChips();
+  }
+  renderAttBody();
+}
+
+async function openAttOtherClass(v) {
+  const cid = parseInt(v);
+  if (!_att || !_att.ready || !cid) return;
+  _att.extra.add(cid);
+  await pickAttClass(cid);
+  renderAttOther();
+}
+
+function renderAttBody() {
+  const body = document.getElementById('att-body');
+  if (!body || !_att) return;
+  if (!_att.ready) {
+    const notReady = _att.status === 403 || _att.status === 404 || /42P01|PGRST205/.test(JSON.stringify(_att.data || ''));
+    body.innerHTML = `<div class="section-card"><div class="section-body">${notReady
+      ? '<p class="att-msg warn">출결 기록 표가 아직 준비되지 않았어요 — supabase/class-attendance.sql 적용과 admin-api v24 배포가 필요해요.</p><p class="att-msg">다른 탭은 그대로 쓸 수 있어요.</p>'
+      : `<p class="att-msg warn">❌ 출결 기록을 불러오지 못했어요 (${_att.status || '연결 실패'}).</p><button class="btn btn-light btn-sm" style="margin-top:8px" onclick="loadAttendanceDate()">다시 불러오기</button>`}</div></div>`;
+    return;
+  }
+  const cid = _att.sel, c = attClassOf(cid);
+  if (!c) { body.innerHTML = ''; return; }
+  const roster = _att.rosters[cid];
+  const time = attClassTime(c), kind = attDateKind();
+  let inner;
+  if (roster === undefined) inner = '<div class="mini-loading"><span class="spinner-sm"></span>명단을 불러오는 중...</div>';
+  else if (roster === null) inner = `<p class="att-msg warn">❌ 학생 명단을 불러오지 못했어요.</p><button class="btn btn-light btn-sm" style="margin-top:8px" onclick="pickAttClass(${cid})">다시 불러오기</button>`;
+  else if (!roster.length) inner = '<p class="att-msg">이 반에 재원생이 없어요.</p>';
+  else inner = '<div class="si-chips" id="att-sum"></div>'
+    + (time ? '' : `<p class="att-msg warn" style="margin:-6px 0 10px">수업 시각이 없어요 — 반 관리 탭 '수업 시간표'에서 넣어 주세요. 알림의 수업 일시에는 날짜만 들어가요.</p>`)
+    + (kind === 'future' ? '<p class="att-msg" style="margin:-6px 0 10px">수업 전 날짜예요. 결석 연락이 온 학생만 결석과 사유를 미리 적어 두면, 수업 날 확정할 때 결석 확인 안내가 가요.</p>' : '')
+    + `<div id="att-rows">${roster.map(s => attRowHtml(cid, s)).join('')}</div>`
+    + '<div class="att-actions" id="att-actions"></div>';
+  body.innerHTML = `<div class="section-card" id="att-card">`
+    + `<div class="section-head"><h3>${escapeHtml(c.name)}<span class="att-head-sub">${escapeHtml(lessonLabel(_att.date, time))}</span></h3><span id="att-card-state"></span></div>`
+    + `<div class="section-body">${inner}</div></div>`;
+  if (roster && roster.length) { roster.forEach(s => paintAttRow(cid, s.id)); renderAttCardMeta(); }
+}
+
+function attRowHtml(cid, s) {
+  return `<div class="att-row" id="att-row-${s.id}">`
+    + `<div class="att-name">${escapeHtml(s.name)}${attPhone(s) ? '' : '<span class="badge badge-inactive">번호없음</span>'}<span class="autosave-st" id="att-st-${s.id}"></span></div>`
+    + `<div class="att-seg" id="att-seg-${s.id}">${Object.keys(ATT_STATUS_LABELS).map(k =>
+        `<button type="button" data-k="${k}" onclick="setAttStatus(${cid}, ${s.id}, '${k}')">${ATT_STATUS_LABELS[k]}</button>`).join('')}</div>`
+    + `<div class="att-extra" id="att-extra-${s.id}"></div>`
+    + `<div class="att-note" id="att-note-${s.id}"></div>`
+    + '</div>';
+}
+
+// 한 학생 줄을 지금 값으로 칠한다. 사유·시각 칸은 종류가 바뀔 때만 새로 그린다 — 입력 중인 칸을 다시 그리면 커서가 사라진다
+function paintAttRow(cid, sid) {
+  if (!_att || _att.sel !== cid) return;
+  const seg = document.getElementById(`att-seg-${sid}`);
+  if (!seg) return;
+  const row = attRowOf(cid, sid);
+  const future = attDateKind() === 'future';
+  const locked = !!row && !!(row.confirmed_at || row.notified_key);
+  seg.querySelectorAll('button').forEach(b => {
+    const k = b.dataset.k, on = !!row && row.status === k;
+    b.className = on ? `on ${k}` : '';
+    b.disabled = future && k !== 'absent' && !on;
+    b.title = b.disabled ? '수업 전에는 결석(미리 연락)만 고를 수 있어요'
+      : on ? (locked ? '확정된 출결이에요 — 바꾸려면 다른 상태를 고르세요' : '한 번 더 누르면 고름이 취소돼요') : '';
+  });
+  const ex = document.getElementById(`att-extra-${sid}`);
+  const kind = row && (row.status === 'absent' || row.status === 'late') ? row.status : '';
+  if (ex.dataset.kind !== kind) {
+    ex.dataset.kind = kind;
+    ex.innerHTML = kind === 'absent'
+      ? `<input type="text" maxlength="100" placeholder="몸이 아파서 · 모르면 비워 두기" title="결석 사유 — 적으면 결석 확인 안내, 비우면 미등원 안내" value="${attrEsc(row.reason || '')}" onchange="saveAttReason(${cid}, ${sid}, this.value)" onkeydown="if(event.key==='Enter')this.blur()">`
+      : kind === 'late'
+        ? `등원 <input type="time" step="60" value="${attrEsc(normHHMM(row.late_time))}" onchange="saveAttLateTime(${cid}, ${sid}, this)">`
+        : '';
+  } else if (kind) {
+    const inp = ex.querySelector('input');
+    const v = kind === 'absent' ? (row.reason || '') : normHHMM(row.late_time);
+    if (inp && document.activeElement !== inp && inp.value !== v) inp.value = v;
+  }
+  document.getElementById(`att-note-${sid}`).innerHTML = attNoteHtml(cid, sid, row);
+}
+
+// '보냄 ✓ ① 등원 안내' · '보낼 알림 ② 미등원 안내' · '바뀜 → ④ 결석 확인 안내'
+function attNoteHtml(cid, sid, row) {
+  if (!row) return '';
+  const parts = [];
+  if (row.notified_key) parts.push(`<span class="sent" title="${attrEsc(kstHHMMOf(row.notified_at) ? kstHHMMOf(row.notified_at) + '에 보냄' : '')}">보냄 ✓ ${escapeHtml(ATT_TEMPLATE_NAMES[row.notified_key] || row.notified_key)}</span>`);
+  const s = ((_att.rosters[cid]) || []).find(x => x.id === sid);
+  const key = attTemplateKey(row);
+  if (attCanNotify() && s && attPhone(s) && key && key !== row.notified_key) {
+    parts.push(`<span class="will">${row.notified_key ? '바뀜 → ' : '보낼 알림 '}${escapeHtml(ATT_TEMPLATE_NAMES[key])}</span>`);
+  }
+  return parts.join(' · ');
+}
+
+// 요약 칩 · 확정 표시 · 아래 버튼들
+function renderAttCardMeta() {
+  if (!_att || !_att.ready) return;
+  const cid = _att.sel, roster = _att.rosters[cid];
+  const sumEl = document.getElementById('att-sum'), actEl = document.getElementById('att-actions'), stEl = document.getElementById('att-card-state');
+  if (!sumEl || !actEl || !roster) return;
+  const n = attCounts(cid), kind = attDateKind(), canNotify = attCanNotify(), confirmedAt = attConfirmedAt(cid);
+  sumEl.innerHTML = `<span class="si-chip good">출석 ${n.present}</span><span class="si-chip">지각 ${n.late}</span>`
+    + `<span class="si-chip${n.absent ? ' warn' : ''}">결석 ${n.absent}</span><span class="si-chip${n.none ? ' warn' : ''}">안 고름 ${n.none}</span>`;
+  if (stEl) stEl.innerHTML = confirmedAt ? `<span class="badge badge-active">확정 ${escapeHtml(kstHHMMOf(confirmedAt))}</span>` : '';
+  const dis = _attBusy ? ' disabled' : '';
+  const out = [];
+  if (kind !== 'future' && n.none) out.push(`<button class="btn btn-light btn-sm" onclick="markAttRestPresent(${cid})"${dis}>남은 학생 모두 출석으로 (${n.none}명)</button>`);
+  if (kind === 'future') out.push('<span class="att-msg">확정·알림은 수업 날에 해요.</span>');
+  else if (!confirmedAt) {
+    out.push(`<button class="btn btn-primary btn-sm" onclick="confirmAttendance(${cid})"${n.none || _attBusy ? ' disabled' : ''}>${canNotify ? '출결 확정 · 알림 보내기' : '출결 확정'}</button>`);
+    out.push(`<span class="att-msg">${n.none ? `안 고른 학생 ${n.none}명을 먼저 골라 주세요.`
+      : canNotify ? '확정하면 학부모님께 알림이 바로 나가요.' : kind === 'past' ? '지난 날짜라 알림은 보내지 않아요.' : '학부모 알림: 보내지 않음(기록만)'}</span>`);
+  } else {
+    if (n.none) out.push(`<span class="att-msg warn">확정 뒤 새로 들어온 학생 ${n.none}명을 골라 주세요${canNotify ? ' — 고르면 바뀐 학생 알림에 들어가요' : ''}.</span>`);
+    if (canNotify) {
+      const t = attTargets(cid, true);
+      out.push(t.list.length
+        ? `<button class="btn btn-gold btn-sm" onclick="sendAttChanged(${cid})"${dis}>바뀐 학생 ${t.list.length}명 알림 보내기</button>`
+        : '<span class="att-msg">새로 보낼 알림이 없어요.</span>');
+    }
+  }
+  if (_attSendNote) out.push(`<span class="att-msg">${escapeHtml(_attSendNote)}</span>`);
+  const fail = _attSyncFail[`${cid}:${_att.date}`];
+  if (fail && fail.size) out.push(`<span class="att-sync" title="그 주 점수 입력 탭의 출석 칸(scores.attendance)을 맞추지 못했어요" onclick="retryAttSync(${cid})">점수 탭 반영 실패 ${fail.size}명 · 눌러서 다시 시도</span>`);
+  actEl.innerHTML = out.join('');
+}
+
+function attRepaint(cid, sid) {
+  if (!_att) return;
+  if (_att.sel === cid) { paintAttRow(cid, sid); renderAttCardMeta(); }
+  renderAttChips();
+}
+
+function setAttRowStatus(cid, date, sid, state, retry) {
+  if (!_att || _att.date !== date || _att.sel !== cid) return;
+  paintAutoStatus(document.getElementById(`att-st-${sid}`), state, retry);
+}
+
+// 출석·지각·결석 버튼. 고른 것을 다시 누르면 고름 취소
+function setAttStatus(cid, sid, status) {
+  if (!_att || !_att.ready || _att.sel !== cid || !ATT_STATUS_LABELS[status]) return;
+  const kind = attDateKind();
+  const cur = attRowOf(cid, sid);
+  if (cur && cur.status === status) {
+    if (cur.confirmed_at || cur.notified_key) { showToast('확정한 출결은 지울 수 없어요 — 바꾸려면 다른 상태를 골라 주세요.', 3500); return; }
+    attApply(cid, sid, null, true);
+    return;
+  }
+  if (kind === 'future' && status !== 'absent') { showToast('수업 전에는 결석(미리 연락)만 고를 수 있어요.'); return; }
+  const time = attClassTime(attClassOf(cid));
+  attApply(cid, sid, {
+    ...(cur || {}), student_id: sid, class_id: cid, class_date: _att.date, class_time: time || null, status,
+    reason: status === 'absent' ? ((cur && cur.reason) || null) : null,
+    // 지각 시각은 처음 고를 때 지금 시각(KST) — 지난 날짜면 수업 시각부터. 칸에서 고칠 수 있다
+    late_time: status === 'late' ? (normHHMM(cur && cur.late_time) || (kind === 'today' ? kstNowHHMM() : time || kstNowHHMM())) : null
+  }, true);
+}
+
+function saveAttReason(cid, sid, value) {
+  const cur = attRowOf(cid, sid);
+  if (!cur || cur.status !== 'absent') return;
+  const reason = String(value || '').trim() || null;
+  if ((cur.reason || null) === reason) return;
+  attApply(cid, sid, { ...cur, reason }, false);
+}
+
+function saveAttLateTime(cid, sid, el) {
+  const cur = attRowOf(cid, sid);
+  if (!cur || cur.status !== 'late') return;
+  const t = normHHMM(el.value);
+  if (!t) { el.value = normHHMM(cur.late_time); showToast('등원 시각을 넣어 주세요.'); return; }
+  if (t === normHHMM(cur.late_time)) return;
+  attApply(cid, sid, { ...cur, late_time: t }, false);
+}
+
+// 화면을 먼저 바꾸고 저장을 줄 세운다. want=null이면 고름 취소(행 삭제)
+function attApply(cid, sid, want, statusChanged) {
+  const date = _att.date, k = attKey(cid, date, sid);
+  const map = (_att.rows[cid] = _att.rows[cid] || {});
+  if (want) map[sid] = want; else delete map[sid];
+  attRepaint(cid, sid);
+  const snap = want ? { ...want } : null;
+  const confirmNew = attConfirmed(cid);   // 확정된 반에 새로 고른 학생도 확정으로 — '바뀐 학생' 알림에 들어가게(결정 D5)
+  const seq = (_attOpSeq[k] = (_attOpSeq[k] || 0) + 1);
+  _attPendingKeys[k] = (_attPendingKeys[k] || 0) + 1;
+  const run = () => attPersist(cid, date, sid, snap, statusChanged, confirmNew, seq);
+  _attChains[k] = (_attChains[k] || Promise.resolve()).then(run, run).finally(() => {
+    if (!--_attPendingKeys[k]) delete _attPendingKeys[k];
+  });
+}
+
+async function attPersist(cid, date, sid, want, statusChanged, confirmNew, seq) {
+  const k = attKey(cid, date, sid);
+  const latest = () => _attOpSeq[k] === seq;
+  setAttRowStatus(cid, date, sid, 'saving');
+  let ok = false, saved = null;
+  try {
+    if (want) {
+      const body = { student_id: sid, class_id: cid, class_date: date, class_time: normHHMM(want.class_time) || null, status: want.status,
+        reason: want.status === 'absent' ? (String(want.reason || '').trim() || null) : null,
+        late_time: want.status === 'late' ? (normHHMM(want.late_time) || null) : null };
+      if (!_attServer[k] && confirmNew) body.confirmed_at = new Date().toISOString();
+      // 업서트(학생·반·날짜 한 건) — 보낸 칸만 바꾸므로 확정·보낸 기록(confirmed_at·notified_*)은 그대로 남는다
+      const r = await apiReqRetry('class_attendance?on_conflict=student_id,class_id,class_date', 'POST', body, 'resolution=merge-duplicates,return=representation');
+      ok = r.ok && Array.isArray(r.data) && !!r.data[0];
+      if (ok) saved = r.data[0];
+    } else {
+      // 확정·발송된 행은 지우지 않는다 — 화면에서 막지만, 그사이 다른 PC가 확정했을 수도 있어 서버 쪽에서도 거른다
+      await apiDelete(`class_attendance?student_id=eq.${sid}&class_id=eq.${cid}&class_date=eq.${date}&confirmed_at=is.null&notified_key=is.null`);
+      ok = true;
+    }
+  } catch (e) { ok = false; }
+  const here = _att && _att.date === date;
+  if (ok) {
+    _attServer[k] = saved;
+    if (latest() && here) {
+      const map = (_att.rows[cid] = _att.rows[cid] || {});
+      if (saved) map[sid] = saved; else delete map[sid];
+      attRepaint(cid, sid);
+    }
+    setAttRowStatus(cid, date, sid, 'saved');
+    if (statusChanged) await attSyncAfter(cid, date, [sid]);
+    return;
+  }
+  if (latest() && here) {
+    const map = (_att.rows[cid] = _att.rows[cid] || {});
+    const back = _attServer[k];
+    if (back) map[sid] = { ...back }; else delete map[sid];
+    attRepaint(cid, sid);
+  }
+  setAttRowStatus(cid, date, sid, 'failed', () => { if (_att && _att.date === date && _att.sel === cid) attApply(cid, sid, want, statusChanged); });
+  const s = here ? ((_att.rosters[cid]) || []).find(x => x.id === sid) : null;
+  showToast(`❌ ${s ? s.name + ' ' : ''}출결을 저장하지 못했어요. 다시 골라 주세요.`, 4000);
+}
+
+// 서버가 돌려준 행을 화면 값으로(저장 중인 학생은 화면 값을 그대로)
+function attTakeRow(cid, date, row) {
+  const k = attKey(cid, date, row.student_id);
+  _attServer[k] = row;
+  if (_attPendingKeys[k] || !_att || _att.date !== date) return;
+  (_att.rows[cid] = _att.rows[cid] || {})[row.student_id] = row;
+  if (_att.sel === cid) paintAttRow(cid, row.student_id);
+}
+
+// 그 반 그날 기록을 다시 읽는다(확정·발송 전에 다른 PC가 고친 것까지 보려고)
+async function attReloadClassRows(cid, date) {
+  const r = await apiReqRetry(`class_attendance?class_id=eq.${cid}&class_date=eq.${date}&order=id.asc&select=*`);
+  if (!r.ok || !Array.isArray(r.data)) return false;
+  if (!_att || _att.date !== date) return true;
+  const fresh = {};
+  r.data.forEach(x => { fresh[x.student_id] = x; });
+  const map = (_att.rows[cid] = _att.rows[cid] || {});
+  new Set([...Object.keys(map), ...Object.keys(fresh)]).forEach(sid => {
+    const k = attKey(cid, date, sid);
+    if (_attPendingKeys[k]) return;
+    _attServer[k] = fresh[sid] || null;
+    if (fresh[sid]) map[sid] = fresh[sid]; else delete map[sid];
+  });
+  if (_att.sel === cid) { (_att.rosters[cid] || []).forEach(s => paintAttRow(cid, s.id)); renderAttCardMeta(); }
+  renderAttChips();
+  return true;
+}
+
+// ── 출결 → 점수 입력 탭 출석(scores.attendance) 맞추기 (결정 D2) ──
+// 한 학생·한 반·한 주(월~일)의 기록으로 attWeekPresence 값을 정해, 그 반의 같은 주 주차에 '이미 있는' 점수 행만 고친다.
+// 점수 행을 새로 만들지 않는다 — 새 행은 점수 기본값(0점)이 들어가 '0점 응시'로 보인다(clinic-book syncClinicMemo와 같은 이유).
+// 행이 아직 없는 학생은 점수 탭이 그 주를 그릴 때 출결로 체크 값을 정해 두므로, 점수를 넣어 행이 생기면 그 값이 함께 들어간다.
+async function attClassWeeks(cid) {
+  if (_attWeeks[cid]) return _attWeeks[cid];
+  const r = await apiReqRetry(`weeks?class_id=eq.${cid}&select=id,label,test_date,created_at`);
+  if (!r.ok || !Array.isArray(r.data)) return null;
+  return (_attWeeks[cid] = r.data);
+}
+
+async function attSyncScores(cid, date, sids) {
+  const mon = ymdMonday(date), sun = ymdAddDays(mon, 6);
+  if (!mon || !sids.length) return true;
+  const weeks = await attClassWeeks(cid);
+  if (!weeks) return false;
+  const ids = weeks.filter(w => weekMondayYmd(w) === mon).map(w => w.id);
+  if (!ids.length) return true;       // 그 주 주차가 아직 없으면 맞출 점수 행도 없다
+  const r = await apiReqRetry(`class_attendance?class_id=eq.${cid}&student_id=in.(${sids.join(',')})&class_date=gte.${mon}&class_date=lte.${sun}&select=student_id,status`);
+  if (!r.ok || !Array.isArray(r.data)) return false;
+  const yes = [], no = [];
+  sids.forEach(sid => {
+    const v = attWeekPresence(r.data.filter(x => String(x.student_id) === String(sid)));
+    if (v === true) yes.push(sid); else if (v === false) no.push(sid);     // null(기록 없음)이면 그대로 둔다
+  });
+  // 이미 그 값인 행은 건드리지 않는다(변경 이력이 쌓이지 않게). NULL은 화면들이 출석으로 읽으므로(=== false만 결석) true로 바꾸지 않는다
+  // 고친 행을 돌려받아 점수 입력 탭 캐시·체크 값·자동 저장 기준값도 맞춘다(syncScoreTabAttendance) — 옛 값으로 되돌려 저장되지 않게
+  const plan = [[yes, true, 'attendance=eq.false'], [no, false, 'or=(attendance.is.null,attendance.eq.true)']];
+  for (const [list, val, filter] of plan) {
+    if (!list.length) continue;
+    const p = await apiReqRetry(`scores?student_id=in.(${list.join(',')})&week_id=in.(${ids.join(',')})&${filter}&select=id,student_id,week_id,attendance`, 'PATCH', { attendance: val }, 'return=representation');
+    if (!p.ok) return false;
+    if (Array.isArray(p.data)) syncScoreTabAttendance(p.data);
+  }
+  return true;
+}
+
+// 맞추기에 실패해도 출결 저장은 되돌리지 않는다 — 카드 아래 '점수 탭 반영 실패 · 눌러서 다시 시도'만
+async function attSyncAfter(cid, date, sids) {
+  let ok = false;
+  try { ok = await attSyncScores(cid, date, sids); } catch (e) { ok = false; }
+  const fk = `${cid}:${date}`;
+  const set = (_attSyncFail[fk] = _attSyncFail[fk] || new Set());
+  sids.forEach(sid => { if (ok) set.delete(sid); else set.add(sid); });
+  if (!set.size) delete _attSyncFail[fk];
+  if (_att && _att.date === date && _att.sel === cid) renderAttCardMeta();
+  return ok;
+}
+
+async function retryAttSync(cid) {
+  if (!_att) return;
+  const set = _attSyncFail[`${cid}:${_att.date}`];
+  if (!set || !set.size) return;
+  const ok = await attSyncAfter(cid, _att.date, [...set]);
+  showToast(ok ? '✅ 점수 탭 출석 칸을 맞췄어요!' : '❌ 이번에도 맞추지 못했어요. 잠시 후 다시 눌러주세요.');
+}
+
+// '남은 학생 모두 출석으로' — 아직 안 고른 학생만. 다른 PC가 그사이 고른 학생은 덮지 않는다(ignore-duplicates)
+async function markAttRestPresent(cid) {
+  if (!_att || !_att.ready || _att.sel !== cid || _attBusy) return;
+  if (attDateKind() === 'future') { showToast('수업 전에는 결석(미리 연락)만 고를 수 있어요.'); return; }
+  if (attPendingCount()) { showToast('저장 중이에요. 잠시 후 다시 눌러주세요.'); return; }
+  const date = _att.date;
+  const rest = (_att.rosters[cid] || []).filter(s => !attRowOf(cid, s.id));
+  if (!rest.length) return;
+  const time = normHHMM(attClassTime(attClassOf(cid))) || null;
+  const confirmedAt = attConfirmed(cid) ? new Date().toISOString() : null;
+  const body = rest.map(s => {
+    const row = { student_id: s.id, class_id: cid, class_date: date, class_time: time, status: 'present', reason: null, late_time: null };
+    if (confirmedAt) row.confirmed_at = confirmedAt;     // 확정된 반이면 함께 확정 — '바뀐 학생' 알림에 들어가게
+    return row;
+  });
+  _attBusy = true;
+  renderAttCardMeta();
+  let inserted = null;
+  try {
+    const r = await apiReqRetry('class_attendance?on_conflict=student_id,class_id,class_date', 'POST', body, 'resolution=ignore-duplicates,return=representation');
+    if (r.ok && Array.isArray(r.data)) inserted = r.data;       // 새로 들어간 행만 돌아온다
+    if (inserted) inserted.forEach(x => attTakeRow(cid, date, x));
+    if (inserted && inserted.length < rest.length) await attReloadClassRows(cid, date);
+  } finally {
+    _attBusy = false;
+  }
+  if (_att && _att.date === date) { if (_att.sel === cid) renderAttCardMeta(); renderAttChips(); }
+  if (!inserted) { showToast('❌ 출석으로 저장하지 못했어요. 다시 눌러주세요.', 4000); return; }
+  const skipped = rest.length - inserted.length;
+  showToast(`✅ ${inserted.length}명을 출석으로 저장했어요!${skipped ? ` (${skipped}명은 다른 곳에서 먼저 골라 그대로 뒀어요)` : ''}`, 3500);
+  if (inserted.length) await attSyncAfter(cid, date, inserted.map(x => x.student_id));
+}
+
+// 알림 대상: 고른 재원생 중 번호가 있고, 지금 상태로 정한 알림 ≠ 이미 보낸 알림(notified_key)인 학생.
+// 사유 글자만 고친 것은 대상이 아니다(키만 비교). onlyConfirmed면 확정된 행만(확정 뒤 '바뀐 학생').
+// → { list:[{ sid, name, phone, row, key }], noPhone:[이름], noTime:[이름] }
+function attTargets(cid, onlyConfirmed) {
+  const out = { list: [], noPhone: [], noTime: [] };
+  ((_att && _att.rosters[cid]) || []).forEach(s => {
+    const row = attRowOf(cid, s.id);
+    const key = attTemplateKey(row);
+    if (!key || key === row.notified_key) return;
+    if (onlyConfirmed && !row.confirmed_at) return;
+    if (!attPhone(s)) { out.noPhone.push(s.name); return; }
+    if (key === 'attend_late' && !hhmmLabel(row.late_time)) { out.noTime.push(s.name); return; }
+    out.list.push({ sid: s.id, name: s.name, phone: attPhone(s), row, key });
+  });
+  return out;
+}
+
+// 확인 창에 넣을 '템플릿별 인원과 이름'
+function attPlanText(t) {
+  const by = {};
+  t.list.forEach(x => { (by[x.key] = by[x.key] || []).push(x.name); });
+  const lines = Object.keys(ATT_TEMPLATES).filter(k => by[k]).map(k => `${ATT_TEMPLATE_NAMES[k]} ${by[k].length}명 — ${by[k].join(', ')}`);
+  if (t.noPhone.length) lines.push(`번호 없음(알림 안 감) ${t.noPhone.length}명 — ${t.noPhone.join(', ')}`);
+  if (t.noTime.length) lines.push(`지각 시각 없음(알림 안 감) ${t.noTime.length}명 — ${t.noTime.join(', ')}`);
+  return lines.join('\n');
+}
+
+async function confirmAttendance(cid) {
+  if (!_att || !_att.ready || _att.sel !== cid || _attBusy) return;
+  if (attDateKind() === 'future') { showToast('확정은 수업 날에 해요.'); return; }
+  if (attPendingCount()) { showToast('저장 중이에요. 잠시 후 다시 눌러주세요.'); return; }
+  const date = _att.date, c = attClassOf(cid);
+  if (!c) return;
+  _attBusy = true;
+  renderAttCardMeta();
+  try {
+    // 다른 PC에서 고른 것까지 보고 확정하도록 그날 기록을 먼저 다시 읽는다
+    if (!(await attReloadClassRows(cid, date))) { showToast('❌ 출결을 다시 불러오지 못했어요. 잠시 후 다시 눌러주세요.', 4000); return; }
+    if (!_att || _att.date !== date || _att.sel !== cid) return;
+    const n = attCounts(cid);
+    if (n.none) { showToast(`안 고른 학생 ${n.none}명을 먼저 골라 주세요.`); return; }
+    if (attConfirmed(cid)) { showToast('이미 확정된 출결이에요.'); return; }
+    const notify = attCanNotify();
+    const t = notify ? attTargets(cid, false) : null;
+    const plan = t ? attPlanText(t) : '';
+    const head = `${c.name} ${lessonLabel(date, attClassTime(c))} 출결을 확정할까요?\n출석 ${n.present} · 지각 ${n.late} · 결석 ${n.absent}`;
+    const tail = notify
+      ? `${plan ? `\n\n${plan}` : ''}\n\n${t.list.length ? `학부모님 ${t.list.length}명께 문자로 바로 나가요.` : '보낼 알림이 없어요.'}`
+      : `\n\n${attDateKind() === 'past' ? '지난 날짜라 알림은 보내지 않아요.' : '알림은 보내지 않아요 (출결만 기록).'}`;
+    if (!confirm(head + tail)) return;
+    const r = await apiReqRetry(`class_attendance?class_id=eq.${cid}&class_date=eq.${date}&confirmed_at=is.null`, 'PATCH', { confirmed_at: new Date().toISOString() }, 'return=representation');
+    if (!r.ok || !Array.isArray(r.data)) { showToast(`❌ 확정하지 못했어요 (${r.status || '연결 실패'})`, 4000); return; }
+    r.data.forEach(x => attTakeRow(cid, date, x));
+    renderAttChips();
+    if (!notify || !attCanNotify()) { showToast('✅ 출결을 확정했어요!'); return; }
+    const list = attTargets(cid, true).list;
+    if (!list.length) { showToast('✅ 출결을 확정했어요! (보낼 알림 없음)'); return; }
+    await attSendNotices(cid, date, list);
+  } finally {
+    _attBusy = false;
+    if (_att && _att.date === date && _att.sel === cid) renderAttCardMeta();
+  }
+}
+
+// 확정 뒤 상태가 바뀐 학생(새로 고른 학생·발송 실패 학생 포함)에게만 다시 보낸다
+async function sendAttChanged(cid) {
+  if (!_att || !_att.ready || _att.sel !== cid || _attBusy) return;
+  if (!attCanNotify()) { showToast('알림은 오늘 수업이고 \'문자로 보내기\'일 때만 보내요.'); renderAttCardMeta(); return; }
+  if (attPendingCount()) { showToast('저장 중이에요. 잠시 후 다시 눌러주세요.'); return; }
+  const date = _att.date, c = attClassOf(cid);
+  if (!c) return;
+  _attBusy = true;
+  renderAttCardMeta();
+  try {
+    if (!(await attReloadClassRows(cid, date))) { showToast('❌ 출결을 다시 불러오지 못했어요. 잠시 후 다시 눌러주세요.', 4000); return; }
+    if (!_att || _att.date !== date || _att.sel !== cid) return;
+    const t = attTargets(cid, true);
+    if (!t.list.length) { showToast('다시 보낼 학생이 없어요.'); return; }
+    if (!confirm(`${c.name} ${lessonLabel(date, attClassTime(c))}\n확정 뒤 상태가 바뀐 학생 ${t.list.length}명에게 알림을 보낼까요?\n\n${attPlanText(t)}\n\n학부모님께 문자로 바로 나가요.`)) return;
+    await attSendNotices(cid, date, t.list);
+  } finally {
+    _attBusy = false;
+    if (_att && _att.date === date && _att.sel === cid) renderAttCardMeta();
+  }
+}
+
+// 학생마다 한 통씩(결정 D4) — send-sms 응답이 { success, fail } 개수뿐이라 묶어 보내면 누가 받았는지 알 수 없다. 동시에 2건까지.
+// 보내기 직전 선점 PATCH로 notified_key를 먼저 써 두고(아직 이 알림을 안 보낸 확정 행만), 바뀐 행이 돌아온 학생에게만 보낸다
+// → 두 PC가 함께 누르거나 연타해도 한 번만 나간다(clinic-remind와 같은 방식). 보내지 못하면 notified_*를 이전 값으로 되돌린다.
+async function attSendNotices(cid, date, list) {
+  const c = attClassOf(cid);
+  const time = attClassTime(c);
+  const failed = [], stuck = [];
+  let sent = 0, skipped = 0, done = 0, next = 0, stop = '';
+  const note = () => {
+    _attSendNote = `알림 보내는 중… ${done}/${list.length}`;
+    if (_att && _att.date === date && _att.sel === cid) renderAttCardMeta();
+  };
+  const one = async (t) => {
+    if (!t.row.id) { failed.push(t.name); return; }
+    const prev = { notified_key: t.row.notified_key || null, notified_at: t.row.notified_at || null, notified_reason: t.row.notified_reason || null };
+    const claim = { notified_key: t.key, notified_at: new Date().toISOString(), notified_reason: t.key === 'attend_absent_reason' ? attOneLine(t.row.reason) : null };
+    // 상태가 그사이 바뀌었거나 이미 이 알림을 보낸 행은 돌아오지 않는다 → 건너뜀
+    const c1 = await apiReqRetry(`class_attendance?id=eq.${t.row.id}&status=eq.${t.row.status}&confirmed_at=not.is.null&or=(notified_key.is.null,notified_key.neq.${t.key})`,
+      'PATCH', claim, 'return=representation');
+    if (!c1.ok || !Array.isArray(c1.data)) { failed.push(t.name); return; }
+    if (!c1.data.length) { skipped++; return; }
+    const row = c1.data[0];
+    let okSend = false;
+    try {
+      const data = await postSms([{ to: t.phone, text: attMessageText(row, { name: t.name }, c, date, time) }]);
+      // success·fail 개수만 온다. 실패 개수가 있거나 성공이 0이면 못 보낸 것(두 칸이 아예 없으면 200 응답을 믿는다)
+      okSend = !(Number(data.fail) > 0) && (data.success === undefined || Number(data.success) >= 1);
+    } catch (e) { if (/관리자 확인/.test(e.message || '')) stop = e.message; }
+    if (okSend) { sent++; attTakeRow(cid, date, row); return; }
+    // 못 보냈으면 '보냄' 표시를 되돌린다 — '바뀐 학생'에 남아 다시 보낼 수 있게
+    failed.push(t.name);
+    const back = await apiReqRetry(`class_attendance?id=eq.${t.row.id}&notified_key=eq.${t.key}`, 'PATCH', prev, 'return=representation');
+    if (back.ok && Array.isArray(back.data) && back.data[0]) attTakeRow(cid, date, back.data[0]);
+    else stuck.push(t.name);
+  };
+  const worker = async () => {
+    while (next < list.length && !stop) {
+      const t = list[next++];
+      try { await one(t); } catch (e) { failed.push(t.name); }
+      done++;
+      note();
+    }
+  };
+  note();
+  await Promise.all([worker(), worker()]);
+  _attSendNote = '';
+  if (_att && _att.date === date) { if (_att.sel === cid) { (_att.rosters[cid] || []).forEach(s => paintAttRow(cid, s.id)); renderAttCardMeta(); } renderAttChips(); }
+  if (stop) showToast(`❌ ${stop}${sent ? ` (${sent}명은 보냈어요)` : ''}`, 6000);
+  else if (failed.length) showToast(`❌ ${failed.length}명 발송 실패(${failed.join(', ')}) — '바뀐 학생 알림 보내기'로 다시 보낼 수 있어요${sent ? ` · ${sent}명은 보냈어요` : ''}`, 6000);
+  else showToast(`✅ 알림 ${sent}명 보냈어요!${skipped ? ` (${skipped}명은 이미 보냈거나 상태가 바뀌어 건너뜀)` : ''}`, 4000);
+  if (stuck.length) setTimeout(() => showToast(`❌ ${stuck.join(', ')} — 못 보냈는데 '보냄' 표시를 되돌리지 못했어요. 새로고침해 확인해 주세요.`, 6000), 6200);
 }
 
 // ── 주차 관리
@@ -1534,6 +2370,122 @@ function dateForDay(baseDate, day) {
   const d = new Date(baseDate);
   d.setDate(d.getDate() + (target - cur));
   return d;
+}
+
+// ── 수업 시간표 · 출결 공용 헬퍼 (2026-12) ──────────────
+// 출결 탭과 점수 입력 탭(수업별 출석 표시)이 함께 쓴다. 출결 날짜는 'YYYY-MM-DD'(KST 달력 날짜) 문자열로 다루고,
+// 요일·날짜 더하기는 UTC로만 계산한다 — 로컬 시간대 Date로 계산하면 자정 전후에 하루가 밀릴 수 있다.
+// (CB_DAYS·cbMinutes는 아래 '학생 클리닉 신청 설정' 블록의 것을 쓴다 — 함수 안에서만 읽으므로 선언 순서는 상관없다)
+
+// 'HH:MM'(24시간)만 받는다. 반의 시간 칸은 자유 글자('7시', '7:00')라 오전·오후를 짐작하지 않고 못 읽으면 ''.
+function normHHMM(t) {
+  let s = String(t || '').trim();
+  if (/^\d\d:\d\d:\d\d$/.test(s)) s = s.slice(0, 5);    // <input type=time>이 초까지 줄 때
+  return cbMinutes(s) !== null ? s : '';
+}
+
+// 반 수업 시간표 [{ day:'화', time:'19:00' }, …] — 요일 순 → 시각 순.
+// classes.schedule(jsonb, supabase/class-attendance.sql)이 비었거나 열이 아직 없으면 요일·시간 칸을 한 줄짜리 시간표로 본다.
+// classes.day는 지금 뜻 그대로 '시험 요일'(addWeek 등 주차 날짜 계산)이다 — 시간표를 고쳐도 day는 그대로 둔다.
+function classSchedule(c) {
+  if (!c) return [];
+  let rows = (Array.isArray(c.schedule) ? c.schedule : [])
+    .filter(r => r && CB_DAYS.includes(r.day))
+    .map(r => ({ day: r.day, time: normHHMM(r.time) }));
+  if (!rows.length && CB_DAYS.includes(c.day)) rows = [{ day: c.day, time: normHHMM(c.time) }];
+  return rows.sort((a, b) => (CB_DAYS.indexOf(a.day) - CB_DAYS.indexOf(b.day)) || a.time.localeCompare(b.time));
+}
+function scheduleSummary(rows) { return (rows || []).map(r => `${r.day} ${r.time || '시각 없음'}`).join(' · '); }
+
+function ymdParts(ymd) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd || ''); return m ? { y: +m[1], m: +m[2], d: +m[3] } : null; }
+function ymdUTC(ymd) { const p = ymdParts(ymd); return p ? new Date(Date.UTC(p.y, p.m - 1, p.d)) : null; }
+function ymdAddDays(ymd, n) { const d = ymdUTC(ymd); if (!d) return ''; d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+// 요일 한 글자 '월'~'일'
+function ymdDow(ymd) { const d = ymdUTC(ymd); return d ? ['일', '월', '화', '수', '목', '금', '토'][d.getUTCDay()] : ''; }
+// 그 날짜가 속한 주(월~일)의 월요일 'YYYY-MM-DD'
+function ymdMonday(ymd) { const dow = ymdDow(ymd); return dow ? ymdAddDays(ymd, -(DAY_INDEX[dow] - 1)) : ''; }
+// weekStartKey와 같은 모양의 월요일 키('Y-M-D', 0 채움 없음)
+function ymdMondayKey(ymd) { const p = ymdParts(ymdMonday(ymd)); return p ? `${p.y}-${p.m}-${p.d}` : null; }
+// 주차(weeks 행) → 그 주 월요일 'YYYY-MM-DD'. test_date는 연도 없는 'M.D'라 등록 시각(created_at)에 가까운 연도로 읽는다
+// (testDateTime과 같은 규칙 — 오늘 기준으로 짐작하면 해가 바뀐 뒤 지난해 주차의 연도가 틀린다). created_at이 없으면 weekStartKey와 같다.
+function weekMondayYmd(w) {
+  const t = w ? testDateTime(w.test_date || w.label, w.created_at) : null;
+  if (t === null || t === undefined) return '';
+  const d = new Date(t);
+  return ymdMonday(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
+}
+// 그 주(monday 'YYYY-MM-DD')에 반 시간표상 수업이 있는 날 [{ date, day, time }] — 날짜·시각 순
+function classWeekLessons(c, monday) {
+  if (!ymdParts(monday)) return [];
+  return classSchedule(c).map(r => ({ date: ymdAddDays(monday, DAY_INDEX[r.day] - 1), day: r.day, time: r.time }))
+    .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
+}
+// 그날 그 반 시간표상 수업 시각 — 그 요일 수업이 없으면 null, 있는데 시각이 없으면 ''. 같은 요일에 두 번이면 이른 시각
+function classLessonTimeOn(c, ymd) {
+  const dow = ymdDow(ymd);
+  const hit = classSchedule(c).filter(r => r.day === dow);
+  if (!hit.length) return null;
+  return (hit.find(r => r.time) || hit[0]).time;
+}
+// KST 지금 'HH:MM'
+function kstNowHHMM() { return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(11, 16); }
+// timestamptz → KST 'HH:MM' (보낸 시각·확정 시각 표시)
+function kstHHMMOf(iso) { const t = Date.parse(iso || ''); return isNaN(t) ? '' : new Date(t + 9 * 3600 * 1000).toISOString().slice(11, 16); }
+// 'HH:MM' → '오후 7:25' (clinicBookingLabel과 같은 모양). 못 읽으면 ''
+function hhmmLabel(t) {
+  const min = cbMinutes(normHHMM(t));
+  if (min === null) return '';
+  const h = Math.floor(min / 60), mm = String(min % 60).padStart(2, '0');
+  return `${h < 12 ? '오전' : '오후'} ${h % 12 === 0 ? 12 : h % 12}:${mm}`;
+}
+// 수업 일시 '12/9(화) 오후 7:00' — 시각을 모르면 '12/9(화)'
+function lessonLabel(ymd, t) {
+  const p = ymdParts(ymd);
+  if (!p) return '';
+  const tl = hhmmLabel(t);
+  return `${p.m}/${p.d}(${ymdDow(ymd)})${tl ? ' ' + tl : ''}`;
+}
+
+// 한 학생·한 반·한 주의 출결 기록 → scores.attendance 값(2026-12 결정 D2 — '그 주에 한 번이라도 왔으면 출석').
+// 출석·지각이 하나라도 있으면 true, 기록이 있고 모두 결석이면 false, 기록이 없으면 null(점수 칸을 건드리지 않음).
+// 출결 탭 저장(attSyncScores)과 점수 입력 탭 표시가 같은 규칙을 써야 한다.
+function attWeekPresence(rows) {
+  const list = (rows || []).filter(r => r && r.status);
+  if (!list.length) return null;
+  return list.some(r => r.status === 'present' || r.status === 'late');
+}
+
+// 학부모 출결 알림 문구 — ★ docs/alimtalk-templates.md ①~④ 본문 상자와 글자 하나까지 같아야 한다(빈 줄 포함, 줄 끝 공백 없음).
+// 나중에 알림톡 템플릿 ID만 붙이면 되도록 바꿀 수 있는 건 #{칸}뿐이다. 문구를 고치려면 문서와 함께 고치고 다시 심사받는다.
+const ATT_TEMPLATES = {
+  attend_present: '[김종찬 영어 연구소] 등원 안내\n\n#{학생명} 학생이 #{수업일시} #{반} 수업에 출석했습니다.',
+  attend_absent: '[김종찬 영어 연구소] 미등원 안내\n\n#{학생명} 학생이 #{수업일시} #{반} 수업에 아직 등원하지 않았습니다.\n사정이 있으시면 학원으로 연락 부탁드립니다.\n\n☎ 010-8264-2337',
+  attend_late: '[김종찬 영어 연구소] 지각 등원 안내\n\n#{학생명} 학생이 #{수업일시} #{반} 수업에 #{등원시각} 등원했습니다.',
+  attend_absent_reason: '[김종찬 영어 연구소] 결석 확인 안내\n\n#{학생명} 학생의 #{수업일시} #{반} 수업 결석이 확인되어 안내드립니다.\n\n■ 결석 사유: #{결석사유}\n\n※ 연락 주신 결석 내용을 확인하여 보내는 안내입니다.\n☎ 010-8264-2337'
+};
+const ATT_TEMPLATE_NAMES = { attend_present: '① 등원 안내', attend_absent: '② 미등원 안내', attend_late: '③ 지각 등원 안내', attend_absent_reason: '④ 결석 확인 안내' };
+const ATT_STATUS_LABELS = { present: '출석', late: '지각', absent: '결석' };
+// 출결 행 → 보낼 템플릿 코드 키. 결석은 사유가 있으면 ④, 없으면 ②
+function attTemplateKey(row) {
+  if (!row) return null;
+  if (row.status === 'present') return 'attend_present';
+  if (row.status === 'late') return 'attend_late';
+  if (row.status === 'absent') return attOneLine(row.reason) ? 'attend_absent_reason' : 'attend_absent';
+  return null;
+}
+// 변수 값은 한 줄로 — 여러 줄이면 ' / '로 잇는다(알림톡 규칙)
+function attOneLine(v) { return String(v ?? '').split(/\r?\n/).map(x => x.trim()).filter(Boolean).join(' / '); }
+function fillAttTemplate(key, vals) {
+  return Object.keys(vals).reduce((s, k) => s.split(`#{${k}}`).join(attOneLine(vals[k])), ATT_TEMPLATES[key] || '');
+}
+// 한 학생의 알림 글. cls = classes 행, ymd·time = 그날 수업 날짜·시각('HH:MM' 또는 '')
+function attMessageText(row, student, cls, ymd, time) {
+  const key = attTemplateKey(row);
+  if (!key) return '';
+  return fillAttTemplate(key, {
+    '학생명': student.name, '반': cls.name, '수업일시': lessonLabel(ymd, time),
+    '등원시각': hhmmLabel(row.late_time), '결석사유': attOneLine(row.reason) || '개인 사정'
+  });
 }
 
 // ── 반 체크박스 선택기 (주차/모의고사 공용) ──────────────
@@ -2135,7 +3087,8 @@ async function loadScoreInputs() {
 
   try {
   // 주차 메모 + 항목 설정 불러오기
-  const weekData = await api(`weeks?id=eq.${weekId}&select=memo,item_config,group_id`);
+  // (label·test_date·created_at은 그 주 월요일 — 출석 칸이 출결 탭 기록을 읽을 범위 — 을 정하는 데 쓴다)
+  const weekData = await api(`weeks?id=eq.${weekId}&select=memo,item_config,group_id,label,test_date,created_at`);
   if (seq !== _scoreLoadSeq) return;   // 그 사이 다른 반·주차를 골랐다 — 늦게 온 응답으로 화면을 덮지 않는다
   const memoEl = document.getElementById('week-memo');
   memoEl.value = weekData?.[0]?.memo || '';
@@ -2157,12 +3110,16 @@ async function loadScoreInputs() {
   // 반 명단도 매번 새로 읽는다. 예전엔 한 번 읽은 명단을 새로고침 전까지 써서, 다른 PC에서 반을 옮겨 온
   // 학생이 이 반 표에 안 나왔다(2026-11 전우성: 수요일 하반 → 토요일 이동 뒤 토요일 반에서 검색해도 안 보임).
   // 명단을 못 읽었을 때만 전에 읽어 둔 명단으로 그린다.
-  const [roster, scores] = await Promise.all([
+  // 그 반 그 주 출결 기록(출결 탭)도 함께 읽는다 — 못 읽어도(서버 준비 전 등) 표는 그리고 출석 칸만 지금 체크박스(2026-12)
+  const attMon = weekMondayYmd(weekData?.[0]);
+  const [roster, scores, , attRows] = await Promise.all([
     api(`students?class_id=eq.${classId}&is_active=eq.true&order=name.asc&select=*`),
     api(`scores?week_id=eq.${weekId}&select=*`),
-    fetchCarriedEvals(classId, weekId)
+    fetchCarriedEvals(classId, weekId),
+    attMon ? fetchScoreAttendance(classId, attMon).catch(() => null) : null
   ]);
   if (seq !== _scoreLoadSeq) return;
+  _scoreAtt = { classId: String(classId), weekId: String(weekId), mon: attMon, rows: attRows };
   if (Array.isArray(roster)) studentCache[classId] = roster;
   else if (!studentCache[classId]) throw new Error('students_not_loaded');
   // 응답이 배열이 아니면(네트워크 오류·서버 오류로 값이 안 온 상태) 표를 그리지 않는다.
@@ -2754,13 +3711,16 @@ function renderScoreInputs(classId, weekId, scoreMap) {
     return `<div class="score-input-row" data-student-id="${st.id}" data-student-name="${escapeAttr(st.name)}">
       <span class="student-name">${st.name}${st.note ? `<br><small style="color:var(--red);font-weight:400;font-size:11px;line-height:1.4;display:block;margin-top:2px">${st.note}</small>` : ''}<span class="autosave-st"></span></span>
       <span class="total-cell">${total}</span>
-      <input type="checkbox" class="inp-attend" ${sc.attendance === false ? '' : 'checked'} title="출석" onchange="scoreDirty=true">
+      <div class="sa-cell"><input type="checkbox" class="inp-attend" ${sc.attendance === false ? '' : 'checked'} title="출석" onchange="scoreDirty=true"><span class="sa-lessons"></span></div>
       ${itemInputs}
       <input type="number" class="inp-hw" value="${sc.homework_rate ?? carriedRateFor(sc, carried, st.id)}" title="${escapeAttr(carryTitle('rate', sc, carried, st.id))}" min="0" max="100" placeholder="" oninput="scoreDirty=true;this.title='이번 주차에 입력한 값 (저장 전)'">
       <textarea class="inp-eval" title="${escapeAttr(carryTitle('eval', sc, carried, st.id))}" oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px';scoreDirty=true;this.title='이번 주차에 입력한 값 (저장 전)'">${sc.homework_eval || carriedEvalFor(sc, carried, st.id)}</textarea>
       <textarea class="inp-clinic-memo" oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px';scoreDirty=true">${sc.clinic_memo ?? ''}</textarea>
     </div>`;
   }).join('');
+  // 출결 탭 기록이 있는 주면 출석 칸을 수업별 표시로 바꾸고 숨긴 체크 값을 출결로 맞춘다(아래 기준값은 DB 값 그대로 —
+  // 출결과 DB가 다른 학생만 그 줄을 저장할 때 출석이 함께 고쳐진다)
+  paintScoreAttendance(weekId);
   scoreDirty = false;
   // 자동 저장 기준값: 화면을 그린 시점의 DB 값. 이와 달라진 칸만 저장한다.
   // (이전 주차에서 '이어온' 과제평가·과제%는 DB에 없으므로, 그 학생 줄을 저장할 때 함께 기록된다 — 전체 저장과 같다)
@@ -2777,6 +3737,82 @@ function renderScoreInputs(classId, weekId, scoreMap) {
       ta.style.height = ta.scrollHeight + 'px';
     });
   }, 50);
+}
+
+// ── 점수 입력 탭 출석 칸 ← 출결 탭 (2026-12 출결 2부, 결정 D3) ──────────
+// 그 반 그 주(주차의 월~일)에 출결 기록이 하나라도 있으면 출석 칸에 수업마다 '화 ○'(출석·지각) / '화 ✕'(결석) / '화 –'(안 고름).
+// 수업 = 반 시간표의 그 주 수업 ∪ 기록이 있는 날짜(보강 등), 날짜순. 체크박스는 숨기기만 하고 값은 attWeekPresence로 맞춘다
+// (출결 탭의 scores.attendance 맞추기 attSyncScores와 같은 규칙 — '한 번이라도 왔으면 출석'). 그 학생 기록이 없으면 지금 값 그대로.
+// ★ 체크박스를 지우지 말 것: 전체 저장·자동 저장·충돌 되돌리기가 .inp-attend.checked를 읽는다 — 없으면 반 전체가 '결석'으로 저장된다(위험 R1).
+// 그 주 기록이 하나도 없거나(지난 주차·출결을 안 쓰는 반) 못 읽으면(서버 준비 전 403·404, 연결 실패) 지금처럼 체크박스만.
+let _scoreAtt = null;   // { classId, weekId, mon:'YYYY-MM-DD', rows:[{ student_id, class_date, status }] | null(못 읽음) }
+
+async function fetchScoreAttendance(classId, mon) {
+  const r = await apiReqRetry(`class_attendance?class_id=eq.${classId}&class_date=gte.${mon}&class_date=lte.${ymdAddDays(mon, 6)}&select=student_id,class_date,status`);
+  return r.ok && Array.isArray(r.data) ? r.data : null;
+}
+
+function paintScoreAttendance(weekId) {
+  const c = document.getElementById('score-inputs-container');
+  if (!c || c.dataset.weekId !== String(weekId)) return;
+  const st = _scoreAtt;
+  const on = !!(st && st.weekId === String(weekId) && Array.isArray(st.rows) && st.rows.length);
+  const dayOf = r => String(r.class_date || '').slice(0, 10);
+  let dates = [];
+  if (on) {
+    const cls = classes.find(x => String(x.id) === String(st.classId));
+    dates = [...new Set([...classWeekLessons(cls, st.mon).map(x => x.date), ...st.rows.map(dayOf).filter(Boolean)])].sort();
+  }
+  c.querySelectorAll('.score-input-row').forEach(row => {
+    const cell = row.querySelector('.sa-cell'), chk = row.querySelector('.inp-attend'), box = row.querySelector('.sa-lessons');
+    if (!cell || !chk || !box) return;
+    cell.classList.toggle('from-att', on);
+    if (!on) { box.innerHTML = ''; cell.removeAttribute('title'); return; }
+    const mine = st.rows.filter(r => String(r.student_id) === row.dataset.studentId);
+    const v = attWeekPresence(mine);
+    if (v !== null) chk.checked = v;     // change 이벤트를 내지 않는다 — 이것만으로 자동 저장되지 않는다
+    const tips = ['출결 탭에서 고친 값이에요'];
+    box.innerHTML = dates.map(d => {
+      const s = (mine.find(r => dayOf(r) === d) || {}).status;
+      const [mark, k] = (s === 'present' || s === 'late') ? ['○', 'p'] : s === 'absent' ? ['✕', 'a'] : ['–', 'n'];
+      tips.push(`${lessonLabel(d, '')} ${ATT_STATUS_LABELS[s] || '안 고름'}`);
+      return `<span class="sa-l ${k}">${ymdDow(d)} ${mark}</span>`;
+    }).join('');
+    if (v === null) tips.push(`이번 주 출결 기록이 없어 점수 탭 값(${chk.checked ? '출석' : '결석'})을 그대로 둬요`);
+    cell.title = tips.join('\n');
+  });
+}
+
+// 점수 입력 탭으로 돌아올 때(switchTab) 그 주 표가 떠 있으면 출결만 다시 읽어 출석 칸 표시·숨긴 체크 값을 맞춘다.
+// 출결 탭에서 결석으로 바꾼 뒤 옛 체크 값 그대로 '전체 저장'·자동 저장되면 출결 탭에서 고친 값이 되돌아가기 때문.
+// 점수 칸은 다시 그리지 않는다(입력 중인 칸·scoreDirty·자동 저장 기준값 그대로). 못 읽으면 지금 표시 그대로 둔다.
+async function refreshScoreAttendance() {
+  const c = document.getElementById('score-inputs-container');
+  const st = _scoreAtt;
+  if (!c || !st || !st.mon || c.dataset.weekId !== st.weekId || !c.querySelector('.score-input-row')) return;
+  const seq = _scoreLoadSeq;
+  const rows = await fetchScoreAttendance(st.classId, st.mon);
+  if (!rows || seq !== _scoreLoadSeq || _scoreAtt !== st || c.dataset.weekId !== st.weekId) return;   // 그사이 다른 반·주차를 열었다
+  st.rows = rows;
+  paintScoreAttendance(st.weekId);
+}
+
+// 출결 탭이 고친 scores.attendance(attSyncScores가 돌려받은 행)를 점수 입력 탭에도 맞춘다 — 캐시(scoreCache), 그 주 표가 떠 있으면
+// 체크 값과 자동 저장 기준값(_autoBase)까지. 기준값이 옛 값이면 그 학생의 다른 칸을 고칠 때 출석을 '바뀐 칸'으로 다시 보내고,
+// 체크 값이 옛 값이면 '전체 저장'이 출결 탭에서 고친 값을 되돌린다. 화면 체크가 기준값과 다르면(그 탭에서 바꾸고 아직 저장 전)
+// 화면·기준값은 건드리지 않는다(syncScoreTabCells와 같은 규칙).
+function syncScoreTabAttendance(rows) {
+  (rows || []).forEach(r => {
+    if (!r || typeof r.attendance !== 'boolean') return;
+    const sc = scoreCache[r.week_id] && scoreCache[r.week_id][r.student_id];
+    if (sc) sc.attendance = r.attendance;
+    const base = (_autoBase[r.week_id] || {})[r.student_id];
+    if (!base || typeof base.attendance !== 'boolean') return;
+    const chk = scoreRowEl(r.week_id, r.student_id)?.querySelector('.inp-attend');
+    if (chk && chk.checked !== base.attendance) return;
+    if (chk) chk.checked = r.attendance;
+    base.attendance = r.attendance;
+  });
 }
 
 async function saveWeekMemo() {
@@ -5415,17 +6451,21 @@ async function restoreHistoryUpTo(entryId) {
 }
 
 // ── 반 관리
+let _classListRows = [];   // 반 관리 표가 마지막으로 읽은 classes(수업 시간표 편집기가 쓴다)
 async function loadClassList() {
   const container = document.getElementById('class-list');
   if (!container) return;
   const classList = await api('classes?order=id.asc&select=*') || [];
+  _classListRows = classList;
   if (!classList.length) { container.innerHTML = '<p style="font-size:13px;color:var(--gray)">등록된 반이 없습니다.</p>'; return; }
 
   const inp = "padding:6px 8px;border:1.5px solid var(--border);border-radius:6px;font-size:13px;font-family:'Noto Sans KR',sans-serif;outline:none";
   const days = ['월','화','수','목','금','토','일'];
 
+  // '요일'은 시험 요일(주차 날짜를 정하는 요일 — addWeek 등)이고, 수업 요일·시각은 '수업 시간표'(classes.schedule)로 따로 둔다(2026-12).
+  // 시간표를 따로 넣지 않은 반은 요일·시간 칸을 한 줄짜리 시간표로 본다(classSchedule).
   container.innerHTML = `<table class="data-table">
-    <thead><tr><th>반 이름</th><th>학년</th><th>요일</th><th>시간</th><th></th></tr></thead>
+    <thead><tr><th>반 이름</th><th>학년</th><th title="주차(시험) 날짜를 정하는 요일이에요 — 수업 시간표와 따로예요">요일(시험)</th><th>수업 시간표</th><th></th></tr></thead>
     <tbody>${classList.map(c => `
     <tr${!c.grade ? ' style="background:var(--red-light)"' : ''}>
       <td><input type="text" value="${attrEsc(c.name)}" onblur="updateClassName(${c.id}, this.value)" style="${inp};width:160px;font-weight:600"></td>
@@ -5442,9 +6482,125 @@ async function loadClassList() {
           ${days.map(d => `<option value="${d}"${c.day === d ? ' selected' : ''}>${d}</option>`).join('')}
         </select>
       </td>
-      <td><input type="text" value="${attrEsc(c.time || '')}" onblur="updateClassTime(${c.id}, this.value)" style="${inp};width:80px;text-align:center"></td>
+      <td>${classScheduleCell(c)}</td>
       <td><button class="btn btn-danger btn-sm" onclick="deleteClass(${c.id}, ${attrEsc(JSON.stringify(c.name))})">삭제</button></td>
-    </tr>`).join('')}</tbody></table>`;
+    </tr>
+    <tr id="class-sched-row-${c.id}" style="display:none"><td colspan="5" style="padding-top:0"><div class="cb-group" id="class-sched-${c.id}" style="margin:0"></div></td></tr>`).join('')}</tbody></table>`;
+  if (_schedEdit) renderClassScheduleEditor();   // 다른 칸을 고쳐 표를 다시 그려도 열어 둔 편집기(고치던 값)는 그대로
+}
+
+// ── 반 수업 시간표 (classes.schedule, 2026-12) ──
+// 반마다 수업 요일 + 시작 시각을 여러 줄(주 2회 반 = 2줄). 출결 탭이 이 시간표로 그날 수업 있는 반과 알림의 수업 일시를 정한다.
+// 저장은 apiReq로 결과를 확인한다 — 열이 아직 없으면(supabase/class-attendance.sql 전) PostgREST가 400으로 거절한다.
+let _schedEdit = null;     // { id, rows:[{ day, time }], ready(열이 있는지) }
+
+function classScheduleCell(c) {
+  const rows = classSchedule(c);
+  const own = Array.isArray(c.schedule) && c.schedule.length > 0;
+  const rawTime = String(c.time || '').trim();
+  const note = !own && rows.length
+    ? `<div style="font-size:11px;color:var(--gray);margin-top:2px">요일·시간 칸으로 봄${rawTime && !normHHMM(rawTime) ? ` · 시간 '${escapeHtml(rawTime)}'은 읽지 못해요` : ''}</div>` : '';
+  return `<span style="font-size:12.5px;color:var(--navy)">${rows.length ? escapeHtml(scheduleSummary(rows)) : '<span style="color:var(--gray)">없음</span>'}</span> `
+    + `<button class="btn btn-light btn-sm" style="padding:4px 10px;margin-left:4px" onclick="openClassSchedule(${c.id})">고치기</button>${note}`;
+}
+
+function openClassSchedule(id) {
+  const c = _classListRows.find(x => x.id === id);
+  if (!c) return;
+  if (_schedEdit && _schedEdit.id !== id) closeClassSchedule();
+  _schedEdit = { id, rows: classSchedule(c).map(r => ({ ...r })), ready: 'schedule' in c };
+  if (!_schedEdit.rows.length) _schedEdit.rows.push({ day: CB_DAYS.includes(c.day) ? c.day : '월', time: '' });
+  renderClassScheduleEditor();
+}
+
+function closeClassSchedule() {
+  if (!_schedEdit) return;
+  const tr = document.getElementById(`class-sched-row-${_schedEdit.id}`);
+  if (tr) tr.style.display = 'none';
+  _schedEdit = null;
+}
+
+function renderClassScheduleEditor() {
+  if (!_schedEdit) return;
+  const tr = document.getElementById(`class-sched-row-${_schedEdit.id}`);
+  const box = document.getElementById(`class-sched-${_schedEdit.id}`);
+  if (!tr || !box) { _schedEdit = null; return; }
+  tr.style.display = '';
+  box.innerHTML = `<h5>수업 시간표 <span style="font-weight:400;color:var(--gray);font-size:11.5px">— 수업 요일과 시작 시각. 주 2회 반이면 두 줄이에요. 출결 탭이 이 시간표로 그날 수업 있는 반과 알림의 수업 일시를 정해요</span></h5>`
+    + (_schedEdit.ready ? '' : '<div class="cb-hsum err" style="margin-bottom:6px">서버 준비 전이라 저장되지 않아요 — supabase/class-attendance.sql 적용이 필요해요.</div>')
+    + _schedEdit.rows.map((r, i) => `<div class="cb-hrow">`
+      + `<select onchange="onClassScheduleInput(${i}, 'day', this.value)">${CB_DAYS.map(d => `<option${r.day === d ? ' selected' : ''}>${d}</option>`).join('')}</select>`
+      + `<input type="time" step="300" value="${attrEsc(r.time)}" oninput="onClassScheduleInput(${i}, 'time', this.value)">`
+      + `<span class="cb-hsum" id="class-sched-sum-${i}"></span>`
+      + `<button type="button" title="이 줄 빼기" onclick="removeClassScheduleRow(${i})">✕</button></div>`).join('')
+    + `<div class="cb-add"><button class="btn btn-light btn-sm" onclick="addClassScheduleRow()">＋ 수업 추가</button>`
+    + `<button class="btn btn-primary btn-sm" onclick="saveClassSchedule()">저장</button>`
+    + `<button class="btn btn-light btn-sm" onclick="closeClassSchedule()">닫기</button></div>`
+    + `<div id="class-sched-st" style="font-size:12px;color:var(--gray);margin-top:6px;line-height:1.6">요일(시험) 칸은 주차 날짜를 정하는 데만 쓰여요. 줄을 모두 빼고 저장하면 요일·시간 칸을 시간표로 봐요.</div>`;
+  _schedEdit.rows.forEach((r, i) => paintClassScheduleSum(i));
+}
+
+function paintClassScheduleSum(i) {
+  const el = document.getElementById(`class-sched-sum-${i}`);
+  const r = _schedEdit && _schedEdit.rows[i];
+  if (!el || !r) return;
+  const t = normHHMM(r.time);
+  el.className = 'cb-hsum' + (t ? '' : ' err');
+  el.textContent = t ? hhmmLabel(t) : '시각을 골라 주세요';
+}
+
+// 시각 칸은 다시 그리지 않는다 — <input type=time>은 시·분을 넣는 도중에도 값이 바뀌어, 다시 그리면 커서가 빠진다
+function onClassScheduleInput(i, field, value) {
+  if (!_schedEdit || !_schedEdit.rows[i]) return;
+  _schedEdit.rows[i][field] = value;
+  if (field === 'time') paintClassScheduleSum(i);
+}
+
+// 새 줄: 마지막 줄의 시각을 그대로, 요일은 그다음 요일로 (클리닉 운영 시간 줄과 같은 방식)
+function addClassScheduleRow() {
+  if (!_schedEdit) return;
+  const last = _schedEdit.rows[_schedEdit.rows.length - 1];
+  _schedEdit.rows.push(last ? { day: CB_DAYS[(CB_DAYS.indexOf(last.day) + 1) % CB_DAYS.length], time: last.time } : { day: '월', time: '' });
+  renderClassScheduleEditor();
+}
+
+function removeClassScheduleRow(i) {
+  if (!_schedEdit) return;
+  _schedEdit.rows.splice(i, 1);
+  renderClassScheduleEditor();
+}
+
+async function saveClassSchedule() {
+  if (!_schedEdit) return;
+  const st = document.getElementById('class-sched-st');
+  const id = _schedEdit.id;
+  for (let i = 0; i < _schedEdit.rows.length; i++) {
+    const r = _schedEdit.rows[i];
+    if (!normHHMM(r.time)) { st.style.color = 'var(--red)'; st.textContent = `${i + 1}번째 줄(${r.day}) 시각을 골라 주세요.`; return; }
+  }
+  const seen = new Set();
+  const schedule = _schedEdit.rows.map(r => ({ day: r.day, time: normHHMM(r.time) }))
+    .filter(r => { const k = `${r.day} ${r.time}`; if (seen.has(k)) return false; seen.add(k); return true; })
+    .sort((a, b) => (CB_DAYS.indexOf(a.day) - CB_DAYS.indexOf(b.day)) || a.time.localeCompare(b.time));
+  // 출결은 학생·반·날짜마다 한 건이라 같은 요일 두 번은 이른 시각 한 번으로 보인다
+  const dup = schedule.find((r, i) => schedule.findIndex(x => x.day === r.day) !== i);
+  if (dup && !confirm(`${dup.day}요일 수업이 두 줄이에요. 출결은 하루에 한 번만 기록돼서 출결 탭에는 이른 시각 하나로 보여요.\n그대로 저장할까요?`)) return;
+  st.style.color = 'var(--gray)'; st.textContent = '저장 중…';
+  let r;
+  try { r = await apiReq(`classes?id=eq.${id}`, 'PATCH', { schedule: schedule.length ? schedule : null }, 'return=minimal'); }
+  catch (e) { r = { ok: false, status: 0, data: null }; }
+  if (!r.ok) {
+    const notReady = r.status === 400 && (!_schedEdit || !_schedEdit.ready || /schedule|PGRST204|42703/.test(JSON.stringify(r.data || '')));
+    const msg = notReady ? '서버 준비 전 — supabase/class-attendance.sql 적용 필요' : `저장하지 못했어요 (${r.status || '연결 실패'})`;
+    if (st) { st.style.color = 'var(--red)'; st.textContent = msg; }
+    showToast(`❌ 수업 시간표: ${msg}`, 4500);
+    return;
+  }
+  _schedEdit = null;
+  classes = await api('classes?order=id.asc&select=*') || [];
+  refreshClassSelects();
+  showToast('✅ 수업 시간표를 저장했어요!');
+  loadClassList();
 }
 
 function refreshClassSelects() {
@@ -5491,11 +6647,6 @@ async function updateClassDay(id, day) {
   await api(`classes?id=eq.${id}`, 'PATCH', { day: day || null });
   classes = await api('classes?order=id.asc&select=*') || [];
   showToast('✅ 요일이 수정됐어요.');
-}
-
-async function updateClassTime(id, time) {
-  await api(`classes?id=eq.${id}`, 'PATCH', { time: time.trim() || null });
-  showToast('✅ 시간이 수정됐어요.');
 }
 
 async function addClass() {

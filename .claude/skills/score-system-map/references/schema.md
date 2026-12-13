@@ -5,14 +5,15 @@
 
 ## 목차
 - [classes](#classes) · [students](#students) · [weeks](#weeks) · [scores](#scores)
-- [mock_exams](#mock_exams) · [mock_scores](#mock_scores) · [memos](#memos) · [school_grades](#school_grades-학교-성적--2026-11-도입) · counsel_notes · clinic_bookings
+- [mock_exams](#mock_exams) · [mock_scores](#mock_scores) · [memos](#memos) · [school_grades](#school_grades-학교-성적--2026-11-도입) · counsel_notes · clinic_bookings · class_attendance
 - [item_config JSON 규약](#item_config-json-규약)
 - [비교 그룹(group_id) 규약](#비교-그룹group_id-규약)
 - [삭제 순서 (외래키)](#삭제-순서-외래키)
 
 ## classes
-반. `id, name, grade, day, time`
-`day`는 한글 요일 문자열('월'~'일'), `DAY_INDEX`(L959)로 숫자 변환된다. `time`은 NULL 허용.
+반. `id, name, grade, day, time, schedule`
+`day`는 한글 요일 문자열('월'~'일'), `DAY_INDEX`로 숫자 변환된다 — **시험 요일**(주차 날짜를 정하는 요일, `addWeek`·`renderWeekPreview`·`moveNewWeekLabel`). `time`은 NULL 허용 자유 글자.
+`schedule jsonb`(2026-12-13, `supabase/class-attendance.sql`) = 수업 시간표 `[{ "day": "화", "time": "19:00" }, …]`(주 2회 반은 2줄, time 'HH:MM'). 비거나 열이 없으면 `classSchedule(c)`가 `day`/`time`을 한 줄짜리로 본다. 출결 탭이 그날 수업 있는 반·알림의 `#{수업일시}`를 정한다. `addClass`는 schedule을 보내지 않는다(SQL 전 400 방지).
 
 ## students
 `id, name, pin, phone, student_phone, class_id, is_active, note`
@@ -152,6 +153,13 @@
 관련 함수: `refreshGroupInfo`(L1425), `refreshMockGroupInfo`(L3414), `renderGroupEditor`(L1513), `saveGroupEdit`(L1611).
 그룹 편집은 주차/모의고사 두 종류를 `GROUP_KINDS`(L1481) + `kind` 인자로 공용 처리한다.
 
+## class_attendance (날짜별 출결) — 2026-12-13 도입
+스키마·실행 순서·되돌리기: `supabase/class-attendance.sql`(admin-api v24 허용 목록). RLS 켜짐 · anon/authenticated 권한 없음 · `log_row_history` 이력 · `students`·`classes` ON DELETE CASCADE.
+`id, student_id, class_id, class_date(date, KST), class_time('HH:MM' 그날 시간표 사본), status(present|late|absent), reason(결석 사유), late_time('HH:MM'), confirmed_at, notified_key(attend_present·attend_absent·attend_late·attend_absent_reason), notified_reason, notified_at, created_at, updated_at`, `unique(student_id, class_id, class_date)`.
+- '안 고름' = 행 없음. 반·날짜가 '확정됨' = 그날 그 반 행 중 `confirmed_at`이 하나라도 있음. 알림은 학생마다 한 통, 보내기 전 `notified_key`를 선점 PATCH(두 PC·연타 방지), 실패면 되돌림. '바뀐 학생' = 확정된 행 중 지금 상태의 템플릿 키 ≠ `notified_key`.
+- 출결을 저장할 때마다 admin.html `attSyncScores`가 그 주(월~일) **이미 있는** `scores` 행의 `attendance`를 맞춘다 — 출석·지각이 하나라도 있으면 true, 기록이 모두 결석이면 false, 기록 없으면 그대로(`attWeekPresence`). scores 행은 새로 만들지 않는다.
+- 알림 설정은 `app_settings` key `attendance.v1` = `{ notify: 'off' | 'sms' }`(기본 off). 문구는 `docs/alimtalk-templates.md` ①~④와 글자 하나까지 같게.
+
 ## 삭제 순서 (외래키)
 
 자식 행이 남아 있으면 부모 삭제가 거부된다. 반드시 안쪽부터 지울 것.
@@ -162,7 +170,7 @@
 모의고사 삭제: mock_scores → mock_exams
 학생 삭제:    scores + mock_scores → students
 ```
-`school_grades`(2026-11)는 `students`에 ON DELETE CASCADE로 걸려 있어 학생·반을 지우면 DB가 함께 지운다 — 아래 함수를 고칠 필요가 없다.
+`school_grades`(2026-11)·`class_attendance`(2026-12)는 `students`(class_attendance는 `classes`도)에 ON DELETE CASCADE로 걸려 있어 학생·반을 지우면 DB가 함께 지운다 — 아래 함수를 고칠 필요가 없다.
 
 `deleteClass`(L2801), `deleteStudent`(L3787), `deleteWeek`(L1084), `deleteMockExam`(L3651)이 이 순서를 구현한다.
 새 자식 테이블이 생기면 이 네 함수 전부를 갱신해야 한다.
