@@ -771,7 +771,7 @@
       <h1>영어과 <span>성적 관리</span></h1>
       <div class="tab-nav" id="tab-nav">
         <button class="tab-btn active" data-tab="scores" onclick="switchTab('scores')">점수 확인</button>
-        <button class="tab-btn" data-tab="retest" onclick="switchTab('retest')">재시험</button>
+        <button class="tab-btn" data-tab="retest" onclick="switchTab('retest')" style="display: none">재시험</button>
         <button class="tab-btn" data-tab="vocab" onclick="switchTab('vocab')">단어 공부</button>
         <button class="tab-btn" data-tab="passage" onclick="switchTab('passage')">지문 공부</button>
         <button class="tab-btn" data-tab="grammar" onclick="switchTab('grammar')">어법 공부</button>
@@ -2730,6 +2730,13 @@
         if (!btn) return;
         const R = _rtAvail && !_rtExpired && _rtState ? _rtState.retest : null;
         btn.classList.toggle("rt-dot", !!(R && R.live && (!R.entered || R.attempt)));
+        // 탭 보이기: 관리자가 온라인 신청을 켰거나, 이 학생의 신청·재시험이 있을 때만(2026-12-13 — 1월 도입 전 빈 탭이 보이지 않게).
+        // 로그인 만료 중에는 그대로 둔다(만료 안내를 보던 탭이 사라지지 않게).
+        if (_rtExpired) return;
+        const S = _rtAvail && currentStudent ? _rtState : null;
+        const on = !!(S && (S.retest || (S.online && (S.online.enabled || S.online.request))));
+        btn.style.display = on ? "" : "none";
+        if (!on && _rtTabOn) switchTab("scores");
       }
       function rtShowTab(on) {
         if (!currentStudent) return;
