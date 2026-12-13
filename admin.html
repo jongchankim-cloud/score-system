@@ -1969,11 +1969,14 @@ function setAttStatus(cid, sid, status) {
   }
   if (kind === 'future' && status !== 'absent') { showToast('수업 전에는 결석(미리 연락)만 고를 수 있어요.'); return; }
   const time = attClassTime(attClassOf(cid));
+  // 지각 시각은 처음 고를 때 — 오늘이면 지금 시각(KST)이되 수업 시작 전이면 수업 시각(18:00에 미리 고르면 "오후 7:00 수업에 오후 6:00 등원"이
+  // 문자에 들어갔다, 2026-12 N1), 지난 날짜면 수업 시각, 수업 시각을 모르면 지금 시각. 칸에서 고칠 수 있다
+  const nowT = kstNowHHMM();
+  const lateDefault = kind === 'today' ? (cbMinutes(time) !== null && cbMinutes(time) > cbMinutes(nowT) ? time : nowT) : (time || nowT);
   attApply(cid, sid, {
     ...(cur || {}), student_id: sid, class_id: cid, class_date: _att.date, class_time: time || null, status,
     reason: status === 'absent' ? ((cur && cur.reason) || null) : null,
-    // 지각 시각은 처음 고를 때 지금 시각(KST) — 지난 날짜면 수업 시각부터. 칸에서 고칠 수 있다
-    late_time: status === 'late' ? (normHHMM(cur && cur.late_time) || (kind === 'today' ? kstNowHHMM() : time || kstNowHHMM())) : null
+    late_time: status === 'late' ? (normHHMM(cur && cur.late_time) || lateDefault) : null
   }, true);
 }
 
@@ -2100,7 +2103,7 @@ async function attSyncScores(cid, date, sids) {
   if (!weeks) return false;
   const ids = weeks.filter(w => weekMondayYmd(w) === mon).map(w => w.id);
   if (!ids.length) return true;       // 그 주 주차가 아직 없으면 맞출 점수 행도 없다
-  const r = await apiReqRetry(`class_attendance?class_id=eq.${cid}&student_id=in.(${sids.join(',')})&class_date=gte.${mon}&class_date=lte.${sun}&select=student_id,status`);
+  const r = await apiReqRetry(`class_attendance?class_id=eq.${cid}&student_id=in.(${sids.join(',')})&class_date=gte.${mon}&class_date=lte.${sun}&select=student_id,class_date,status`);
   if (!r.ok || !Array.isArray(r.data)) return false;
   const yes = [], no = [];
   sids.forEach(sid => {
@@ -2226,6 +2229,9 @@ async function confirmAttendance(cid) {
     if (!r.ok || !Array.isArray(r.data)) { showToast(`❌ 확정하지 못했어요 (${r.status || '연결 실패'})`, 4000); return; }
     r.data.forEach(x => attTakeRow(cid, date, x));
     renderAttChips();
+    // 앞날에 미리 등록한 결석은 그날 전까지 점수 탭 출석에 세지 않으므로(attWeekPresence) 확정할 때 그 반 그날 학생 전원을 한 번 맞춘다.
+    // 이미 같은 값인 행은 attSyncScores의 PATCH 필터에 걸리지 않아 바뀌지 않는다. 기다리지 않는다 — 실패는 카드의 '점수 탭 반영 실패 · 다시 시도'로
+    attSyncAfter(cid, date, ((_att && _att.rosters[cid]) || []).map(s => s.id));
     if (!notify || !attCanNotify()) { showToast('✅ 출결을 확정했어요!'); return; }
     const list = attTargets(cid, true).list;
     if (!list.length) { showToast('✅ 출결을 확정했어요! (보낼 알림 없음)'); return; }
@@ -2449,8 +2455,11 @@ function lessonLabel(ymd, t) {
 // 한 학생·한 반·한 주의 출결 기록 → scores.attendance 값(2026-12 결정 D2 — '그 주에 한 번이라도 왔으면 출석').
 // 출석·지각이 하나라도 있으면 true, 기록이 있고 모두 결석이면 false, 기록이 없으면 null(점수 칸을 건드리지 않음).
 // 출결 탭 저장(attSyncScores)과 점수 입력 탭 표시가 같은 규칙을 써야 한다.
+// 오늘(KST)보다 뒤 날짜 기록(앞날 결석 미리 등록)은 세지 않는다 — 수업 날이 오기도 전에 그 주가 '결석'으로 학부모 화면에 보였다(2026-12 L2).
+// 그날이 되면 '출결 확정'이 그 반 그날 학생 전원을 다시 맞춘다(confirmAttendance). rows에는 class_date를 함께 읽어 넣을 것(없으면 지난 기록으로 본다).
 function attWeekPresence(rows) {
-  const list = (rows || []).filter(r => r && r.status);
+  const today = siTodayKST();
+  const list = (rows || []).filter(r => r && r.status && !(r.class_date && String(r.class_date).slice(0, 10) > today));
   if (!list.length) return null;
   return list.some(r => r.status === 'present' || r.status === 'late');
 }
@@ -3758,9 +3767,13 @@ function renderScoreInputs(classId, weekId, scoreMap) {
 // 그 주 기록이 하나도 없거나(지난 주차·출결을 안 쓰는 반) 못 읽으면(서버 준비 전 403·404, 연결 실패) 지금처럼 체크박스만.
 let _scoreAtt = null;   // { classId, weekId, mon:'YYYY-MM-DD', rows:[{ student_id, class_date, status }] | null(못 읽음) }
 
+// 출석 칸 표시용이라 한 번만 읽는다(apiReq) — 다시 보내기(apiReqRetry)를 기다리면 서버 오류·연결 실패 때 점수 표가 ~5.6초 늦게 떴다(2026-12 L1).
+// 못 읽으면 null → 지금처럼 체크박스로 그린다(탭 복귀 갱신 refreshScoreAttendance도 같은 함수 — 못 읽으면 지금 표시 그대로)
 async function fetchScoreAttendance(classId, mon) {
-  const r = await apiReqRetry(`class_attendance?class_id=eq.${classId}&class_date=gte.${mon}&class_date=lte.${ymdAddDays(mon, 6)}&select=student_id,class_date,status`);
-  return r.ok && Array.isArray(r.data) ? r.data : null;
+  try {
+    const r = await apiReq(`class_attendance?class_id=eq.${classId}&class_date=gte.${mon}&class_date=lte.${ymdAddDays(mon, 6)}&select=student_id,class_date,status`);
+    return r.ok && Array.isArray(r.data) ? r.data : null;
+  } catch (e) { return null; }
 }
 
 function paintScoreAttendance(weekId) {
@@ -3774,22 +3787,25 @@ function paintScoreAttendance(weekId) {
     const cls = classes.find(x => String(x.id) === String(st.classId));
     dates = [...new Set([...classWeekLessons(cls, st.mon).map(x => x.date), ...st.rows.map(dayOf).filter(Boolean)])].sort();
   }
+  const today = siTodayKST();
   c.querySelectorAll('.score-input-row').forEach(row => {
     const cell = row.querySelector('.sa-cell'), chk = row.querySelector('.inp-attend'), box = row.querySelector('.sa-lessons');
     if (!cell || !chk || !box) return;
     cell.classList.toggle('from-att', on);
-    if (!on) { box.innerHTML = ''; cell.removeAttribute('title'); return; }
+    if (!on) { box.innerHTML = ''; cell.removeAttribute('title'); delete cell.dataset.attWeek; return; }
     const mine = st.rows.filter(r => String(r.student_id) === row.dataset.studentId);
     const v = attWeekPresence(mine);
     if (v !== null) chk.checked = v;     // change 이벤트를 내지 않는다 — 이것만으로 자동 저장되지 않는다
+    // 출결로 정한 값(자동 저장이 '조교가 고친 칸'으로 보지 않고 출결 값으로 따로 맞출 때 쓴다 — scoreAttLock). '' = 그 학생 기록 없음
+    cell.dataset.attWeek = v === null ? '' : v ? '1' : '0';
     const tips = ['출결 탭에서 고친 값이에요'];
     box.innerHTML = dates.map(d => {
       const s = (mine.find(r => dayOf(r) === d) || {}).status;
       const [mark, k] = (s === 'present' || s === 'late') ? ['○', 'p'] : s === 'absent' ? ['✕', 'a'] : ['–', 'n'];
-      tips.push(`${lessonLabel(d, '')} ${ATT_STATUS_LABELS[s] || '안 고름'}`);
+      tips.push(`${lessonLabel(d, '')} ${ATT_STATUS_LABELS[s] || '안 고름'}${s && d > today ? ' (미리 등록 — 그날 전에는 출석에 세지 않아요)' : ''}`);
       return `<span class="sa-l ${k}">${ymdDow(d)} ${mark}</span>`;
     }).join('');
-    if (v === null) tips.push(`이번 주 출결 기록이 없어 점수 탭 값(${chk.checked ? '출석' : '결석'})을 그대로 둬요`);
+    if (v === null) tips.push(`이번 주 ${mine.length ? '지난 수업 ' : ''}출결 기록이 없어 점수 탭 값(${chk.checked ? '출석' : '결석'})을 그대로 둬요`);
     cell.title = tips.join('\n');
   });
 }
@@ -3824,6 +3840,45 @@ function syncScoreTabAttendance(rows) {
     if (chk) chk.checked = r.attendance;
     base.attendance = r.attendance;
   });
+}
+
+// 출결로 정해진 숨긴 출석 칸(.sa-cell.from-att)이면 { v, classId, mon } — v는 그 주 출결(attWeekPresence, 그 학생 기록이 없으면 null).
+// 조교가 볼 수도 고칠 수도 없는 칸이라 자동 저장은 이것을 '바뀐 칸'·충돌로 보지 않는다(2026-12 M1). 체크박스가 보이는 줄이면 null.
+function scoreAttLock(row, weekId) {
+  const cell = row && row.querySelector('.sa-cell.from-att');
+  if (!cell) return null;
+  const st = _scoreAtt && _scoreAtt.weekId === String(weekId) ? _scoreAtt : null;
+  const v = cell.dataset.attWeek;
+  return { v: v === '1' ? true : v === '0' ? false : null, classId: st ? st.classId : null, mon: st ? st.mon : null };
+}
+
+// 지금 열린 점수 표 주차의 그 학생 출결(attWeekPresence) — 그 주 기록을 못 읽었거나 그 학생 기록이 없으면 null
+function scoreTabAttPresence(weekId, sid) {
+  const st = _scoreAtt;
+  if (!st || st.weekId !== String(weekId) || !Array.isArray(st.rows)) return null;
+  return attWeekPresence(st.rows.filter(r => String(r.student_id) === String(sid)));
+}
+
+// 숨긴 출석 칸의 DB 값이 출결과 다르면 출결 값(결정 D2)을 돌려준다 — 자동 저장이 그 줄을 쓸 때 조용히 함께 맞춘다(출결이 출석의 기준).
+// 같거나 그 학생 기록이 없으면 null(건드리지 않음). 화면의 출결은 표를 그리거나 탭으로 돌아올 때 읽은 것이라, 다를 때만 그 학생 그 주 기록을
+// 다시 읽어 정한다 — 그사이 다른 PC가 출결을 고쳐 맞춰 둔 값을 옛 출결로 되돌리지 않게. 못 읽으면 null.
+async function scoreAttFix(lock, weekId, sid, db) {
+  if (!lock || !db || lock.v === null || !lock.classId || !lock.mon) return null;
+  const dbv = db.attendance !== false;     // NULL은 출석으로 읽는다(attSyncScores와 같음)
+  if (lock.v === dbv) return null;
+  let rows = null;
+  try {
+    const r = await apiReq(`class_attendance?class_id=eq.${lock.classId}&student_id=eq.${sid}&class_date=gte.${lock.mon}&class_date=lte.${ymdAddDays(lock.mon, 6)}&select=student_id,class_date,status`);
+    rows = r.ok && Array.isArray(r.data) ? r.data : null;
+  } catch (e) { rows = null; }
+  if (!rows) return null;
+  const st = _scoreAtt;    // 다시 읽은 기록으로 출석 칸 표시도 맞춘다(같은 반·주차 표가 떠 있을 때만)
+  if (st && st.weekId === String(weekId) && st.classId === lock.classId && Array.isArray(st.rows)) {
+    st.rows = st.rows.filter(x => String(x.student_id) !== String(sid)).concat(rows);
+    paintScoreAttendance(weekId);
+  }
+  const v = attWeekPresence(rows);
+  return v === null || v === dbv ? null : v;
 }
 
 async function saveWeekMemo() {
@@ -4139,6 +4194,7 @@ function queueScoreAutoSave(weekId, row) {
   const name = row.dataset.studentName || '';
   const items = activeItems();
   const screen = autoScreenOfRow(row, items);   // 지금 화면 값을 바로 떠 둔다 — 저장 중에 화면이 바뀌어도 이 값을 보낸다
+  const lock = scoreAttLock(row, weekId);       // 출결로 정해진 숨긴 출석 칸이면 조교가 고친 칸이 아니다
   const noHw = currentNoHomework;
   const key = `${weekId}:${sid}`;
   // 만점 초과·0점 미만은 오타일 가능성이 커서 저장하지 않고 표시만 한다 (고치면 그때 저장)
@@ -4150,7 +4206,7 @@ function queueScoreAutoSave(weekId, row) {
   _autoRange.delete(key); syncScoreDirty();
   setAutoStatus(weekId, sid, 'saving');
   _autoPending++;
-  const run = () => autoSaveScoreRow(weekId, sid, name, screen, items, noHw);
+  const run = () => autoSaveScoreRow(weekId, sid, name, screen, items, noHw, lock);
   _autoChains[sid] = (_autoChains[sid] || Promise.resolve()).then(run, run)
     .catch(() => autoSaveFailed(weekId, sid, name))
     .finally(() => { _autoPending--; });
@@ -4167,11 +4223,18 @@ function autoSaveFailed(weekId, sid, name) {
   showToast(`❌ ${name} 저장 실패 — 이름 아래 '눌러서 다시 시도'를 눌러주세요.`, 4500);
 }
 
-async function autoSaveScoreRow(weekId, sid, name, screen, items, noHw) {
+async function autoSaveScoreRow(weekId, sid, name, screen, items, noHw, lock) {
   const key = `${weekId}:${sid}`;
   const baseMap = _autoBase[weekId] || (_autoBase[weekId] = {});
   const base = baseMap[sid] || scoreFieldsOf(null, items);
   const d = scoreDiff(base, screen, items);
+  const recount = () => { d.any = d.scalars.length + d.items.length + d.retest.length > 0; };
+  // ★ 조교가 실제로 바꾼 칸만 쓴다(2026-12 M1·P2).
+  //  ① 출결로 정해진 숨긴 출석(lock)은 조교가 고친 값이 아니다 → 바뀐 칸·충돌 확인에서 빼고, 아래 scoreAttFix로 DB 값이 출결과 다를 때만
+  //    출결 값으로 조용히 함께 쓴다. (예전엔 '출석: 저장된 값 출석 / 내가 입력한 값 결석' 확인 창이 떠, [취소]하면 다른 곳에서 넣은 점수가 지워졌다)
+  //  ② 행이 없던 학생의 출석 칸은 '출석'(체크)으로 그려진다 — 그대로면 바꾼 칸이 아니다(그사이 다른 곳에서 만든 행의 출석을 덮지 않게).
+  //    행을 새로 만들 때(POST)는 지금처럼 화면 값 전부가 들어간다.
+  if (lock || (base.attendance === null && screen.attendance === true)) { d.scalars = d.scalars.filter(f => f !== 'attendance'); recount(); }
   if (!d.any) { delete _autoFailed[key]; setAutoStatus(weekId, sid, 'idle'); return; }
   setAutoStatus(weekId, sid, 'saving');
 
@@ -4179,38 +4242,62 @@ async function autoSaveScoreRow(weekId, sid, name, screen, items, noHw) {
   const got = await apiReqRetry(`scores?week_id=eq.${weekId}&student_id=eq.${sid}&select=*`, 'GET');
   if (!got.ok || !Array.isArray(got.data)) { autoSaveFailed(weekId, sid, name); return; }
   const db = got.data[0] || null;
+  const attFix = lock ? await scoreAttFix(lock, weekId, sid, db) : null;
+  const next = JSON.parse(JSON.stringify(screen));   // 저장이 끝나면 이 줄의 기준값(내가 손대지 않은 칸은 화면 = 옛 기준값 그대로)
+  if (lock) {   // 숨긴 출석의 기준값 = 숨긴 체크 값(scoreAttFix가 다시 읽어 고쳐 그렸을 수 있다) — 출결 탭 반영(syncScoreTabAttendance)이 함께 맞추게
+    const chk = scoreRowEl(weekId, sid)?.querySelector('.inp-attend');
+    next.attendance = attFix !== null ? attFix : chk ? chk.checked : screen.attendance;
+  }
 
   const conflicts = scoreConflicts(d, base, screen, db, items);
   if (conflicts.length) {
     const lines = conflicts.map(c => ` · ${c.label}: 지금 저장된 값 ${fmtScoreVal(c.db)} / 내가 입력한 값 ${fmtScoreVal(c.mine)}`).join('\n');
     if (!confirm(`⚠️ ${name} 학생의 칸을 그사이 다른 곳에서 바꿨어요.\n\n${lines}\n\n[확인] 내가 입력한 값으로 덮어쓰기\n[취소] 저장된 값으로 되돌리기`)) {
-      // 충돌 난 칸만 DB 값으로 되돌리고, 나머지 바뀐 칸은 다시 저장한다
-      baseMap[sid] = scoreFieldsOf(db, items);
+      // [취소] 충돌 난 칸은 저장된 값으로 화면·기준값을 맞추고 쓰지 않는다. 쓰는 것은 충돌하지 않은 '내가 바꾼 칸'(d − 충돌)뿐이다.
+      // ★ 예전엔 기준값을 DB 값으로 통째로 바꾼 뒤 줄을 다시 저장해, 내가 손대지 않은 칸의 옛 화면 값이 다른 곳에서 넣은 점수를 지웠다(P2).
+      //   손대지 않은 칸은 기준값 = 화면(옛 값) 그대로 둔다 → 다음 저장에서도 '바뀐 칸'이 아니고, 나중에 그 칸을 고치면 충돌을 다시 확인한다.
+      const now = scoreFieldsOf(db, items);
       const row = scoreRowEl(weekId, sid);
-      if (row) {
-        const now = baseMap[sid];
-        conflicts.forEach(c => {
-          if (c.k) {
-            const inp = row.querySelector(`.inp-item[data-key="${c.k}"]`);
-            if (inp) { inp.value = now.items[c.k] ?? ''; onScoreInput(inp); }
-          } else if (c.f === 'attendance') row.querySelector('.inp-attend').checked = now.attendance !== false;
-          else if (c.f === 'homework_rate') row.querySelector('.inp-hw').value = now.homework_rate ?? '';
-          else if (c.f === 'homework_eval') row.querySelector('.inp-eval').value = now.homework_eval ?? '';
-          else if (c.f === 'clinic_memo') row.querySelector('.inp-clinic-memo').value = now.clinic_memo ?? '';
-        });
-        setAutoStatus(weekId, sid, 'reverted');
-        queueScoreAutoSave(weekId, row);
-      }
-      return;
+      conflicts.forEach(c => {
+        if (c.k) {
+          next.items[c.k] = now.items[c.k];
+          next.retest[c.k] = now.retest[c.k];      // 점수가 저장된 값으로 돌아가므로 그 항목의 재시험 체크도 저장된 값으로
+          const inp = row && row.querySelector(`.inp-item[data-key="${c.k}"]`);
+          if (inp) {
+            inp.value = now.items[c.k] ?? ''; onScoreInput(inp);
+            const chk = row.querySelector(`.inp-retest[data-key="${c.k}"]`), lab = chk && chk.closest('.retest-chk');
+            if (lab && lab.classList.contains('show')) { chk.checked = !!now.retest[c.k]; lab.classList.toggle('passed', chk.checked); }
+          }
+          return;
+        }
+        next[c.f] = now[c.f];
+        if (!row) return;
+        if (c.f === 'attendance') row.querySelector('.inp-attend').checked = now.attendance !== false;
+        else if (c.f === 'homework_rate') row.querySelector('.inp-hw').value = now.homework_rate ?? '';
+        else if (c.f === 'homework_eval') row.querySelector('.inp-eval').value = now.homework_eval ?? '';
+        else if (c.f === 'clinic_memo') row.querySelector('.inp-clinic-memo').value = now.clinic_memo ?? '';
+      });
+      if (scoreCache[weekId] && db) scoreCache[weekId][sid] = { ...(scoreCache[weekId][sid] || {}), ...db };   // 표를 다시 그릴 때도 저장된 값으로
+      const hit = new Set(conflicts.map(c => c.k ? 'i:' + c.k : c.f));
+      d.scalars = d.scalars.filter(f => !hit.has(f));
+      d.items = d.items.filter(k => !hit.has('i:' + k));
+      d.retest = d.retest.filter(k => !hit.has('i:' + k));
+      recount();
+      setAutoStatus(weekId, sid, 'reverted');
+      if (!d.any && attFix === null) { baseMap[sid] = next; delete _autoFailed[key]; return; }
     }
   }
 
-  const plan = scoreWritePlan(d, screen, db, items, weekId, sid, noHw);
-  if (!plan) { baseMap[sid] = JSON.parse(JSON.stringify(screen)); setAutoStatus(weekId, sid, 'saved'); return; }
+  let plan = scoreWritePlan(d, screen, db, items, weekId, sid, noHw);
+  if (attFix !== null && db) {   // 숨긴 출석이 출결과 달랐다 — 그 줄을 쓰는 김에 출결 값으로
+    plan = plan || { method: 'PATCH', path: `scores?id=eq.${db.id}`, body: {} };
+    plan.body.attendance = attFix;
+  }
+  if (!plan) { baseMap[sid] = next; setAutoStatus(weekId, sid, 'saved'); return; }
   const res = await apiReqRetry(plan.path, plan.method, plan.body, plan.method === 'POST' ? 'return=representation' : 'return=minimal');
   if (!res.ok) { autoSaveFailed(weekId, sid, name); return; }
 
-  baseMap[sid] = JSON.parse(JSON.stringify(screen));
+  baseMap[sid] = next;
   delete _autoFailed[key];
   // 항목 설정을 바꿔 표를 다시 그릴 때 쓰는 캐시도 최신으로 맞춘다
   if (scoreCache[weekId]) {
@@ -10023,6 +10110,9 @@ async function uploadWr() {
         const base = scoreFieldsOf(j.db, j.items);
         const screen = JSON.parse(JSON.stringify(base));
         Object.keys(j.vals).forEach(k => { screen.items[k] = j.vals[k]; });
+        // 행을 새로 만들 때 출석은 지금 열린 주차의 출결(그 학생 기록이 있으면 attWeekPresence)로 — 예전엔 늘 '출석'으로 만들어
+        // 그 주 출결이 모두 결석인 학생이 출석으로 보였다(2026-12 L3). 다른 반 학생(그 반 같은 주 주차)·출결 기록 없음은 지금처럼 출석
+        if (!j.db && j.w === doc.weekId) { const v = scoreTabAttPresence(j.w, j.st.sid); if (v !== null) screen.attendance = v; }
         const d = scoreDiff(base, screen, j.items);
         const plan = d.any ? scoreWritePlan(d, screen, j.db, j.items, j.w, j.st.sid, j.w === doc.weekId ? currentNoHomework : false) : null;
         if (!plan) { scoreOk++; continue; }   // 이미 같은 점수
