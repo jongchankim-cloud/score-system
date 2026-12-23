@@ -41,8 +41,8 @@ const DAY_MS = 86400 * 1000;
 // 칸: {이름} {반} {클리닉}(바꾼 시간, 취소면 취소한 시간) {이전 클리닉}(시간 변경 전 시간)
 // ★ admin.html CB_DEFAULT_TEMPLATES · clinic-remind DEFAULT_REMIND와 같은 문구여야 한다(관리자 화면 미리보기가 이 문구를 보여준다).
 const DEFAULT_TEMPLATES: Record<string, string> = {
-  change: "[용산대성N학원 영어과]\n{이름} 학생({반}) 클리닉 시간 변경\n{이전 클리닉} → {클리닉}",
-  cancel: "[용산대성N학원 영어과]\n{이름} 학생({반}) 클리닉 신청 취소\n({클리닉})",
+  change: "[김종찬 영어 연구소]\n{이름} 학생({반}) 클리닉 시간 변경\n{이전 클리닉} → {클리닉}",
+  cancel: "[김종찬 영어 연구소]\n{이름} 학생({반}) 클리닉 신청 취소\n({클리닉})",
 };
 function templateOf(settings: any, kind: string): string {
   const t = settings?.templates?.[kind];

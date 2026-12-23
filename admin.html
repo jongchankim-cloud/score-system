@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>관리자 페이지 — 용산대성N학원 영어과</title>
+<title>관리자 페이지 — 김종찬 영어 연구소</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
 <style>
   :root {
@@ -649,7 +649,7 @@
 <div id="login-screen">
   <div class="login-box">
     <h1>관리자 로그인</h1>
-    <p>용산대성N학원 영어과 선생님 전용</p>
+    <p>김종찬 영어 연구소 선생님 전용</p>
     <input type="password" id="admin-pw" placeholder="비밀번호 입력" onkeydown="if(event.key==='Enter')adminLogin()">
     <button class="btn btn-primary btn-full" onclick="adminLogin()">로그인</button>
     <p id="login-err" style="color:var(--red);font-size:12px;margin-top:10px;display:none">비밀번호가 올바르지 않습니다.</p>
@@ -3951,9 +3951,9 @@ let _cbSettings = null;   // 불러온 설정(화면에서 고친 값 포함) ·
 // 문자 문구(settings.templates). 서버가 칸을 채워 보낸다 — 비어 있으면 서버도 이 기본 문구를 쓴다.
 // ★ supabase/functions/clinic-book DEFAULT_TEMPLATES · clinic-remind DEFAULT_REMIND와 같은 문구여야 한다.
 const CB_DEFAULT_TEMPLATES = {
-  change: '[용산대성N학원 영어과]\n{이름} 학생({반}) 클리닉 시간 변경\n{이전 클리닉} → {클리닉}',
-  cancel: '[용산대성N학원 영어과]\n{이름} 학생({반}) 클리닉 신청 취소\n({클리닉})',
-  remind: '[용산대성N학원 영어과]\n내일 {클리닉} {이름} 학생 영어 클리닉이 있습니다.\n늦지 않게 와 주세요.'
+  change: '[김종찬 영어 연구소]\n{이름} 학생({반}) 클리닉 시간 변경\n{이전 클리닉} → {클리닉}',
+  cancel: '[김종찬 영어 연구소]\n{이름} 학생({반}) 클리닉 신청 취소\n({클리닉})',
+  remind: '[김종찬 영어 연구소]\n내일 {클리닉} {이름} 학생 영어 클리닉이 있습니다.\n늦지 않게 와 주세요.'
 };
 // 미리보기 예시 시간 — {클리닉}은 바꾼 시간, 취소면 취소한 시간. 처음 신청은 문자가 없다(2026-11 운영 요청)
 const CB_TEMPLATE_INFO = [
@@ -4871,7 +4871,7 @@ async function loadClinicMemoHomework(sid) {
 let _clinicMemoSmsRecipient = 'parent'; // 'parent' | 'student' — 마지막으로 고른 발송처가 다음 창에도 이어진다
 // 클리닉 미참석(등원 확인) 안내 기본 문구. 2026-11 '클리닉 미참석 문자 발송' 탭을 없애며 그 탭의 문구를 옮겨 왔다.
 // 성적 문자 발송 탭의 '전체 공지'에서도 '미참석 안내 문구 넣기'로 같은 문구를 쓴다.
-const CLINIC_MISSED_SMS_TEMPLATE = `[용산대성N학원 영어과 - 등원 확인 안내]
+const CLINIC_MISSED_SMS_TEMPLATE = `[김종찬 영어 연구소 - 등원 확인 안내]
 안녕하세요, {이름} 학생의 영어 클리닉 등원 관련 안내드립니다.
 현재 배정된 클리닉 시간에 학생의 입실이 확인되지 않고 있습니다.
 클리닉 일정: {클리닉}`;
@@ -6356,9 +6356,9 @@ function ocOpenReject(id) {
 // 승인·거절 문자 (알림톡 템플릿을 문자로 — 버튼 줄은 주소 줄로). ★ docs/online-clinic-plan.md '알림톡' 확정 문구
 function ocDecisionText(status, name, label, note) {
   if (status === 'approved') {
-    return `[용산대성N학원 영어과]\n${name} 학생의 온라인 클리닉 참여 신청이 승인되었습니다.\n\n■ 일시: ${label}\n■ 참여 방법: 시간에 맞춰 구글미트에 접속한 뒤, 성적 확인 사이트 '재시험' 탭에서 '입장하기'를 눌러 주세요.\n\n성적 확인 사이트: jongchanenglish.com`;
+    return `[김종찬 영어 연구소]\n${name} 학생의 온라인 클리닉 참여 신청이 승인되었습니다.\n\n■ 일시: ${label}\n■ 참여 방법: 시간에 맞춰 구글미트에 접속한 뒤, 성적 확인 사이트 '재시험' 탭에서 '입장하기'를 눌러 주세요.\n\n성적 확인 사이트: jongchanenglish.com`;
   }
-  return `[용산대성N학원 영어과]\n${name} 학생의 ${label} 온라인 클리닉 참여 신청이 승인되지 않았습니다.\n${note || '자세한 내용은 선생님께 문의해 주세요.'}\n오프라인 클리닉 시간을 다시 골라 신청해 주세요.\n\n클리닉 다시 신청하기: jongchanenglish.com`;
+  return `[김종찬 영어 연구소]\n${name} 학생의 ${label} 온라인 클리닉 참여 신청이 승인되지 않았습니다.\n${note || '자세한 내용은 선생님께 문의해 주세요.'}\n오프라인 클리닉 시간을 다시 골라 신청해 주세요.\n\n클리닉 다시 신청하기: jongchanenglish.com`;
 }
 // 받는 번호 — 설정 notifyTo(학부모 students.phone / 학생 students.student_phone / 둘 다). 빈 번호는 건너뛴다
 function ocRecipients(st) {
@@ -7822,7 +7822,7 @@ function pickScoreSmsRecipient(btn) {
   if (window._scoreSmsTargets) renderScoreSmsList(false);
   if (_noticeTargets.length) renderNoticeList(false);
 }
-const DEFAULT_SCORE_SMS_TEMPLATE = `[용산대성N학원 영어과]
+const DEFAULT_SCORE_SMS_TEMPLATE = `[김종찬 영어 연구소]
 {이름} 학생 {주차} 테스트 결과입니다.
 {점수}
 총점 {총점}
@@ -7831,10 +7831,10 @@ const DEFAULT_SCORE_SMS_TEMPLATE = `[용산대성N학원 영어과]
 {재시험}
 {클리닉}
 감사합니다.`;
-const DEFAULT_SCORE_SMS_ABSENT_TEMPLATE = `[용산대성N학원 영어과]
+const DEFAULT_SCORE_SMS_ABSENT_TEMPLATE = `[김종찬 영어 연구소]
 {이름} 학생은 {주차} 테스트에 응시하지 않았습니다.
 확인 부탁드립니다.`;
-const DEFAULT_MOCK_SMS_TEMPLATE = `[용산대성N학원 영어과]
+const DEFAULT_MOCK_SMS_TEMPLATE = `[김종찬 영어 연구소]
 {이름} 학생 {시험명} 결과입니다.
 {점수}
 총점 {총점}
@@ -7842,7 +7842,7 @@ const DEFAULT_MOCK_SMS_TEMPLATE = `[용산대성N학원 영어과]
 석차 {석차}등 / 응시인원 {응시인원}명
 {재시험}
 감사합니다.`;
-const DEFAULT_MOCK_SMS_ABSENT_TEMPLATE = `[용산대성N학원 영어과]
+const DEFAULT_MOCK_SMS_ABSENT_TEMPLATE = `[김종찬 영어 연구소]
 {이름} 학생은 {시험명}에 응시하지 않았습니다.
 확인 부탁드립니다.`;
 
@@ -8532,7 +8532,7 @@ let _noticeTargets = [];        // [{ id, name, classId, cls, phone, studentPhon
 let _noticeLoadSeq = 0;
 let _noticeRenderTimer = null;
 const NOTICE_SMS_STORE = 'noticeSms.v1';
-const DEFAULT_NOTICE_SMS_TEMPLATE = '[용산대성N학원 영어과]\n';
+const DEFAULT_NOTICE_SMS_TEMPLATE = '[김종찬 영어 연구소]\n';
 
 function pickScoreSmsKind(btn) {
   document.querySelectorAll('#score-sms-kind-btns .memo-author-btn').forEach(b => b.classList.toggle('active', b === btn));

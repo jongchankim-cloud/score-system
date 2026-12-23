@@ -23,7 +23,7 @@ const DAYS = ["일", "월", "화", "수", "목", "금", "토"];
 const EARLIEST_HOUR_KST = 17;
 const SETTING_KEY = "clinicBooking.v1";
 // ★ admin.html CB_DEFAULT_TEMPLATES.remind와 같은 문구여야 한다. 칸: {이름} {반} {클리닉}
-const DEFAULT_REMIND = "[용산대성N학원 영어과]\n내일 {클리닉} {이름} 학생 영어 클리닉이 있습니다.\n늦지 않게 와 주세요.";
+const DEFAULT_REMIND = "[김종찬 영어 연구소]\n내일 {클리닉} {이름} 학생 영어 클리닉이 있습니다.\n늦지 않게 와 주세요.";
 function fillTemplate(tpl: string, vals: Record<string, string>): string {
   return Object.entries(vals).reduce((s, [k, v]) => s.split(`{${k}}`).join(v), tpl);
 }
