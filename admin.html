@@ -852,6 +852,24 @@
         <button class="btn btn-gold" onclick="addStudent()">학생 추가</button>
       </div>
     </div>
+    <!-- 예비 학생 (2026-12): 등록 전 상담 기록. students에 넣지 않아 명단·문자·점수 화면에 안 나온다. 등록하면 상담 기록이 학생에게 이어진다. -->
+    <div class="section-card" id="prospect-card">
+      <div class="section-head">
+        <button type="button" class="withdrawn-toggle collapsed" id="prospect-toggle" onclick="toggleProspectCard()">
+          <span class="chev">▾</span><span id="prospect-title">예비 학생 (등록 전 상담)</span>
+        </button>
+        <button class="btn btn-gold btn-sm" id="prospect-add" onclick="openProspect('new')" style="display:none">＋ 예비 학생 추가</button>
+      </div>
+      <div class="section-body" id="prospect-body" style="display:none">
+        <p style="font-size:12px;color:var(--gray);margin:0 0 12px;line-height:1.7">아직 등록하지 않은 학생의 상담을 남기는 곳입니다. 학생 목록·점수 입력·문자 발송·학부모 화면에는 나오지 않습니다. 나중에 <strong>[등록하기]</strong>를 누르면 상담 기록이 학생 상세 화면으로 그대로 이어집니다.</p>
+        <div id="prospect-detail"></div>
+        <div class="form-row">
+          <div class="form-group"><label>상태</label><select id="prospect-filter" onchange="renderProspectList()"><option value="open">상담 중</option><option value="closed">보류 · 미등록</option><option value="enrolled">등록함</option><option value="">전체</option></select></div>
+          <div class="form-group"><label>이름 · 학교 검색</label><input type="text" id="prospect-search" placeholder="이름 또는 학교" oninput="renderProspectList()"></div>
+        </div>
+        <div id="prospect-list" style="overflow-x:auto"></div>
+      </div>
+    </div>
     <div class="section-card">
       <div class="section-head"><h3>학생 목록 · 검색</h3></div>
       <div class="section-body">
@@ -1683,7 +1701,7 @@ function switchTab(tabId) {
   if (tabId === 'tab-memo') loadMemos();
   if (tabId === 'tab-leveltest') { const f = document.getElementById('lt-frame'); if (!f.src) f.src = f.dataset.src; }
   if (tabId === 'tab-clinic-schedule') loadClinicSchedule(false);
-  if (tabId === 'tab-student') refreshWithdrawnCard();
+  if (tabId === 'tab-student') { refreshWithdrawnCard(); refreshProspectCard(); }
   // 온라인 클리닉: 열 때 불러오고, 떠나면 진행판 3초 갱신을 멈춘다
   if (tabId === 'tab-online-clinic') ocOnTabOpen(); else ocStopPolling();
 }
@@ -13246,6 +13264,47 @@ function siTodayKST() {
   return d.toISOString().slice(0, 10);
 }
 
+// 상담 기록 입력 칸·목록·읽기 — 학생 상세 화면(sn-)과 예비 학생(pn-)이 함께 쓴다. p = 입력 칸 id 앞글자
+function counselFormHtml(p, row, saveCall, cancelCall) {
+  let lastAuthor = '';
+  try { lastAuthor = localStorage.getItem(SI_NOTE_AUTHOR_KEY) || ''; } catch (e) {}
+  const opt = (vals, cur) => vals.map(x => `<option value="${escapeHtml(x)}"${x === cur ? ' selected' : ''}>${escapeHtml(x)}</option>`).join('');
+  return `<div style="background:var(--cream);border-radius:10px;padding:10px 12px;margin-bottom:10px">`
+    + `<div class="si-form" style="margin-top:0">`
+    + `<div><label>날짜</label><input type="date" id="${p}-date" value="${escapeHtml(row ? row.counsel_date : siTodayKST())}"></div>`
+    + `<div><label>대상</label><select id="${p}-target">${opt(SI_NOTE_TARGETS, row ? row.target : '학부모')}</select></div>`
+    + `<div><label>방법</label><select id="${p}-method">${opt(SI_NOTE_METHODS, row ? row.method : '전화')}</select></div>`
+    + `<div><label>작성자</label><select id="${p}-author"><option value=""></option>${opt(SI_NOTE_AUTHORS, row ? row.author : lastAuthor)}</select></div>`
+    + `</div>`
+    + `<textarea class="si-note" id="${p}-content" style="margin-top:8px;min-height:80px" placeholder="상담 내용 — 예) 어머니와 통화. 단어 암기 습관 이야기, 다음 주부터 클리닉 토 1시로 고정">${escapeHtml(row ? row.content : '')}</textarea>`
+    + `<div style="display:flex;gap:6px;margin-top:8px;align-items:center"><button class="btn btn-primary btn-sm" onclick="${saveCall}">${row ? '수정 저장' : '저장'}</button>`
+    + `<button class="btn btn-light btn-sm" onclick="${cancelCall}">취소</button><span id="${p}-status" style="font-size:11.5px;color:var(--gray)"></span></div></div>`;
+}
+
+function counselListHtml(notes, ed, editFn, deleteFn) {
+  return notes.map(n => `<div style="padding:9px 0;border-bottom:1px solid var(--light-gray)${n.id === ed ? ';opacity:.45' : ''}">`
+    + `<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start">`
+    + `<div style="font-size:12.5px;color:var(--navy)"><strong>${escapeHtml(String(n.counsel_date || '').replace(/-/g, '.'))}</strong>`
+    + `<span class="si-muted"> · ${[n.target, n.method, n.author].filter(Boolean).map(escapeHtml).join(' · ')}</span>`
+    + `${n.prospect_id && n.student_id ? ' <span class="badge" style="background:var(--cream);color:var(--navy)" title="예비 학생일 때 남긴 상담">등록 전</span>' : ''}</div>`
+    + `<div style="white-space:nowrap"><button class="btn btn-light btn-sm" onclick="${editFn}(${n.id})">수정</button> <button class="btn btn-danger btn-sm" onclick="${deleteFn}(${n.id})">삭제</button></div></div>`
+    + `<div style="font-size:13px;line-height:1.7;margin-top:4px;white-space:pre-wrap;word-break:break-all">${escapeHtml(n.content || '')}</div></div>`).join('');
+}
+
+// 입력 칸을 읽어 저장할 값으로. 빠진 게 있으면 칸 아래에 알리고 null
+function counselReadForm(p) {
+  const status = document.getElementById(`${p}-status`);
+  const val = k => document.getElementById(`${p}-${k}`).value;
+  const content = val('content').trim(), date = val('date');
+  if (!content) { status.style.color = 'var(--red)'; status.textContent = '상담 내용을 적어주세요.'; return null; }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { status.style.color = 'var(--red)'; status.textContent = '날짜를 골라주세요.'; return null; }
+  const body = { counsel_date: date, target: val('target') || null, method: val('method') || null, author: val('author') || null, content };
+  try { if (body.author) localStorage.setItem(SI_NOTE_AUTHOR_KEY, body.author); } catch (e) {}
+  return body;
+}
+
+const counselSort = (a, b) => String(b.counsel_date).localeCompare(String(a.counsel_date)) || (b.id - a.id);
+
 function editSiNote(id) {
   if (!_si || !_si.counsel) return;
   _si.noteEdit = id;
@@ -13259,26 +13318,8 @@ function renderSiCounsel() {
   const notes = _si.counsel;
   const ed = _si.noteEdit;
   const row = ed && ed !== 'new' ? notes.find(n => n.id === ed) : null;
-  let lastAuthor = '';
-  try { lastAuthor = localStorage.getItem(SI_NOTE_AUTHOR_KEY) || ''; } catch (e) {}
-  const opt = (vals, cur) => vals.map(x => `<option value="${escapeHtml(x)}"${x === cur ? ' selected' : ''}>${escapeHtml(x)}</option>`).join('');
-  const form = !ed ? '' : `<div style="background:var(--cream);border-radius:10px;padding:10px 12px;margin-bottom:10px">`
-    + `<div class="si-form" style="margin-top:0">`
-    + `<div><label>날짜</label><input type="date" id="sn-date" value="${escapeHtml(row ? row.counsel_date : siTodayKST())}"></div>`
-    + `<div><label>대상</label><select id="sn-target">${opt(SI_NOTE_TARGETS, row ? row.target : '학부모')}</select></div>`
-    + `<div><label>방법</label><select id="sn-method">${opt(SI_NOTE_METHODS, row ? row.method : '전화')}</select></div>`
-    + `<div><label>작성자</label><select id="sn-author"><option value=""></option>${opt(SI_NOTE_AUTHORS, row ? row.author : lastAuthor)}</select></div>`
-    + `</div>`
-    + `<textarea class="si-note" id="sn-content" style="margin-top:8px;min-height:80px" placeholder="상담 내용 — 예) 어머니와 통화. 단어 암기 습관 이야기, 다음 주부터 클리닉 토 1시로 고정">${escapeHtml(row ? row.content : '')}</textarea>`
-    + `<div style="display:flex;gap:6px;margin-top:8px;align-items:center"><button class="btn btn-primary btn-sm" onclick="saveSiNote()">${row ? '수정 저장' : '저장'}</button>`
-    + `<button class="btn btn-light btn-sm" onclick="editSiNote(null)">취소</button><span id="sn-status" style="font-size:11.5px;color:var(--gray)"></span></div></div>`;
-  const list = notes.length
-    ? notes.map(n => `<div style="padding:9px 0;border-bottom:1px solid var(--light-gray)${n.id === ed ? ';opacity:.45' : ''}">`
-        + `<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start">`
-        + `<div style="font-size:12.5px;color:var(--navy)"><strong>${escapeHtml(String(n.counsel_date || '').replace(/-/g, '.'))}</strong>`
-        + `<span class="si-muted"> · ${[n.target, n.method, n.author].filter(Boolean).map(escapeHtml).join(' · ')}</span></div>`
-        + `<div style="white-space:nowrap"><button class="btn btn-light btn-sm" onclick="editSiNote(${n.id})">수정</button> <button class="btn btn-danger btn-sm" onclick="deleteSiNote(${n.id})">삭제</button></div></div>`
-        + `<div style="font-size:13px;line-height:1.7;margin-top:4px;white-space:pre-wrap;word-break:break-all">${escapeHtml(n.content || '')}</div></div>`).join('')
+  const form = ed ? counselFormHtml('sn', row, 'saveSiNote()', 'editSiNote(null)') : '';
+  const list = notes.length ? counselListHtml(notes, ed, 'editSiNote', 'deleteSiNote')
     : (ed ? '' : '<p class="si-muted" style="font-size:12.5px;margin:0">아직 상담 기록이 없습니다. <b>＋ 상담 기록 추가</b>로 남겨 주세요.</p>');
   box.innerHTML = form + list;
 }
@@ -13286,13 +13327,8 @@ function renderSiCounsel() {
 async function saveSiNote() {
   if (!_si || !_si.counsel || !_si.noteEdit) return;
   const status = document.getElementById('sn-status');
-  const content = document.getElementById('sn-content').value.trim();
-  const date = document.getElementById('sn-date').value;
-  if (!content) { status.style.color = 'var(--red)'; status.textContent = '상담 내용을 적어주세요.'; return; }
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { status.style.color = 'var(--red)'; status.textContent = '날짜를 골라주세요.'; return; }
-  const body = { counsel_date: date, target: document.getElementById('sn-target').value || null, method: document.getElementById('sn-method').value || null,
-    author: document.getElementById('sn-author').value || null, content };
-  try { if (body.author) localStorage.setItem(SI_NOTE_AUTHOR_KEY, body.author); } catch (e) {}
+  const body = counselReadForm('sn');
+  if (!body) return;
   const editId = _si.noteEdit === 'new' ? null : _si.noteEdit;
   const sid = _si.st.id;
   status.style.color = 'var(--gray)'; status.textContent = '저장 중…';
@@ -13307,7 +13343,7 @@ async function saveSiNote() {
   }
   const saved = r.data[0];
   _si.counsel = editId ? _si.counsel.map(n => n.id === editId ? saved : n) : [saved, ..._si.counsel];
-  _si.counsel.sort((a, b) => String(b.counsel_date).localeCompare(String(a.counsel_date)) || (b.id - a.id));
+  _si.counsel.sort(counselSort);
   _si.noteEdit = null;
   renderStudentInfo();
   showToast(editId ? '✅ 상담 기록을 고쳤어요.' : '✅ 상담 기록을 남겼어요.');
@@ -13387,6 +13423,342 @@ async function loadSiOnline(id, seq) {
   }
   _si.oc = { rows: a.data, notes: n.ok && Array.isArray(n.data) ? n.data : [], weekLabel };
   renderSiOnline();
+}
+
+// ── 예비 학생 (학생 관리 탭 접이식 카드, 2026-12) ─────────────────
+// 등록 전 상담 기록. 표 prospects + counsel_notes.prospect_id (supabase/prospects.sql).
+// 등록·연결은 DB 함수 enroll_prospect가 학생 추가와 상담 기록 잇기를 한 번에 한다. 등록 뒤 상담은 학생 상세 화면에서 이어 쓴다.
+let _prs = null;     // 예비 학생 목록 · null = 아직 못 읽음
+let _pr = null;      // 열어 둔 한 명 { row: null(새로 추가) | 행, notes: [] | null, noteEdit, enroll, found, busy }
+let _prSeq = 0;
+const PR_FIELDS = ['name', 'school', 'grade', 'phone', 'student_phone', 'memo'];
+const prState = p => p.student_id ? 'enrolled' : (p.status === 'closed' ? 'closed' : 'open');
+const PR_STATE_LABEL = { open: '상담 중', closed: '보류 · 미등록', enrolled: '등록함' };
+const prNotReady = r => r.status === 403 || r.status === 404;   // 표·서버 함수 반영 전
+const prFailMsg = r => prNotReady(r) ? '저장 공간이 아직 준비되지 않았어요(서버 업데이트 필요).' : `다시 시도해 주세요. (${r.status || '연결 실패'})`;
+
+function isProspectOpen() {
+  return document.getElementById('prospect-body').style.display !== 'none';
+}
+
+function toggleProspectCard() {
+  const willOpen = !isProspectOpen();
+  document.getElementById('prospect-body').style.display = willOpen ? '' : 'none';
+  document.getElementById('prospect-add').style.display = willOpen ? '' : 'none';
+  document.getElementById('prospect-toggle').classList.toggle('collapsed', !willOpen);
+  if (willOpen) loadProspects();
+}
+
+function prTitle() {
+  if (_prs) document.getElementById('prospect-title').textContent = `예비 학생 (등록 전 상담) · 상담 중 ${_prs.filter(p => prState(p) === 'open').length}명`;
+}
+
+// 탭을 열 때: 인원수와 목록만 다시 읽는다 (쓰던 입력 칸은 그대로)
+async function refreshProspectCard() {
+  const r = await apiReqRetry('prospects?order=created_at.desc,id.desc&select=*');
+  if (r.ok && Array.isArray(r.data)) { _prs = r.data; prTitle(); if (isProspectOpen()) renderProspectList(); }
+  return r;
+}
+
+async function loadProspects() {
+  const box = document.getElementById('prospect-list');
+  if (!_prs) box.innerHTML = '<div class="mini-loading"><span class="spinner-sm"></span>불러오는 중...</div>';
+  const r = await refreshProspectCard();
+  if (!r.ok || !Array.isArray(r.data)) box.innerHTML = `<p style="font-size:13px;color:var(--red)">❌ 예비 학생을 불러오지 못했어요. ${escapeHtml(prFailMsg(r))}</p>`;
+}
+
+function renderProspectList() {
+  const box = document.getElementById('prospect-list');
+  if (!_prs) return;
+  const f = document.getElementById('prospect-filter').value;
+  const q = document.getElementById('prospect-search').value.trim();
+  const rows = _prs.filter(p => (!f || prState(p) === f) && (!q || (p.name || '').includes(q) || (p.school || '').includes(q)));
+  if (!rows.length) {
+    box.innerHTML = `<p style="font-size:13px;color:var(--gray)">${_prs.length ? '조건에 맞는 예비 학생이 없습니다.' : '아직 예비 학생이 없습니다. <b>＋ 예비 학생 추가</b>로 남겨 주세요.'}</p>`;
+    return;
+  }
+  box.innerHTML = `<table class="data-table"><thead><tr><th>이름</th><th>학교 · 학년</th><th>학부모 연락처</th><th>학생 연락처</th><th>메모</th><th>추가한 날</th><th>상태</th></tr></thead><tbody>${rows.map(p => `
+    <tr data-prospect-id="${p.id}">
+      <td style="white-space:nowrap"><a href="#" class="st-name-link" onclick="openProspect(${p.id});return false" title="눌러서 상담 기록 보기">${escapeHtml(p.name)}</a></td>
+      <td>${escapeHtml([p.school, p.grade].filter(Boolean).join(' '))}</td>
+      <td style="white-space:nowrap">${escapeHtml(p.phone || '')}</td>
+      <td style="white-space:nowrap">${escapeHtml(p.student_phone || '')}</td>
+      <td style="font-size:12px;white-space:pre-wrap">${escapeHtml(p.memo || '')}</td>
+      <td style="white-space:nowrap;font-size:12px">${siDate(p.created_at)}</td>
+      <td style="white-space:nowrap"><span class="badge ${prState(p) === 'closed' ? 'badge-inactive' : 'badge-active'}">${PR_STATE_LABEL[prState(p)]}</span></td>
+    </tr>`).join('')}</tbody></table>`;
+}
+
+// 저장하지 않은 입력이 있으면 확인하고, 버려도 되면 true
+function prLeaveOk() {
+  if (!_pr) return true;
+  if (_pr.busy) { showToast('저장 중이에요. 잠시만 기다려 주세요.'); return false; }
+  const infoDirty = PR_FIELDS.some(k => { const el = document.getElementById(`pr-${k}`); return el && el.value.trim() !== String(_pr.row?.[k] || '').trim(); });
+  return !(infoDirty || prNoteDirty()) || confirm('저장하지 않은 내용이 있어요. 저장하지 않고 닫을까요?');
+}
+function prNoteDirty() {
+  const el = document.getElementById('pn-content');
+  if (!el || !_pr?.noteEdit) return false;
+  const row = _pr.noteEdit === 'new' ? null : (_pr.notes || []).find(n => n.id === _pr.noteEdit);
+  return el.value.trim() !== String(row?.content || '').trim();
+}
+
+function closeProspect(force) {
+  if (!force && !prLeaveOk()) return;
+  _prSeq++;
+  _pr = null;
+  document.getElementById('prospect-detail').innerHTML = '';
+}
+
+async function openProspect(id) {
+  const row = id === 'new' ? null : (_prs || []).find(p => p.id === id);
+  if (id !== 'new' && !row) return;
+  if (!prLeaveOk()) return;
+  const seq = ++_prSeq;
+  _pr = { row, notes: null, noteEdit: null, enroll: null, found: null, busy: false };
+  renderProspectDetail();
+  document.getElementById('prospect-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (!row) { document.getElementById('pr-name').focus(); return; }
+  const r = await apiReqRetry(`counsel_notes?prospect_id=eq.${id}&order=counsel_date.desc,id.desc&select=*`);
+  if (seq !== _prSeq) return;
+  if (r.ok && Array.isArray(r.data)) { _pr.notes = r.data; renderProspectNotes(); }
+  else document.getElementById('pr-notes').innerHTML = '<p style="font-size:12px;color:var(--red)">상담 기록을 불러오지 못했어요. 이름을 다시 눌러주세요.</p>';
+}
+
+function renderProspectDetail() {
+  const p = _pr.row, st = p ? prState(p) : 'open';
+  const inp = (k, label, ph, wide) => `<div${wide ? ' class="wide"' : ''}><label>${label}</label><input type="text" id="pr-${k}" value="${escapeAttr(p?.[k] || '')}" placeholder="${ph}"></div>`;
+  let head, info;
+  if (st === 'enrolled') {
+    head = `<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" onclick="openStudentInfo(${p.student_id})">학생 상세 화면 열기</button>`;
+    info = `<p style="font-size:12.5px;color:var(--navy);line-height:1.7;margin:0 0 12px">${siDate(p.enrolled_at)} 등록했어요. 상담은 학생 상세 화면에서 이어서 남겨 주세요.</p>`;
+  } else {
+    head = `<div style="display:flex;gap:6px;flex-wrap:wrap">${p ? `<button class="btn btn-gold btn-sm" onclick="setProspectEnroll('new')">등록하기</button>`
+      + `<button class="btn btn-light btn-sm" onclick="setProspectEnroll('link')">기존 학생과 연결</button>`
+      + `<button class="btn btn-light btn-sm" onclick="setProspectStatus('${st === 'closed' ? 'open' : 'closed'}')">${st === 'closed' ? '다시 상담 중으로' : '보류 · 미등록으로'}</button>`
+      + `<button class="btn btn-danger btn-sm" onclick="deleteProspect()">삭제</button>` : ''}`;
+    info = `<div class="si-form" style="grid-template-columns:repeat(auto-fill,minmax(130px,1fr));margin-top:0">${inp('name', '이름 (필수)', '학생 이름')}${inp('school', '학교', '예) 신일고')}${inp('grade', '학년', '예) 고1')}${inp('phone', '학부모 연락처', '01012345678')}${inp('student_phone', '학생 연락처', '01012345678')}</div>`
+      + `<textarea class="si-note" id="pr-memo" style="margin-top:8px" placeholder="메모 — 예) 친구 소개로 문의, 1월 개강반 희망">${escapeHtml(p?.memo || '')}</textarea>`
+      + `<div style="display:flex;gap:6px;align-items:center;margin:8px 0 14px"><button class="btn btn-primary btn-sm" onclick="saveProspect()">${p ? '정보 저장' : '저장하고 상담 기록 쓰기'}</button><span id="pr-status" style="font-size:11.5px"></span></div>`;
+  }
+  document.getElementById('prospect-detail').innerHTML = `<div style="border:1.5px solid var(--border);border-radius:12px;padding:14px 16px;margin-bottom:16px">`
+    + `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px"><strong style="font-size:15px;color:var(--navy)">${p ? escapeHtml(p.name) : '예비 학생 추가'}${p ? ` <span class="badge ${st === 'closed' ? 'badge-inactive' : 'badge-active'}">${PR_STATE_LABEL[st]}</span>` : ''}</strong>`
+    + `${head}<button class="btn btn-light btn-sm" onclick="closeProspect()">닫기</button></div></div>`
+    + `<div id="pr-enroll"></div>${info}<div id="pr-notes">${p ? '<div class="mini-loading"><span class="spinner-sm"></span>불러오는 중...</div>' : ''}</div></div>`;
+  if (_pr.notes) renderProspectNotes();
+}
+
+async function saveProspect() {
+  if (!_pr || _pr.busy) return;
+  const cur = _pr, id = cur.row?.id, status = document.getElementById('pr-status');
+  const body = {};
+  PR_FIELDS.forEach(k => { body[k] = document.getElementById(`pr-${k}`).value.trim() || null; });
+  if (!body.name) { status.style.color = 'var(--red)'; status.textContent = '이름을 적어주세요.'; return; }
+  status.style.color = 'var(--gray)'; status.textContent = '저장 중…';
+  cur.busy = true;
+  let r;
+  try {
+    r = id ? await apiReq(`prospects?id=eq.${id}&student_id=is.null`, 'PATCH', body, 'return=representation')
+      : await apiReq('prospects', 'POST', body, 'return=representation');
+  } catch (e) { r = { ok: false, status: 0 }; }
+  cur.busy = false;
+  if (!r.ok || !Array.isArray(r.data) || !r.data.length) {
+    status.style.color = 'var(--red)';
+    status.textContent = r.ok ? '❌ 이미 등록했거나 지운 예비 학생이에요. 새로고침해 주세요.' : `❌ 저장하지 못했어요. ${prFailMsg(r)}`;
+    return;
+  }
+  const saved = r.data[0];
+  prPut(saved);
+  if (id) { status.style.color = 'var(--green)'; status.textContent = '✅ 저장했어요.'; }
+  else { cur.notes = []; cur.noteEdit = 'new'; renderProspectDetail(); document.getElementById('pn-content').focus(); showToast(`✅ ${saved.name} 학생을 예비 학생에 추가했어요.`); }
+}
+
+// 저장된 행을 목록과 열린 칸에 반영
+function prPut(row) {
+  if (_pr) _pr.row = row;
+  if (!_prs) _prs = [];
+  _prs = _prs.some(p => p.id === row.id) ? _prs.map(p => p.id === row.id ? row : p) : [row, ..._prs];
+  prTitle();
+  renderProspectList();
+}
+
+async function setProspectStatus(status) {
+  if (!_pr?.row || !prLeaveOk()) return;
+  const cur = _pr;
+  cur.busy = true;
+  let r;
+  try { r = await apiReq(`prospects?id=eq.${cur.row.id}&student_id=is.null`, 'PATCH', { status }, 'return=representation'); } catch (e) { r = { ok: false, status: 0 }; }
+  cur.busy = false;
+  if (!r.ok || !r.data?.length) { showToast(r.ok ? '❌ 이미 등록했거나 지운 예비 학생이에요. 새로고침해 주세요.' : `❌ 바꾸지 못했어요. ${prFailMsg(r)}`, 4000); return; }
+  prPut(r.data[0]);
+  cur.noteEdit = null;
+  renderProspectDetail();
+  showToast(status === 'closed' ? '보류 · 미등록으로 옮겼어요.' : '다시 상담 중으로 옮겼어요.');
+}
+
+async function deleteProspect() {
+  if (!_pr?.row || _pr.busy) return;
+  const { id, name } = _pr.row, n = _pr.notes ? _pr.notes.length : null;
+  if (!confirm(`예비 학생 ${name}을(를) 삭제할까요?\n상담 기록${n === null ? '' : ` ${n}건`}도 함께 지워집니다.\n\n나중에 다시 볼 수 있다면 '보류 · 미등록으로'를 쓰세요.`)) return;
+  const cur = _pr;
+  cur.busy = true;
+  let r;
+  // 다른 화면에서 이미 등록했다면 지우지 않는다 — 학생에게 이어진 상담 기록까지 지워지기 때문
+  try { r = await apiReq(`prospects?id=eq.${id}&student_id=is.null`, 'DELETE', null, 'return=representation'); } catch (e) { r = { ok: false, status: 0 }; }
+  cur.busy = false;
+  if (!r.ok || !r.data?.length) { showToast(r.ok ? '❌ 이미 등록했거나 지운 예비 학생이에요.' : `❌ 지우지 못했어요. ${prFailMsg(r)}`, 4000); refreshProspectCard(); return; }
+  _prs = _prs.filter(p => p.id !== id);
+  closeProspect(true);
+  prTitle();
+  renderProspectList();
+  showToast(`🗑 예비 학생 ${name}을(를) 삭제했어요.`);
+}
+
+// ── 예비 학생 상담 기록 (입력 칸·목록은 학생 상세 화면과 같은 함수) ──
+function renderProspectNotes() {
+  const box = document.getElementById('pr-notes');
+  if (!box || !_pr?.notes) return;
+  const ed = _pr.noteEdit, done = !!_pr.row.student_id;
+  const row = ed && ed !== 'new' ? _pr.notes.find(n => n.id === ed) : null;
+  box.innerHTML = `<h4 class="si-h">상담 기록 <small>${_pr.notes.length}건</small>${done ? '' : ' <button class="btn btn-gold btn-sm" onclick="editProspectNote(\'new\')">＋ 상담 기록 추가</button>'}</h4>`
+    + (ed ? counselFormHtml('pn', row, 'saveProspectNote()', 'editProspectNote(null)') : '')
+    + (_pr.notes.length ? counselListHtml(_pr.notes, ed, 'editProspectNote', 'deleteProspectNote') : (ed ? '' : '<p class="si-muted" style="font-size:12.5px;margin:0">아직 상담 기록이 없습니다.</p>'));
+}
+
+function editProspectNote(id) {
+  if (!_pr?.notes || _pr.busy) return;
+  if (prNoteDirty() && !confirm('쓰던 상담 내용이 저장되지 않았어요. 버릴까요?')) return;
+  _pr.noteEdit = id;
+  renderProspectNotes();
+  if (id) document.getElementById('pn-content')?.focus();
+}
+
+async function saveProspectNote() {
+  if (!_pr?.notes || !_pr.noteEdit || _pr.busy) return;
+  const cur = _pr, status = document.getElementById('pn-status');
+  const body = counselReadForm('pn');
+  if (!body) return;
+  const editId = cur.noteEdit === 'new' ? null : cur.noteEdit;
+  status.style.color = 'var(--gray)'; status.textContent = '저장 중…';
+  cur.busy = true;
+  let r;
+  try {
+    r = editId ? await apiReq(`counsel_notes?id=eq.${editId}`, 'PATCH', body, 'return=representation')
+      : await apiReq('counsel_notes', 'POST', { ...body, prospect_id: cur.row.id }, 'return=representation');
+  } catch (e) { r = { ok: false, status: 0 }; }
+  cur.busy = false;
+  if (!r.ok || !Array.isArray(r.data) || !r.data.length) { status.style.color = 'var(--red)'; status.textContent = `❌ 저장하지 못했어요. ${prFailMsg(r)}`; return; }
+  const saved = r.data[0];
+  cur.notes = (editId ? cur.notes.map(n => n.id === editId ? saved : n) : [saved, ...cur.notes]).sort(counselSort);
+  cur.noteEdit = null;
+  renderProspectNotes();
+  showToast(editId ? '✅ 상담 기록을 고쳤어요.' : '✅ 상담 기록을 남겼어요.');
+}
+
+async function deleteProspectNote(id) {
+  if (!_pr?.notes || _pr.busy) return;
+  const cur = _pr, n = cur.notes.find(x => x.id === id);
+  if (!n || (cur.noteEdit !== id && prNoteDirty() && !confirm('쓰던 상담 내용이 저장되지 않았어요. 버릴까요?'))) return;
+  if (!confirm(`${String(n.counsel_date).replace(/-/g, '.')} 상담 기록을 지울까요?`)) return;
+  cur.busy = true;
+  let r;
+  try { r = await apiReq(`counsel_notes?id=eq.${id}`, 'DELETE'); } catch (e) { r = { ok: false, status: 0 }; }
+  cur.busy = false;
+  if (!r.ok) { showToast(`❌ 지우지 못했어요. ${prFailMsg(r)}`, 4000); return; }
+  cur.notes = cur.notes.filter(x => x.id !== id);
+  cur.noteEdit = null;
+  renderProspectNotes();
+  showToast('상담 기록을 지웠어요.');
+}
+
+// ── 등록하기 / 기존 학생과 연결 ──
+function setProspectEnroll(mode) {
+  if (!_pr?.row || _pr.busy) return;
+  if (mode && !prLeaveOk()) return;
+  if (mode) { _pr.noteEdit = null; renderProspectDetail(); }   // 등록 칸은 저장된 정보로 채운다
+  _pr.enroll = mode;
+  const p = _pr.row, box = document.getElementById('pr-enroll');
+  if (!mode) { box.innerHTML = ''; return; }
+  const wrap = html => `<div style="background:var(--cream);border-radius:10px;padding:12px 14px;margin-bottom:14px">${html}</div>`;
+  if (mode === 'link') {
+    box.innerHTML = wrap(`<h4 class="si-h">기존 학생과 연결 <small>이미 '학생 추가'로 등록한 학생에게 상담 기록을 이어 붙입니다 · 학생 정보는 바뀌지 않습니다</small></h4>`
+      + `<div style="display:flex;gap:6px;flex-wrap:wrap"><input type="text" id="pe-search" value="${escapeAttr(p.name)}" placeholder="학생 이름" onkeydown="if(event.key==='Enter')searchProspectLink()" style="padding:7px 10px;border:1.5px solid var(--border);border-radius:6px;font-size:12px;font-family:'Noto Sans KR',sans-serif">`
+      + `<button class="btn btn-primary btn-sm" onclick="searchProspectLink()">찾기</button><button class="btn btn-light btn-sm" onclick="setProspectEnroll(null)">취소</button></div><div id="pe-result" style="margin-top:10px"></div>`);
+    searchProspectLink();
+    return;
+  }
+  const f = (k, label, v, extra = '') => `<div><label>${label}</label><input type="text" id="pe-${k}" value="${escapeAttr(v)}" ${extra}></div>`;
+  const pin = String(p.phone || p.student_phone || '').replace(/\D/g, '').slice(-4);
+  const note = [[p.school, p.grade].filter(Boolean).join(' '), p.memo].filter(Boolean).join('\n');
+  box.innerHTML = wrap(`<h4 class="si-h">등록하기 <small>학생 목록에 추가하고 상담 기록을 이어 붙입니다</small></h4>`
+    + `<div class="si-form" style="grid-template-columns:repeat(auto-fill,minmax(130px,1fr));margin-top:0">${f('name', '이름', p.name)}`
+    + `<div><label>반</label><select id="pe-class"><option value="">반 선택</option>${classes.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('')}</select></div>`
+    + `${f('pin', 'PIN (연락처 뒷 4자리)', pin.length === 4 ? pin : '', 'maxlength="4"')}${f('phone', '학부모 연락처', p.phone || '')}${f('student_phone', '학생 연락처', p.student_phone || '')}</div>`
+    + `<label style="display:block;font-size:10.5px;color:var(--gray);margin:8px 0 3px">특이사항 (학교·메모를 옮겨 왔어요)</label><textarea class="si-note" id="pe-note">${escapeHtml(note)}</textarea>`
+    + `<div style="display:flex;gap:6px;margin-top:8px;align-items:center"><button class="btn btn-gold btn-sm" onclick="enrollProspect()">등록</button><button class="btn btn-light btn-sm" onclick="setProspectEnroll(null)">취소</button><span id="pe-status" style="font-size:11.5px;color:var(--red)"></span></div>`);
+}
+
+async function enrollProspect() {
+  if (!_pr?.row || _pr.busy) return;
+  const cur = _pr, val = k => document.getElementById(`pe-${k}`).value.trim(), status = document.getElementById('pe-status');
+  const name = val('name'), pin = val('pin'), classId = parseInt(val('class'));
+  if (!name || !pin || !classId) { status.textContent = '이름, PIN, 반을 모두 입력해주세요.'; return; }
+  const body = { p_prospect_id: cur.row.id, p_name: name, p_pin: pin, p_class_id: classId, p_phone: val('phone') || null, p_student_phone: val('student_phone') || null, p_note: val('note') || null };
+  cur.busy = true;
+  status.textContent = '';
+  // 이미 '학생 추가'로 등록한 학생을 두 번 만들지 않게
+  const same = await apiReqRetry(`students?name=eq.${encodeURIComponent(name)}&select=id,class_id,is_active`);
+  cur.busy = false;
+  if (_pr !== cur) return;
+  if (!same.ok || !Array.isArray(same.data)) { status.textContent = `❌ 같은 이름이 있는지 확인하지 못했어요. ${prFailMsg(same)}`; return; }
+  const dup = same.data.map(s => `${siClassName(s.class_id) || '반 없음'}${s.is_active === false ? '(퇴원)' : ''}`).join(', ');
+  if (!confirm(dup ? `⚠️ 같은 이름의 학생이 이미 있어요: ${dup}\n같은 학생이면 [취소] 후 '기존 학생과 연결'을 쓰세요.\n\n다른 학생이 맞아요 — 새로 등록할까요?`
+    : `${name} 학생을 ${siClassName(classId)}에 등록할까요?\n상담 기록이 학생 상세 화면으로 이어집니다.`)) return;
+  await runProspectEnroll(cur, body);
+}
+
+async function searchProspectLink() {
+  const cur = _pr, q = document.getElementById('pe-search').value.trim(), box = document.getElementById('pe-result');
+  if (!cur || !q) return;
+  box.innerHTML = '<div class="mini-loading"><span class="spinner-sm"></span>찾는 중...</div>';
+  const r = await apiReqRetry(`students?name=ilike.*${encodeURIComponent(q)}*&order=name.asc&limit=30&select=id,name,class_id,is_active,phone`);
+  if (_pr !== cur || !box.isConnected || document.getElementById('pe-search').value.trim() !== q) return;
+  if (!r.ok || !Array.isArray(r.data)) { box.innerHTML = `<p style="font-size:12px;color:var(--red)">❌ 찾지 못했어요. ${escapeHtml(prFailMsg(r))}</p>`; return; }
+  cur.found = r.data;
+  box.innerHTML = r.data.length ? r.data.map(s => `<div style="display:flex;gap:10px;align-items:center;padding:5px 0;font-size:12.5px;color:var(--navy)"><button class="btn btn-gold btn-sm" onclick="linkProspect(${s.id})">연결</button>`
+      + `<span><strong>${escapeHtml(s.name)}</strong> · ${escapeHtml(siClassName(s.class_id) || '반 없음')}${s.is_active === false ? ' · 퇴원' : ''}${s.phone ? ` · 학부모 ${escapeHtml(s.phone)}` : ''}</span></div>`).join('')
+    : '<p style="font-size:12px;color:var(--gray);margin:0">같은 이름의 학생이 없습니다.</p>';
+}
+
+async function linkProspect(studentId) {
+  if (!_pr?.row || _pr.busy) return;
+  const cur = _pr, s = (cur.found || []).find(x => x.id === studentId);
+  if (!s) return;
+  if (!confirm(`예비 학생 ${cur.row.name}의 상담 기록을\n${s.name} 학생(${siClassName(s.class_id) || '반 없음'}${s.phone ? `, 학부모 ${s.phone}` : ''})에게 이어 붙일까요?\n\n연결한 뒤에는 이 화면에서 되돌릴 수 없어요. 같은 학생이 맞는지 확인해 주세요.`)) return;
+  await runProspectEnroll(cur, { p_prospect_id: cur.row.id, p_student_id: s.id });
+}
+
+async function runProspectEnroll(cur, body) {
+  cur.busy = true;
+  let r;
+  try { r = await apiReq('rpc/enroll_prospect', 'POST', body); } catch (e) { r = { ok: false, status: 0 }; }
+  cur.busy = false;
+  const d = r.data || {};
+  if (!r.ok || !d.student_id || d.error) {
+    const why = { already_enrolled: '이미 등록한 예비 학생이에요.', not_found: '지워진 예비 학생이에요.', student_not_found: '지워진 학생이에요.', missing_fields: '이름, PIN, 반을 확인해 주세요.' }[d.error];
+    // 응답만 못 받았을 수 있으므로 목록을 다시 읽어 보여 준다. 다시 눌러도 두 번 등록되지 않는다(already_enrolled).
+    showToast(`❌ ${why || `등록하지 못했어요. ${prFailMsg(r)}`}`, 4500);
+    await refreshProspectCard();
+    const now = (_prs || []).find(p => p.id === cur.row.id);
+    if (_pr === cur && now && now.student_id) { cur.row = now; renderProspectDetail(); }
+    return;
+  }
+  clearAdminCaches();
+  closeProspect(true);
+  showToast(`✅ ${body.p_student_id ? '학생과 연결했어요' : `${body.p_name} 학생을 등록했어요`} · 상담 기록 ${d.notes}건을 이었어요.`, 4000);
+  refreshProspectCard();
+  refreshStudentList();
+  openStudentInfo(d.student_id);
 }
 
 // ── 퇴원생 (학생 관리 탭 맨 아래 접이식 카드) ─────────────────
