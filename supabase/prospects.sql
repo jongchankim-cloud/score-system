@@ -1,7 +1,7 @@
 -- 2026-12: 예비 학생(prospects) — 등록 전 상담 기록. 등록(또는 기존 학생과 연결)하면 상담 기록이 그 학생에게 이어진다.
 -- 관리자 화면(학생 관리 탭 '예비 학생')만 쓴다. admin-api(v25, service_role)로만 접근하고 anon·authenticated에는 권한을 주지 않는다.
 -- 예비 학생은 students에 넣지 않으므로 명단·인원수·점수 입력·문자 발송·학부모 로그인에 나오지 않는다.
--- 실행 순서: 1) 이 SQL  2) admin-api v25 배포  3) admin.html 배포. 여러 번 실행해도 된다.
+-- 2026-12-24 운영 DB에 실행함(마이그레이션 prospects), admin-api v25(Supabase 버전 39)도 같은 날 배포. 여러 번 실행해도 된다.
 -- 되돌리기: 예비 학생에게만 달린 상담 기록이 함께 지워진다 — 먼저 따로 보관할 것.
 --   drop function public.enroll_prospect(integer, integer, text, text, integer, text, text, text);
 --   drop trigger counsel_notes_prospect on public.counsel_notes; drop function public.counsel_note_fill_student();

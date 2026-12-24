@@ -29,7 +29,7 @@
 // v24 (2026-12-13 배포): 온라인 클리닉(재시험) — retest_papers · online_clinic_requests · retest_attempts ·
 //     retest_presence · wrong_notes 허용 목록 추가. 스키마: supabase/online-clinic.sql. 재시험지 저장 · 신청 승인/거절 ·
 //     결과 · 오답 정리 확인은 이 함수로, 진행판 조작(열기·닫기·연장·고칠 기회·공개·채점)은 함수 clinic-retest가 한다.
-// v25 (2026-12): 예비 학생(등록 전 상담) — prospects 허용 목록, 등록·연결 rpc/enroll_prospect(POST) 추가. 스키마: supabase/prospects.sql.
+// v25 (2026-12-24 배포): 예비 학생(등록 전 상담) — prospects 허용 목록, 등록·연결 rpc/enroll_prospect(POST) 추가. 스키마: supabase/prospects.sql.
 
 const SUPABASE_URL = Deno.env.get("SB_URL")!;
 const SERVICE_ROLE = Deno.env.get("SB_SERVICE_ROLE")!;
