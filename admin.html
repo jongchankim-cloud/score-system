@@ -683,7 +683,8 @@
   .hw-shots { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
   .hw-shots img { width:92px; height:122px; object-fit:cover; border:1px solid var(--border); border-radius:7px; display:block; }
   .hw-count { border:1.5px solid var(--border); border-radius:10px; background:var(--white); color:var(--navy); padding:8px 13px; font-size:13px; font-family:'Noto Sans KR',sans-serif; }
-  button.hw-count { cursor:pointer; text-decoration:underline; text-underline-offset:3px; }
+  button.hw-count { cursor:pointer; }
+  button.hw-count:hover { border-color:var(--navy); }
   button.hw-count.active { background:var(--navy); border-color:var(--navy); color:var(--white); }
   .hw-follow { max-height:340px; overflow:auto; }
   .hw-more { border:1px solid var(--border); border-radius:10px; padding:12px 14px; margin:12px 0 16px; }
@@ -14460,15 +14461,20 @@ async function hwLoadQueue() {
   hwTabs();
   hwRenderReview();
 }
-function hwList() { return _hwQ ? _hwQ.items.filter(hwMatch) : []; }
+// _hwFollow: '' 검수 대기 전체 · new 새 제출 · re 재제출 (사진 검수) / miss · fix · ok (명단만)
+const hwIsRe = x => x.tries.length > 1;
+function hwAll() { return _hwQ ? _hwQ.items.filter(hwMatch) : []; }
+function hwList() { return hwAll().filter(x => _hwFollow === 'new' ? !hwIsRe(x) : _hwFollow === 're' ? hwIsRe(x) : true); }
 function hwMatch(x) { return (!_hwFilter || String(x.class_id) === _hwFilter) && (!_hwOwner || x.owner === _hwOwner); }
-// 검수 화면 위 숫자. 미제출·보충 요청 중은 누르면 명단이 펼쳐진다 (마감이 최근 7일 안이거나 앞으로인 과제)
-function hwCountsHtml(list) {
-  const f = _hwQ.follow.filter(hwMatch), n = s => f.filter(x => x.state === s).length, re = list.filter(x => x.tries.length > 1).length;
-  const btn = (s, l) => `<button class="hw-count ${_hwFollow === s ? 'active' : ''}" aria-expanded="${_hwFollow === s}" onclick="_hwFollow=_hwFollow==='${s}'?'':'${s}';hwRenderReview()">${l} <b>${n(s)}</b></button>`;
+// 검수 화면 위 숫자. 모두 눌러서 골라 본다 — 앞 세 칸은 사진 검수, 뒤 세 칸은 명단 (마감이 최근 7일 안이거나 앞으로인 과제)
+const HW_LISTS = ['miss', 'fix', 'ok'];
+function hwShow(k) { _hwFollow = k; hwRenderReview(); }
+function hwCountsHtml() {
+  const all = hwAll(), f = _hwQ.follow.filter(hwMatch), n = s => f.filter(x => x.state === s).length, re = all.filter(hwIsRe).length;
+  const btn = (s, l, c) => `<button class="hw-count ${_hwFollow === s ? 'active' : ''}" aria-pressed="${_hwFollow === s}" onclick="hwShow('${s}')">${l} <b>${c}</b></button>`;
   const rows = f.filter(x => x.state === _hwFollow);
-  return `<div class="hw-row"><span class="hw-count">새 제출 <b>${list.length - re}</b></span><span class="hw-count">재제출 <b>${re}</b></span>${btn('miss', '미제출')}${btn('fix', '보충 요청 중')}<span class="hw-count">승인 완료 <b>${n('ok')}</b></span><span class="hw-muted">미제출·보충·승인은 최근 7일 안에 마감했거나 앞으로 마감인 과제</span></div>
-    ${_hwFollow ? `<div class="section-card"><div class="section-body hw-follow">${rows.length ? `<table class="data-table"><thead><tr><th>학생</th><th>반</th><th>과제</th><th>${_hwFollow === 'fix' ? '보충 기한' : '마감'}</th></tr></thead><tbody>${rows.map(x => {
+  return `<div class="hw-row">${btn('', '검수 대기 전체', all.length)}${btn('new', '새 제출', all.length - re)}${btn('re', '재제출', re)}${btn('miss', '미제출', n('miss'))}${btn('fix', '보충 요청 중', n('fix'))}${btn('ok', '승인 완료', n('ok'))}</div>
+    ${HW_LISTS.includes(_hwFollow) ? `<div class="section-card"><div class="section-body hw-follow"><p class="hw-muted" style="margin:0 0 10px">최근 7일 안에 마감했거나 앞으로 마감인 과제예요.${_hwFollow === 'ok' ? " 사진과 검수 기록은 '반별 현황'에서 칸을 누르면 볼 수 있어요." : ''}</p>${rows.length ? `<table class="data-table"><thead><tr><th>학생</th><th>반</th><th>과제</th><th>${_hwFollow === 'fix' ? '보충 기한' : '마감'}</th></tr></thead><tbody>${rows.map(x => {
       const over = x.redo_due && Date.parse(x.redo_due) < Date.now();
       return `<tr><td><b>${escapeHtml(x.student)}</b></td><td>${escapeHtml(x.class)}</td><td>${escapeHtml(x.kind)} · ${escapeHtml(x.name)}</td><td style="white-space:nowrap">${_hwFollow === 'fix' ? (x.redo_due ? hwTime(x.redo_due) + (over ? ' <span class="hw-late">지남</span>' : '') : '안 정함') : hwTime(x.due)}</td></tr>`;
     }).join('')}</tbody></table>` : '<p class="hw-muted">해당하는 학생이 없어요.</p>'}</div></div>` : ''}`;
@@ -14483,13 +14489,15 @@ function hwRenderReview() {
   if (_hwFilter && !cls.some(c => String(c[0]) === _hwFilter)) cls.push([_hwFilter, (classes.find(c => String(c.id) === _hwFilter) || {}).name || '']);
   const head = `<div class="hw-row"><select aria-label="반" onchange="_hwFilter=this.value;hwRenderReview()"><option value="">모든 반</option>${cls.map(([id, n]) => `<option value="${id}" ${String(id) === _hwFilter ? 'selected' : ''}>${escapeHtml(n)}</option>`).join('')}</select>
     ${owners.length ? `<select aria-label="담당 조교" onchange="_hwOwner=this.value;hwRenderReview()"><option value="">모든 담당</option>${owners.map(o => `<option ${o === _hwOwner ? 'selected' : ''}>${escapeHtml(o)}</option>`).join('')}</select>` : ''}
-    <button class="btn btn-light btn-sm" onclick="hwLoadQueue()">새로고침</button>${_hwLast ? '<button class="btn btn-light btn-sm" onclick="hwUndo()">방금 검수 되돌리기</button>' : ''}</div>` + hwCountsHtml(list);
+    <button class="btn btn-light btn-sm" onclick="hwLoadQueue()">새로고침</button>${_hwLast ? '<button class="btn btn-light btn-sm" onclick="hwUndo()">방금 검수 되돌리기</button>' : ''}</div>` + hwCountsHtml();
+  if (HW_LISTS.includes(_hwFollow)) { el.innerHTML = head; return; }
   const x = list.find(v => v.id === _hwCur);
+  if (!x && hwAll().length) { el.innerHTML = head + `<div class="section-card"><div class="section-body" style="text-align:center;padding:50px 16px"><strong>${_hwFollow === 're' ? '재제출' : '새 제출'} 중에는 검수할 과제가 없어요</strong><p><button class="btn btn-primary btn-sm" onclick="hwShow('')">검수 대기 전체 보기</button></p></div></div>`; return; }
   if (!x) { el.innerHTML = head + '<div class="section-card"><div class="section-body" style="text-align:center;padding:70px 16px"><strong>검수할 과제가 없어요</strong><p class="hw-muted">학생이 사진을 제출하면 여기에 나타나요.</p></div></div>'; return; }
   const now = x.tries[x.tries.length - 1], prev = x.tries[x.tries.length - 2];
   const txt = _hwTxt[x.id] || '';
   el.innerHTML = head + `<div class="hw-rev">
-    <div class="hw-q">${list.map(v => `<button class="${v.id === x.id ? 'active' : ''}" onclick="hwPickSub(${v.id})"><b>${escapeHtml(v.student)}</b>${hwLate(v.late)}<br>${escapeHtml(v.kind)} · ${escapeHtml(v.class)}${v.tries.length > 1 ? ' · 재제출' : ''}</button>`).join('')}</div>
+    <div class="hw-q">${list.map(v => `<button class="${v.id === x.id ? 'active' : ''}" onclick="hwPickSub(${v.id})"><b>${escapeHtml(v.student)}</b>${hwLate(v.late)}<br>${escapeHtml(v.kind)} · ${escapeHtml(v.class)}${hwIsRe(v) ? ' · 재제출' : ''}</button>`).join('')}</div>
     <div class="hw-photo" id="hw-photo"></div>
     <div class="hw-side"><h3>${escapeHtml(x.student)}</h3><div>${escapeHtml(x.name)}</div>
       <div class="hw-muted">${escapeHtml(x.class)} · ${hwTime(now.at)} 제출 · ${x.tries.length}번째${hwLate(x.late)}${now.redo_late ? ' <span class="hw-late">보충 기한 지남</span>' : ''}</div>${x.owner ? `<div class="hw-muted">담당 ${escapeHtml(x.owner)}</div>` : ''}
@@ -14584,7 +14592,7 @@ async function hwUndo() {
   const r = await hwCall('undo', { sub_id: id });
   _hwBusy = false;
   _hwLast = 0;
-  if (r.ok) _hwCur = id;
+  if (r.ok) { _hwCur = id; _hwFollow = ''; }
   showToast(r.ok ? '✅ 되돌렸어요!' : '❌ ' + r.msg, 3500);
   hwLoadQueue();
 }
@@ -14674,7 +14682,7 @@ async function hwOpenCell(sid, tid) {
     <div class="hw-shots" id="hw-shots-${v.id}">${v.onsite ? '사진 없이 현장에서 확인' : v.deleted ? `사진 ${v.n}장 (정리됨)` : '사진 불러오는 중...'}</div></div>`).reverse().join('');
   hwShowModal(`<h3 style="font-size:16px">${escapeHtml(s.name)} · ${escapeHtml(t.name)}</h3><div style="margin-top:6px">${hwPill(c.state)}${hwLate(c.late)} <span class="hw-muted">마감 ${hwTime(t.due)}</span></div>
     ${tries || '<p class="hw-muted" style="margin-top:10px">아직 제출한 사진이 없어요.</p>'}
-    <div class="hw-row" style="margin:16px 0 0">${c.state === 'wait' ? `<button class="btn btn-primary btn-sm" onclick="hwCloseModal();_hwFilter='';_hwCur=${last.id};hwGo('review')">검수하러 가기</button>` : ''}
+    <div class="hw-row" style="margin:16px 0 0">${c.state === 'wait' ? `<button class="btn btn-primary btn-sm" onclick="hwCloseModal();_hwFilter='';_hwOwner='';_hwFollow='';_hwCur=${last.id};hwGo('review')">검수하러 가기</button>` : ''}
       ${['none', 'miss', 'fix'].includes(c.state) ? `<button class="btn btn-gold btn-sm" onclick="hwCellOp('onsite',${sid},${tid})">사진 없이 승인 (현장 확인)</button>` : ''}
       ${last && last.result ? `<button class="btn btn-light btn-sm" onclick="hwCellOp('undo',${last.id})">마지막 검수 되돌리기</button>` : ''}
       <button class="btn btn-light btn-sm" onclick="hwCloseModal()">닫기</button></div>`);
