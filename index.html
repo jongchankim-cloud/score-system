@@ -799,6 +799,9 @@
       .rt-btn2 input { position: absolute; width: 1px; height: 1px; opacity: 0; }
       .rt-btn2:focus-within { outline: 3px solid var(--accent-ink); outline-offset: 2px; }
       .hm-off { opacity: 0.5; }
+      .hm-ref { text-decoration: none; margin: 0 0 12px; background: var(--white); }
+      .hm-bar { height: 10px; border-radius: 999px; background: #e6e9ef; overflow: hidden; margin: 5px 0 9px; }
+      .hm-bar div { height: 100%; border-radius: 999px; background: #1b7a43; }
     </style>
   </head>
   <body>
@@ -3775,6 +3778,23 @@
       function hmMsgHtml() {
         return _hmMsg ? `<div class="cb-msg ${_hmMsg.ok ? "ok" : "err"}" role="status" style="margin-bottom:10px">${escapeHtml(_hmMsg.text)}</div>` : "";
       }
+      // 이번 주(월~일, 한국 시간) 마감 과제 중 승인된 수
+      function hmProgressHtml() {
+        const day = hmDay(_hmData.now), at = Date.parse(day + "T00:00:00Z");
+        const from = new Date(at - ((new Date(at).getUTCDay() + 6) % 7) * 86400000);
+        const a = from.toISOString().slice(0, 10), b = new Date(from.getTime() + 6 * 86400000).toISOString().slice(0, 10);
+        const week = _hmData.tasks.filter((t) => hmDay(t.due) >= a && hmDay(t.due) <= b);
+        if (!week.length) return "";
+        const ok = week.filter((t) => t.state === "ok").length, pct = Math.round((ok / week.length) * 100);
+        return `<div class="hm-row" style="margin-top:8px"><span>이번 주 과제 진행률</span><b>${ok}/${week.length} (${pct}%)</b></div><div class="hm-bar"><div style="width:${pct}%"></div></div>`;
+      }
+      // 보충 기한이 지나도 낼 수 있다. 표시만 한다
+      function hmRedoHtml(t) {
+        const last = t.tries[t.tries.length - 1];
+        if (t.state !== "fix" || !last || !last.redo_due) return "";
+        const over = Date.parse(last.redo_due) < Date.parse(_hmData.now);
+        return `<span class="${over ? "hm-late" : "hm-sub"}">보충 기한 ${hmTime(last.redo_due)}${over ? " 지남" : "까지"}</span>`;
+      }
       function hmListHtml() {
         const today = hmDay(_hmData.now);
         const g = { fix: [], old: [], today: [], next: [], wait: [], done: [] };
@@ -3788,13 +3808,13 @@
           return `<button type="button" class="hm-task" onclick="hmOpenTask(${t.id})">
             <span class="hm-row"><span class="hm-sub">${escapeHtml(t.kind)}</span><span>${hmPill(t)}</span></span>
             <b>${escapeHtml(t.name)}</b><span class="hm-sub">마감 ${hmTime(t.due)}</span>
-            ${t.state === "fix" && last ? `<span class="hm-fix">${escapeHtml(last.msg)}</span>` : ""}</button>`;
+            ${t.state === "fix" && last ? `<span class="hm-fix">${escapeHtml(last.msg)}</span>${hmRedoHtml(t)}` : ""}</button>`;
         };
         const sec = (title, a) => (a.length ? `<h3 class="hm-h">${title}</h3>${a.map(row).join("")}` : "");
         const d = new Date(Date.parse(_hmData.now) + 9 * 3600000);
         const todo = hmTodo().length;
         return `${hmMsgHtml()}<div class="hm-day"><span class="hm-sub">${escapeHtml(currentStudent.name)}</span><h2>${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 ${"일월화수목금토"[d.getUTCDay()]}요일</h2>
-          <p>${todo ? `낼 과제가 <b>${todo}개</b> 있어요.` : "지금 낼 과제가 없어요. 수고했어요!"}</p></div>
+          ${hmProgressHtml()}<p>${todo ? `낼 과제가 <b>${todo}개</b> 있어요.` : "지금 낼 과제가 없어요. 수고했어요!"}</p></div>
           ${sec("보충해서 다시 내야 해요", g.fix)}${sec("지난 과제, 아직 안 냈어요", g.old)}${sec("오늘 마감", g.today)}${sec("다음 과제", g.next)}${sec("선생님이 확인하고 있어요", g.wait)}${sec("끝낸 과제", g.done)}`;
       }
       function hmTaskHtml(t) {
@@ -3811,8 +3831,9 @@
         }).reverse().join("");
         return `<button type="button" class="hm-link" onclick="hmBack()" ${_hmBusy ? "disabled" : ""}>‹ 목록으로</button>${hmMsgHtml()}
           <div class="hm-box"><div>${hmPill(t)}</div><h2>${escapeHtml(t.name)}</h2><span class="hm-sub">${escapeHtml(t.kind)} · 마감 ${hmTime(t.due)}</span></div>
-          ${t.state === "fix" && last ? `<div class="hm-box fix"><h4>이렇게 보충하세요</h4><p>${escapeHtml(last.msg)}</p></div>` : ""}
+          ${t.state === "fix" && last ? `<div class="hm-box fix"><h4>이렇게 보충하세요</h4><p>${escapeHtml(last.msg)}</p>${hmRedoHtml(t)}</div>` : ""}
           ${t.how ? `<div class="hm-box"><h4>이렇게 해야 인정돼요</h4><p>${escapeHtml(t.how)}</p></div>` : ""}
+          ${/^https?:\/\//i.test(t.link || "") ? `<a class="rt-btn2 hm-ref" href="${hmAttr(t.link)}" target="_blank" rel="noopener noreferrer">참고 자료 열기 ↗</a>` : ""}
           ${can ? `<div class="hm-box"><h4>${t.tries.length ? "다시 제출하기" : "사진 올리기"}</h4><p>페이지 순서대로 골라 주세요. 한 번에 ${HM_MAX}장까지 낼 수 있어요.</p>
             <div class="hm-shots">${_hmPicks.map((p, i) => `<div class="hm-shot"><img src="${p.url}" alt="고른 사진 ${i + 1}"><span>${i + 1}</span><button type="button" onclick="hmDrop(${i})" aria-label="${i + 1}번째 사진 빼기" ${_hmBusy ? "disabled" : ""}>✕</button></div>`).join("")}</div>
             <label class="rt-btn2 ${_hmBusy ? "hm-off" : ""}">${_hmPicks.length ? "사진 더 고르기" : "사진 고르기"}<input type="file" id="hm-file" accept="image/*" multiple onchange="hmPick(this)" ${_hmBusy ? "disabled" : ""}></label>

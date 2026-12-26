@@ -6,7 +6,7 @@
 //  학생   GET                         → { now, tasks:[…] }
 //  학생   POST upload { task_id, n }   → { files:[{ path, url }] } 사진 올릴 주소(그 주소로 JPEG를 PUT)
 //  학생   POST submit { task_id, photos:[path] } → 상태 전체 · photos { sub_id } → { urls } (10분짜리)
-//  관리자 queue · board · photos · judge · undo · onsite · create · update · delete · usage · cleanup
+//  관리자 queue · board · recent · photos · judge · undo · onsite · create · update · delete · usage · cleanup
 //
 // 상태와 지각은 저장하지 않고 여기서 서버 시각·마감으로 계산한다(stateOf · isLate).
 // 사진은 한 번 올리면 덮어쓸 수 없고(x-upsert 안 씀), 제출할 때 실제로 올라온 파일인지 확인한다.
@@ -164,7 +164,7 @@ async function photoUrls(sub: any): Promise<(string | null)[]> {
 }
 
 // ── 과제 상태 ──
-const TASK_COLS = "id,batch,class_id,kind_id,kind,name,how,due,created_at";
+const TASK_COLS = "id,batch,class_id,kind_id,kind,name,how,due,starts,student_ids,redo_days,owner,link,created_at";
 const SUB_COLS = "id,task_id,student_id,try_no,submitted_at,photos,photos_deleted_at,onsite,result,msg,checked_by,checked_at";
 const ms = (v: unknown) => Date.parse(String(v));
 function stateOf(task: any, tries: any[], now: number): string {
@@ -174,8 +174,26 @@ function stateOf(task: any, tries: any[], now: number): string {
 }
 // 처음 낸 때로 판단한다(보충을 마감 뒤에 낸 것은 지각이 아니다). 현장 확인은 지각으로 치지 않는다
 function isLate(task: any, tries: any[]): boolean { return !!tries[0] && !tries[0].onsite && ms(tries[0].submitted_at) > ms(task.due); }
-// 등록되기 전에 마감된 과제는 그 학생 것이 아니다
-function isMine(task: any, student: any): boolean { return !student.created_at || ms(task.due) >= ms(student.created_at); }
+// 특정 학생만 고른 과제, 학생이 등록되기 전에 마감된 과제는 그 학생 것이 아니다
+function isMine(task: any, student: any): boolean {
+  if (Array.isArray(task.student_ids) && !task.student_ids.includes(student.id)) return false;
+  return !student.created_at || ms(task.due) >= ms(student.created_at);
+}
+const started = (task: any, now: number) => !task.starts || ms(task.starts) <= now;
+// 보충 기한: 보충을 요청한 날(한국 시간)부터 redo_days일 뒤 밤 12시 직전. 지나도 낼 수는 있고 표시만 한다
+function redoDue(task: any, s: any): string | null {
+  if (!s || s.result !== "fix" || task.redo_days === null || task.redo_days === undefined || !s.checked_at) return null;
+  const day = Math.floor((ms(s.checked_at) + 9 * 3600000) / DAY_MS);
+  return iso((day + task.redo_days + 1) * DAY_MS - 9 * 3600000 - 60000);
+}
+function views(task: any, tries: any[], admin: boolean) {
+  return tries.map((s, i) => {
+    const v = tryView(s, admin), before = redoDue(task, tries[i - 1]);
+    v.redo_due = redoDue(task, s);
+    v.redo_late = !!before && !s.onsite && ms(s.submitted_at) > ms(before) + 59999;
+    return v;
+  });
+}
 function tryView(s: any, admin: boolean) {
   const v: any = { id: s.id, at: s.submitted_at, result: s.result, msg: s.msg, n: Array.isArray(s.photos) ? s.photos.length : 0, deleted: !!s.photos_deleted_at, onsite: s.onsite };
   if (admin) { v.by = s.checked_by; v.checked_at = s.checked_at; }
@@ -219,14 +237,14 @@ async function studentState(sid: number) {
   const [all, names] = await Promise.all([
     getRows(`homework_tasks?class_id=eq.${st.class_id}&due=gte.${qv(iso(now - BACK_DAYS * DAY_MS))}&select=${TASK_COLS}&order=due.asc,id.asc`), kindNames(),
   ]);
-  const tasks = all.filter((t) => isMine(t, st));
+  const tasks = all.filter((t) => isMine(t, st) && started(t, now));
   const subs = tasks.length ? await getRows(`homework_submissions?student_id=eq.${sid}&task_id=in.(${tasks.map((t) => t.id).join(",")})&select=${SUB_COLS}`) : [];
   const g = groupTries(subs);
   return {
     now: iso(now),
     tasks: tasks.map((t) => {
       const tries = g.get(`${sid}:${t.id}`) || [];
-      return { id: t.id, kind: kindOf(t, names), name: t.name, how: t.how, due: t.due, state: stateOf(t, tries, now), late: isLate(t, tries), tries: tries.map((s) => tryView(s, false)) };
+      return { id: t.id, kind: kindOf(t, names), name: t.name, how: t.how, link: t.link, due: t.due, state: stateOf(t, tries, now), late: isLate(t, tries), tries: views(t, tries, false) };
     }),
   };
 }
@@ -234,7 +252,7 @@ async function studentState(sid: number) {
 async function openTask(sid: number, taskId: number): Promise<{ task: any; tries: any[] }> {
   const st = await activeStudent(sid);
   const [task] = await getRows(`homework_tasks?id=eq.${taskId}&select=${TASK_COLS}`);
-  if (!task || task.class_id !== st.class_id || !isMine(task, st)) throw new Fail(404, "no_task", "없어진 과제예요. 새로고침해 주세요.");
+  if (!task || task.class_id !== st.class_id || !isMine(task, st) || !started(task, Date.now())) throw new Fail(404, "no_task", "없어진 과제예요. 새로고침해 주세요.");
   const tries = await getRows(`homework_submissions?student_id=eq.${sid}&task_id=eq.${taskId}&select=${SUB_COLS}&order=try_no.asc`);
   const last = tries[tries.length - 1];
   if (last && last.result !== "fix") throw new Fail(409, "already", last.result === "ok" ? "이미 승인된 과제예요." : "이미 냈어요. 선생님이 확인하고 있어요.");
@@ -286,7 +304,14 @@ const sumBytes = (rows: any[]) => rows.reduce((a, r) => a + (Number(r.bytes) || 
 async function taskFields(b: any) {
   const due = String(b.due || "");
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(due) || isNaN(ms(`${due}:00+09:00`))) throw new Fail(400, "bad_due", "마감 날짜와 시각을 확인해 주세요.");
+  const starts = String(b.starts || "");
+  if (starts && (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(starts) || isNaN(ms(`${starts}:00+09:00`)) || ms(`${starts}:00+09:00`) >= ms(`${due}:00+09:00`))) throw new Fail(400, "bad_start", "시작은 마감보다 앞이어야 해요.");
+  const noRedo = b.redo_days === null || b.redo_days === undefined || b.redo_days === "", redo = Number(b.redo_days);
+  if (!noRedo && (!Number.isInteger(redo) || redo < 0 || redo > 30)) throw new Fail(400, "bad_redo", "보충 기한을 확인해 주세요.");
+  const link = String(b.link || "").trim();
+  if (link && (link.length > 500 || !/^https?:\/\/[^\s]+$/i.test(link))) throw new Fail(400, "bad_link", "참고 링크는 http:// 또는 https://로 시작하는 주소여야 해요.");
   return {
+    starts: starts ? iso(ms(`${starts}:00+09:00`)) : null, redo_days: noRedo ? null : redo, owner: text(b.owner, 40), link,
     kind_id: text(b.kind_id, 40, "과제 종류를 골라 주세요."), kind: text(b.kind, 40, "과제 종류를 골라 주세요."),
     name: text(b.name, 120, "과제 이름을 적어 주세요."), how: text(b.how, 1000), due: iso(ms(`${due}:00+09:00`)),
   };
@@ -296,6 +321,23 @@ async function taskGroup(b: any): Promise<any[]> {
   const [t] = await getRows(`homework_tasks?id=eq.${toId(b.id)}&select=${TASK_COLS}`);
   if (!t) throw new Fail(404, "no_task", "이미 지워진 과제예요.");
   return b.all === true ? await getRows(`homework_tasks?batch=eq.${t.batch}&select=${TASK_COLS}`) : [t];
+}
+// 검수 화면 위 숫자·명단: 마감이 최근 7일 안이거나 앞으로인 과제의 미제출·보충 요청 중·승인
+async function followUp(now: number, names: Map<string, string>) {
+  const [tasks, students] = await Promise.all([
+    getAll(`homework_tasks?due=gte.${qv(iso(now - 7 * DAY_MS))}&select=${TASK_COLS},classes(name)&order=due.asc,id.asc`),
+    getAll("students?is_active=eq.true&select=id,name,class_id,created_at&order=name.asc,id.asc"),
+  ]);
+  const subs = tasks.length ? await getAll(`homework_submissions?task_id=in.(${tasks.map((t) => t.id).join(",")})&select=${SUB_COLS}&order=id.asc`) : [];
+  const g = groupTries(subs), out: any[] = [];
+  for (const t of tasks) for (const s of students) {
+    if (s.class_id !== t.class_id) continue;
+    const tries = g.get(`${s.id}:${t.id}`) || [];
+    if (!tries.length && !isMine(t, s)) continue;
+    const state = stateOf(t, tries, now);
+    if (state === "miss" || state === "fix" || state === "ok") out.push({ state, student: s.name, class_id: t.class_id, class: t.classes?.name || "", kind: kindOf(t, names), name: t.name, owner: t.owner, due: t.due, redo_due: redoDue(t, tries[tries.length - 1]) });
+  }
+  return out;
 }
 async function adminOp(b: any) {
   const now = Date.now();
@@ -308,10 +350,11 @@ async function adminOp(b: any) {
     const past = subs.some((s) => s.try_no > 1) ? await getAll(`homework_submissions?task_id=in.(${tids.join(",")})&student_id=in.(${sids.join(",")})&result=not.is.null&select=${SUB_COLS}&order=id.asc`) : [];
     const g = groupTries([...past, ...subs]);
     return {
+      follow: await followUp(now, names),
       now: iso(now), used: sumBytes(usage), limit: LIMIT_BYTES,
       items: subs.map((s) => {
         const t = s.homework_tasks, tries = g.get(`${s.student_id}:${s.task_id}`) || [s];
-        return { id: s.id, student: s.students?.name || "", class_id: t.class_id, class: t.classes?.name || "", kind: kindOf(t, names), name: t.name, how: t.how, due: t.due, late: isLate(t, tries), tries: tries.map((x) => tryView(x, true)) };
+        return { id: s.id, student: s.students?.name || "", class_id: t.class_id, class: t.classes?.name || "", kind: kindOf(t, names), name: t.name, how: t.how, link: t.link, owner: t.owner, due: t.due, late: isLate(t, tries), tries: views(t, tries, true) };
       }),
     };
   }
@@ -328,7 +371,7 @@ async function adminOp(b: any) {
     const cells: Record<string, unknown> = {};
     for (const s of students) for (const t of tasks) {
       const tries = g.get(`${s.id}:${t.id}`) || [];
-      cells[`${s.id}:${t.id}`] = { state: isMine(t, s) || tries.length ? stateOf(t, tries, now) : "na", late: isLate(t, tries), tries: tries.map((x) => tryView(x, true)) };
+      cells[`${s.id}:${t.id}`] = { state: isMine(t, s) || tries.length ? stateOf(t, tries, now) : "na", late: isLate(t, tries), tries: views(t, tries, true) };
     }
     return { now: iso(now), students: students.map((s) => ({ id: s.id, name: s.name })), cells, tasks: tasks.map((t) => ({ ...t, kind: kindOf(t, names), classes: batches.filter((x) => x.batch === t.batch).length })) };
   }
@@ -364,13 +407,32 @@ async function adminOp(b: any) {
     if (!r.row) throw new Fail(409, "changed", "승인하지 못했어요. 새로 불러올게요.");
     return { ok: true };
   }
+  // 지난 과제 불러오기: 최근 8주에 등록한 것(여러 반에 함께 등록한 것은 하나로)
+  if (b.op === "recent") {
+    const [rows, names] = await Promise.all([getAll(`homework_tasks?created_at=gte.${qv(iso(now - 56 * DAY_MS))}&select=${TASK_COLS}&order=id.desc`), kindNames()]);
+    const m = new Map<string, any>();
+    for (const t of rows) {
+      const x = m.get(t.batch);
+      if (x) x.class_ids.push(t.class_id);
+      else if (m.size < 60) m.set(t.batch, { id: t.id, class_ids: [t.class_id], some: !!t.student_ids, kind_id: t.kind_id, kind: kindOf(t, names), name: t.name, how: t.how, due: t.due, redo_days: t.redo_days, owner: t.owner, link: t.link });
+    }
+    return { items: [...m.values()] };
+  }
   if (b.op === "create") {
     const ids = Array.isArray(b.class_ids) ? [...new Set(b.class_ids.map(toId))] : [];
     if (!ids.length || ids.length > 100) throw new Fail(400, "no_class", "반을 골라 주세요.");
     const f = await taskFields(b), batch = crypto.randomUUID();
-    const r = await insertRow("homework_tasks", ids.map((class_id) => ({ ...f, class_id, batch })));
+    let rows: any[] = ids.map((class_id) => ({ ...f, class_id, batch, student_ids: null }));
+    if (Array.isArray(b.student_ids)) {   // 특정 학생만 — 고른 학생이 있는 반에만 만든다
+      const pick = [...new Set(b.student_ids.map(toId))];
+      if (!pick.length || pick.length > 300) throw new Fail(400, "no_student", "학생을 골라 주세요.");
+      const st = await getRows(`students?id=in.(${pick.join(",")})&is_active=eq.true&select=id,class_id`);
+      rows = rows.map((r) => ({ ...r, student_ids: st.filter((s) => s.class_id === r.class_id).map((s) => s.id) })).filter((r) => r.student_ids.length);
+      if (rows.reduce((a, r) => a + r.student_ids.length, 0) !== pick.length) throw new Fail(409, "changed", "그사이 반이 바뀐 학생이 있어요. 새로고침하고 다시 골라 주세요.");
+    }
+    const r = await insertRow("homework_tasks", rows);
     if (!r.row) throw new Fail(502, "save_failed", "과제를 등록하지 못했어요. 잠시 후 다시 해 주세요.");
-    return { ok: true, n: ids.length };
+    return { ok: true, n: rows.length };
   }
   if (b.op === "update") {
     const f = await taskFields(b), g = await taskGroup(b);

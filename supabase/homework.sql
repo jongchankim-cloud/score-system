@@ -27,6 +27,11 @@ create table if not exists public.homework_tasks (
   name        text not null,
   how         text not null default '',                -- 인정 기준
   due         timestamptz not null,
+  starts      timestamptz,                             -- 이 시각 전에는 학생 화면에 안 보인다. null = 바로
+  student_ids jsonb,                                   -- 특정 학생만: 학생 id 배열. null = 반 전체
+  redo_days   integer check (redo_days between 0 and 30),  -- 보충 요청한 날부터 며칠 안에(그날 밤까지) 다시 낼지. null = 안 정함
+  owner       text not null default '',                -- 담당 조교
+  link        text not null default '',                -- 참고 자료·강의 주소
   created_at  timestamptz not null default now(),
   updated_at  timestamptz not null default now()
 );
