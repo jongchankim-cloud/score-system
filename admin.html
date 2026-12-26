@@ -14377,7 +14377,7 @@ const HW_WHY = [
   ['사진 식별 불가', '사진이 흐려 글씨가 보이지 않습니다. 밝은 곳에서 다시 찍어 주세요.']
 ];
 let _hwTab = 'review', _hwKinds = null, _hwQ = null, _hwCur = 0, _hwPg = 0, _hwZoom = false, _hwRot = 0;
-let _hwOwner = '', _hwFollow = '', _hwRecent = null, _hwStudents = null;
+let _hwOwner = '', _hwFollow = '', _hwReps = [], _hwRecent = null, _hwStudents = null;
 let _hwTxt = {}, _hwPhotos = {}, _hwBusy = false, _hwFilter = '', _hwLast = 0, _hwSeq = 0;
 let _hwBoard = null, _hwClass = '', _hwWeek = '', _hwWeeks = [], _hwForm = null, _hwStore = null, _hwSel = new Set(), _hwModalFor = null;
 
@@ -14738,6 +14738,8 @@ async function hwTaskOp(op, id) {
 }
 
 // ── 과제 등록 · 종류 ──
+// week = 매주 반복으로 저장(days·open·until·no는 그때만 씀), rep = 고치는 중인 반복 id
+function hwNewForm() { return { off: [], kind: _hwKinds[0].id, name: '', how: '', d: hwAddDays(hwKst(Date.now()).slice(0, 10), 1), h: '23:30', sd: '', sh: '00:00', redo: '', owner: '', link: '', who: null, more: false, week: false, rep: 0, days: [], open: 7, until: '', no: '1' }; }
 async function hwRenderForm() {
   const seq = ++_hwSeq, el = document.getElementById('hw-body');
   if (!_hwKinds) {
@@ -14746,27 +14748,92 @@ async function hwRenderForm() {
     if (seq !== _hwSeq) return;
     if (!ok) { el.innerHTML = hwFailHtml({ status: 0, msg: '과제 종류를 읽지 못했어요.' }); return; }
   }
-  if (!_hwForm) _hwForm = { off: [], kind: _hwKinds[0].id, name: '', how: '', d: hwAddDays(hwKst(Date.now()).slice(0, 10), 1), h: '23:30', sd: '', sh: '00:00', redo: '', owner: '', link: '', who: null, more: false };
+  if (!_hwForm) _hwForm = hwNewForm();
   const f = _hwForm;
   if (!_hwKinds.some(k => k.id === f.kind)) f.kind = _hwKinds[0].id;
-  el.innerHTML = `<div class="section-card"><div class="section-head"><h3>새 과제 등록</h3></div><div class="section-body hw-form">
-      <div class="form-group"><label>지난 과제 불러오기</label><select id="hw-recent" onchange="hwUseRecent(this.value)"><option value="">새로 쓰기</option></select></div>
+  el.innerHTML = `<div class="section-card"><div class="section-head"><h3>${f.rep ? '반복 과제 고치기' : '새 과제 등록'}</h3></div><div class="section-body hw-form">
+      <div class="form-group" ${f.rep ? 'style="display:none"' : ''}><label>지난 과제 불러오기</label><select id="hw-recent" onchange="hwUseRecent(this.value)"><option value="">새로 쓰기</option></select></div>
       <div class="form-group" style="margin-top:10px"><label>반 (처음엔 모든 반이 골라져 있어요)</label><div class="hw-cls"><label><input type="checkbox" id="hw-all" ${f.off.length ? '' : 'checked'} onchange="hwAllClasses(this.checked)"> <b>전체 반</b></label>${classes.map(c => `<label><input type="checkbox" class="hw-c" value="${c.id}" ${f.off.includes(c.id) ? '' : 'checked'} onchange="hwPickClasses()"> ${escapeHtml(c.name)}</label>`).join('')}</div></div>
-      <div class="form-row" style="margin-top:12px"><div class="form-group"><label>종류</label><select onchange="_hwForm.kind=this.value">${hwKindOptions(f.kind)}</select></div><div class="form-group" style="flex:2"><label>과제 이름과 범위</label><input maxlength="120" value="${escapeAttr(f.name)}" oninput="_hwForm.name=this.value" placeholder="예: 구문 교재 p.12~15"></div></div>
+      <div class="form-row" style="margin-top:12px"><div class="form-group"><label>종류</label><select onchange="_hwForm.kind=this.value">${hwKindOptions(f.kind)}</select></div><div class="form-group" style="flex:2"><label>과제 이름과 범위</label><input maxlength="120" value="${escapeAttr(f.name)}" oninput="_hwForm.name=this.value" placeholder="${f.week ? '예: 보카시퀀스 DAY {번호} 암기' : '예: 구문 교재 p.12~15'}"></div></div>
       <div class="form-group"><label>인정 기준 (학생·학부모에게도 보여요)</label><textarea maxlength="1000" oninput="_hwForm.how=this.value" placeholder="예: 채점하고 틀린 문제에 근거 쓰기">${escapeHtml(f.how)}</textarea></div>
-      <div class="form-row" style="margin-top:10px"><div class="form-group"><label>마감 날짜</label><input type="date" value="${f.d}" oninput="_hwForm.d=this.value"></div><div class="form-group"><label>마감 시각</label><input type="time" value="${f.h}" oninput="_hwForm.h=this.value"></div></div>
-      <details class="hw-more" ${f.more ? 'open' : ''} ontoggle="_hwForm.more=this.open"><summary>더 정하기 — 특정 학생 · 시작일 · 보충 기한 · 담당 조교 · 참고 링크</summary>
-        <div class="hw-cls" style="margin:12px 0"><label><input type="checkbox" id="hw-some" ${f.who ? 'checked' : ''} onchange="hwSome(this.checked)"> 특정 학생만</label></div><div id="hw-who"></div>
-        <div class="form-row"><div class="form-group"><label>시작 날짜 (비우면 바로 보임)</label><input type="date" value="${f.sd}" oninput="_hwForm.sd=this.value"></div><div class="form-group"><label>시작 시각</label><input type="time" value="${f.sh}" oninput="_hwForm.sh=this.value"></div></div>
+      ${f.rep ? '' : `<div class="hw-cls" style="margin-top:12px"><label><input type="radio" name="hw-week" ${f.week ? '' : 'checked'} onchange="hwSetWeek(false)"> 한 번만</label><label><input type="radio" name="hw-week" ${f.week ? 'checked' : ''} onchange="hwSetWeek(true)"> 매주 반복</label></div>`}
+      ${f.week ? hwWeekHtml(f) : `<div class="form-row" style="margin-top:10px"><div class="form-group"><label>마감 날짜</label><input type="date" value="${f.d}" oninput="_hwForm.d=this.value"></div><div class="form-group"><label>마감 시각</label><input type="time" value="${f.h}" oninput="_hwForm.h=this.value"></div></div>`}
+      <details class="hw-more" ${f.more ? 'open' : ''} ontoggle="_hwForm.more=this.open"><summary>더 정하기 — ${f.week ? '' : '특정 학생 · 시작일 · '}보충 기한 · 담당 조교 · 참고 링크</summary>
+        ${f.week ? '<div style="height:12px"></div>' : `<div class="hw-cls" style="margin:12px 0"><label><input type="checkbox" id="hw-some" ${f.who ? 'checked' : ''} onchange="hwSome(this.checked)"> 특정 학생만</label></div><div id="hw-who"></div>
+        <div class="form-row"><div class="form-group"><label>시작 날짜 (비우면 바로 보임)</label><input type="date" value="${f.sd}" oninput="_hwForm.sd=this.value"></div><div class="form-group"><label>시작 시각</label><input type="time" value="${f.sh}" oninput="_hwForm.sh=this.value"></div></div>`}
         <div class="form-row"><div class="form-group"><label>보충 기한 (요청한 날부터)</label><select onchange="_hwForm.redo=this.value">${hwRedoOptions(f.redo)}</select></div><div class="form-group"><label>담당 조교</label><select onchange="_hwForm.owner=this.value">${hwNameOptions(f.owner, '안 정함')}</select></div></div>
         <div class="form-group"><label>참고 링크 (강의·자료 주소)</label><input maxlength="500" value="${escapeAttr(f.link)}" oninput="_hwForm.link=this.value" placeholder="https://"></div></details>
-      <button class="btn btn-primary" onclick="hwCreate()">과제 등록</button> <span class="hw-muted">등록하면 학생 화면에 바로 보여요. 문자는 가지 않아요.</span></div></div>
+      ${f.week ? `<button class="btn btn-primary" onclick="hwRepSave()">${f.rep ? '고친 내용 저장' : '매주 반복 저장'}</button> ${f.rep ? '<button class="btn btn-light" onclick="hwRepCancel()">고치지 않고 닫기</button> ' : ''}<span class="hw-muted">${f.rep ? '이미 등록된 과제는 바뀌지 않아요. 반별 현황에서 따로 고쳐 주세요.' : '때가 되면 저절로 등록돼요. 문자는 가지 않아요.'}</span>`
+        : '<button class="btn btn-primary" onclick="hwCreate()">과제 등록</button> <span class="hw-muted">등록하면 학생 화면에 바로 보여요. 문자는 가지 않아요.</span>'}</div></div>
+    <div class="section-card"><div class="section-head"><h3>매주 반복하는 과제</h3></div><div class="section-body" id="hw-reps"><p class="hw-muted">불러오는 중...</p></div></div>
     <div class="section-card"><div class="section-head"><h3>과제 종류</h3></div><div class="section-body"><div id="hw-kinds"></div>
       <button class="btn btn-light btn-sm" onclick="hwKindAdd()">+ 종류 추가</button> <button class="btn btn-primary btn-sm" onclick="hwKindSave()">종류 저장</button>
       <p class="hw-muted" style="margin-top:10px">이름을 바꾸면 이미 등록한 과제에도 새 이름으로 보여요. 종류를 지워도 등록한 과제는 남아요.</p></div></div>`;
   hwRenderKinds(_hwKinds);
-  if (f.who) hwRenderWho();
+  if (f.who && !f.week) hwRenderWho();
   hwLoadRecent(seq);
+  hwLoadReps(seq);
+}
+// ── 매주 반복 (homework_repeats · 등록은 DB 예약 작업 homework-repeat, supabase/homework-repeat.sql) ──
+const HW_DAYS = '일월화수목금토';
+const hwDaysText = days => [1, 2, 3, 4, 5, 6, 0].filter(d => days.includes(d)).map(d => HW_DAYS[d]).join('·');
+const hwOpenText = n => +n ? `마감 ${n}일 전` : '마감 날';
+function hwWeekHtml(f) {
+  const no = f.name.includes('{번호}');
+  return `<div class="form-group" style="margin-top:12px"><label>마감 요일 (여러 개 고를 수 있어요)</label><div class="hw-cls">${[1, 2, 3, 4, 5, 6, 0].map(d => `<label><input type="checkbox" class="hw-day" value="${d}" ${f.days.includes(d) ? 'checked' : ''} onchange="_hwForm.days=[...document.querySelectorAll('.hw-day:checked')].map(x=>+x.value)"> ${HW_DAYS[d]}</label>`).join('')}</div></div>
+    <div class="form-row" style="margin-top:12px"><div class="form-group"><label>마감 시각</label><input type="time" value="${f.h}" oninput="_hwForm.h=this.value"></div>
+      <div class="form-group"><label>학생에게 언제부터 보일까요</label><select onchange="_hwForm.open=+this.value">${[7, 6, 5, 4, 3, 2, 1, 0].map(n => `<option value="${n}" ${n === +f.open ? 'selected' : ''}>${hwOpenText(n)}부터</option>`).join('')}</select></div>
+      <div class="form-group"><label>끝나는 날짜 (비우면 계속)</label><input type="date" value="${f.until}" oninput="_hwForm.until=this.value"></div>
+      <div class="form-group"><label>{번호} 다음 번호</label><input inputmode="numeric" maxlength="4" value="${escapeAttr(f.no)}" oninput="_hwForm.no=this.value"></div></div>
+    <p class="hw-muted" style="margin:0 0 10px">과제 이름에 <b>{번호}</b>를 넣으면 등록할 때마다 1씩 커져요. 다음 번호를 01로 적으면 01, 02, 03… 으로 들어가요.</p>`;
+}
+function hwSetWeek(on) { _hwForm.week = on; if (on) _hwForm.who = null; hwRenderForm(); }
+async function hwLoadReps(seq) {
+  const r = await hwCall('repeats'), el = document.getElementById('hw-reps');
+  if (seq !== _hwSeq || !el) return;
+  if (!r.ok) { el.innerHTML = `<p class="hw-muted">${r.status === 400 ? '서버 준비 전이에요.' : '반복 과제를 불러오지 못했어요. 탭을 다시 눌러 주세요.'}</p>`; return; }
+  _hwReps = r.data.items;
+  el.innerHTML = _hwReps.length ? _hwReps.map(x => `<div class="hw-try"><b>${escapeHtml(x.kind)} · ${escapeHtml(x.name)}</b>${x.active ? '' : ' <span class="hw-late">멈춤</span>'}
+      <div class="hw-muted">${escapeHtml(hwRepClasses(x.class_ids))}<br>매주 ${hwDaysText(x.days)} ${x.due_time} 마감 · ${hwOpenText(x.open_days)}부터 보임${x.until ? ` · ${+x.until.slice(5, 7)}/${+x.until.slice(8)}까지` : ''}${x.name.includes('{번호}') ? ` · 다음 번호 ${String(x.next_no).padStart(x.no_width, '0')}` : ''}<br>${x.next ? `다음 등록: ${hwTime(x.next.due)} 마감 과제를 ${hwTime(x.next.open).slice(0, -6)}에` : x.active ? '더 등록할 과제가 없어요 (끝나는 날짜가 지남)' : '다시 시작하기 전까지 등록하지 않아요'}</div>
+      <div class="hw-row" style="margin:8px 0 0"><button class="btn btn-light btn-sm" onclick="hwRepEdit(${x.id})">고치기</button><button class="btn btn-light btn-sm" onclick="hwRepOp('repeat_active',${x.id})">${x.active ? '잠시 멈추기' : '다시 시작'}</button><button class="btn btn-danger btn-sm" onclick="hwRepOp('repeat_delete',${x.id})">삭제</button></div></div>`).join('')
+    + '<p class="hw-muted" style="margin-top:12px">한 주만 쉬려면 반별 현황에서 그 과제를 지우세요. 지운 날짜는 다시 등록되지 않아요.</p>'
+    : '<p class="hw-muted">아직 없어요. 위에서 [매주 반복]을 고르고 저장하면 여기에 나와요.</p>';
+}
+function hwRepClasses(ids) { return ids ? classes.filter(c => ids.includes(c.id)).map(c => c.name).join(', ') || '남은 반이 없어요' : '전체 반'; }
+function hwRepEdit(id) {
+  const x = _hwReps.find(v => v.id === id);
+  _hwForm = { ...hwNewForm(), week: true, rep: id, off: x.class_ids ? classes.filter(c => !x.class_ids.includes(c.id)).map(c => c.id) : [], kind: x.kind_id, name: x.name, how: x.how, h: x.due_time, days: x.days, open: x.open_days, until: x.until || '', no: String(x.next_no).padStart(x.no_width, '0'), redo: x.redo_days ?? '', owner: x.owner, link: x.link, more: !!(x.owner || x.link || x.redo_days !== null) };
+  hwRenderForm();
+  document.getElementById('hw-tabs').scrollIntoView({ block: 'center' });
+}
+function hwRepCancel() { _hwForm = null; hwRenderForm(); }
+async function hwRepSave() {
+  if (_hwBusy) return;
+  const f = _hwForm, ids = classes.filter(c => !f.off.includes(c.id)).map(c => c.id), kind = _hwKinds.find(k => k.id === f.kind);
+  if (!ids.length) { showToast('반을 하나 이상 골라 주세요.'); return; }
+  if (!f.name.trim()) { showToast('과제 이름을 적어 주세요.'); return; }
+  if (!f.days.length) { showToast('마감 요일을 골라 주세요.'); return; }
+  if (!f.h) { showToast('마감 시각을 정해 주세요.'); return; }
+  if (!confirm(`매주 반복으로 저장할까요?\n\n${f.off.length ? hwRepClasses(ids) : '전체 반 (나중에 만든 반도 포함)'}\n[${kind.name}] ${f.name.trim().replace('{번호}', f.no.trim() || '1')}\n매주 ${hwDaysText(f.days)} ${f.h} 마감 · ${hwOpenText(f.open)}부터 학생에게 보임${f.until ? `\n${f.until}까지` : ''}\n\n보일 때가 된 과제는 지금 바로 등록돼요.`)) return;
+  _hwBusy = true;
+  const r = await hwCall('repeat_save', { ...(f.rep ? { id: f.rep } : {}), class_ids: f.off.length ? ids : null, kind_id: kind.id, kind: kind.name, name: f.name, how: f.how, days: f.days, due_time: f.h, open_days: f.open, until: f.until, no: f.no, redo_days: f.redo, owner: f.owner, link: f.link });
+  _hwBusy = false;
+  const saved = r.ok || (r.data && r.data.error === 'run_failed');   // 저장은 됐고 바로 등록만 못 한 경우 — 다시 누르면 반복이 두 개 생긴다
+  showToast(r.ok ? `✅ 저장했어요! ${r.data.n ? `반별 과제 ${r.data.n}개를 바로 등록했어요.` : '때가 되면 등록돼요.'}` : '❌ ' + r.msg, 4500);
+  if (!saved) return;
+  _hwForm = null;
+  if (_hwTab === 'add') hwRenderForm();
+}
+async function hwRepOp(op, id) {
+  if (_hwBusy) return;
+  const x = _hwReps.find(v => v.id === id);
+  if (op === 'repeat_delete' && !confirm(`'${x.name}' 반복을 삭제할까요?\n이미 등록된 과제와 학생이 낸 사진은 그대로 남아요.`)) return;
+  _hwBusy = true;
+  const r = await hwCall(op, { id, active: !x.active });
+  _hwBusy = false;
+  showToast(!r.ok ? '❌ ' + r.msg : op === 'repeat_delete' ? '🗑 반복을 삭제했어요!' : x.active ? '✅ 멈췄어요. 이미 등록된 과제는 그대로예요.' : `✅ 다시 시작했어요!${r.data.n ? ` 반별 과제 ${r.data.n}개를 등록했어요.` : ''}`, 4000);
+  if (r.ok && op === 'repeat_delete' && _hwForm && _hwForm.rep === id) { _hwForm = null; if (_hwTab === 'add') hwRenderForm(); return; }
+  hwLoadReps(_hwSeq);
 }
 async function hwLoadRecent(seq) {
   const r = await hwCall('recent'), el = document.getElementById('hw-recent');

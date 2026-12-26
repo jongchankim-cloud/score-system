@@ -9,6 +9,7 @@
 //         검수 전에 고치기: upload · submit에 sub_id(검수 대기 중인 제출)를 함께 보내면 그 제출의 사진을 photos로 통째로 바꾼다
 //         (남길 사진 경로 + 새로 올린 경로, 뺀 사진은 보관함에서도 지움, 낸 시각은 고친 시각으로)
 //  관리자 queue · board · recent · photos · judge · undo · onsite · create · update · delete · usage · cleanup
+//         repeats · repeat_save · repeat_active · repeat_delete (매주 반복 — supabase/homework-repeat.sql. 등록은 DB 함수 homework_repeat_run이 한다)
 //
 // 상태와 지각은 저장하지 않고 여기서 서버 시각·마감으로 계산한다(stateOf · isLate).
 // 사진은 한 번 올리면 덮어쓸 수 없고(x-upsert 안 씀), 제출할 때 실제로 올라온 파일인지 확인한다.
@@ -354,7 +355,61 @@ async function followUp(now: number, names: Map<string, string>) {
   }
   return out;
 }
+// ── 매주 반복 ──
+const REP_COLS = "id,class_ids,kind_id,kind,name,how,days,due_time,open_days,until,redo_days,owner,link,next_no,no_width,made,active";
+// 아직 등록하지 않은 가장 가까운 마감. ★ homework_repeat_run과 같은 규칙
+function repeatNext(r: any, now: number): { due: string; open: string } | null {
+  const today = Math.floor((now + 9 * 3600000) / DAY_MS);
+  for (let i = 0; i < 22; i++) {
+    const day = today + i, d = iso(day * DAY_MS).slice(0, 10), due = ms(`${d}T${r.due_time}:00+09:00`);
+    if (r.until && d > r.until) return null;
+    if (r.days.includes(new Date(day * DAY_MS).getUTCDay()) && !r.made.includes(d) && due > now) return { due: iso(due), open: iso((day - r.open_days) * DAY_MS - 9 * 3600000) };
+  }
+  return null;
+}
+async function repeatRun(): Promise<number> {
+  const r = await rest("rpc/homework_repeat_run", { method: "POST", body: "{}" });
+  if (r.status >= 400) throw new Fail(502, "run_failed", "반복은 저장했지만 과제를 바로 등록하지 못했어요. 한 시간 안에 저절로 등록돼요.");
+  return Number(r.data) || 0;
+}
+async function repeatOp(b: any, now: number) {
+  if (b.op === "repeats") {
+    const [rows, names] = await Promise.all([getAll(`homework_repeats?select=${REP_COLS}&order=id.asc`), kindNames()]);
+    return { now: iso(now), items: rows.map((r) => ({ ...r, kind: kindOf(r, names), next: r.active ? repeatNext(r, now) : null })) };
+  }
+  if (b.op === "repeat_save") {
+    const { due: _due, starts: _starts, ...f } = await taskFields({ ...b, due: `2000-01-01T${b.due_time}`, starts: "" });
+    const days = Array.isArray(b.days) ? [...new Set(b.days.map(Number))].sort() : [];
+    if (!days.length || days.some((d) => !Number.isInteger(d) || (d as number) < 0 || (d as number) > 6)) throw new Fail(400, "bad_days", "마감 요일을 골라 주세요.");
+    const open = Number(b.open_days);
+    if (!Number.isInteger(open) || open < 0 || open > 7) throw new Fail(400, "bad_open", "언제부터 보일지 골라 주세요.");
+    const until = String(b.until || "");
+    if (until && (!/^\d{4}-\d{2}-\d{2}$/.test(until) || isNaN(ms(until)))) throw new Fail(400, "bad_until", "끝나는 날짜를 확인해 주세요.");
+    const no = String(b.no || "1").trim();
+    if (!/^\d{1,4}$/.test(no)) throw new Fail(400, "bad_no", "번호는 숫자 4자리까지 적을 수 있어요.");
+    const ids = b.class_ids === null ? null : Array.isArray(b.class_ids) ? [...new Set(b.class_ids.map(toId))] : [];
+    if (ids && (!ids.length || ids.length > 100)) throw new Fail(400, "no_class", "반을 골라 주세요.");
+    const row = { ...f, class_ids: ids, days, due_time: String(b.due_time), open_days: open, until: until || null, next_no: Number(no), no_width: no.length };
+    if (b.id) {
+      const rows = await patchRows(`homework_repeats?id=eq.${toId(b.id)}`, row);
+      if (!rows.length) throw new Fail(404, "no_repeat", "이미 지워진 반복이에요.");
+    } else if (!(await insertRow("homework_repeats", row)).row) throw new Fail(502, "save_failed", "반복을 저장하지 못했어요. 잠시 후 다시 해 주세요.");
+    return { ok: true, n: await repeatRun() };
+  }
+  if (b.op === "repeat_active") {
+    const rows = await patchRows(`homework_repeats?id=eq.${toId(b.id)}`, { active: b.active === true });
+    if (!rows.length) throw new Fail(404, "no_repeat", "이미 지워진 반복이에요.");
+    return { ok: true, n: b.active === true ? await repeatRun() : 0 };
+  }
+  if (b.op === "repeat_delete") {
+    const r = await rest(`homework_repeats?id=eq.${toId(b.id)}`, { method: "DELETE" });
+    if (r.status >= 400) throw new Fail(502, "save_failed", "반복을 지우지 못했어요. 잠시 후 다시 해 주세요.");
+    return { ok: true };
+  }
+  throw new Fail(400, "unknown_op", "요청이 잘못됐어요.");
+}
 async function adminOp(b: any) {
+  if (String(b.op).startsWith("repeat")) return await repeatOp(b, Date.now());
   const now = Date.now();
   if (b.op === "queue") {
     const [subs, usage, names] = await Promise.all([
