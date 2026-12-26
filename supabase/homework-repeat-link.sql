@@ -1,5 +1,5 @@
 -- 반복 과제 관리 탭: 등록된 과제가 어느 반복에서 나왔는지 연결 — 2026-12-26 (계획: docs/homework-plan.md)
--- 아직 운영 DB에 실행하지 않음.
+-- 2026-12-26 운영 DB 실행 완료.
 -- homework_tasks.repeat_id: 반복(homework_repeats)에서 등록된 과제면 그 id. 직접 등록했거나 반복이 삭제됐으면 null.
 -- 이 SQL 전에 등록된 과제는 null로 남는다(관리자 '반복 과제' 탭 아래쪽 '한 번만 등록한 과제'에 나옴).
 -- homework_repeat_run은 homework-repeat.sql의 것에 repeat_id만 더했다. ★ 앞으로는 이 파일의 함수가 최신이다.
