@@ -8,7 +8,7 @@
 //  학생   POST submit { task_id, photos:[path] } → 상태 전체 · photos { sub_id } → { urls } (10분짜리)
 //         검수 전에 고치기: upload · submit에 sub_id(검수 대기 중인 제출)를 함께 보내면 그 제출의 사진을 photos로 통째로 바꾼다
 //         (남길 사진 경로 + 새로 올린 경로, 뺀 사진은 보관함에서도 지움, 낸 시각은 고친 시각으로)
-//  관리자 queue · board · recent · photos · judge · undo · onsite · create · update · delete · usage · cleanup
+//  관리자 queue · left · board · recent · photos · judge · undo · onsite · create · update · delete · usage · cleanup
 //         repeats · repeat_save · repeat_active · repeat_delete (매주 반복 — supabase/homework-repeat.sql. 등록은 DB 함수 homework_repeat_run이 한다)
 //
 // 상태와 지각은 저장하지 않고 여기서 서버 시각·마감으로 계산한다(stateOf · isLate).
@@ -75,7 +75,7 @@ async function getRows(path: string): Promise<any[]> {
   if (r.status >= 400 || !Array.isArray(r.data)) throw new Fail(502, "read_failed", "잠시 후 다시 해 주세요.");
   return r.data;
 }
-// 조건부 PATCH — 조건이 맞아 바뀐 행만 돌려준다. [] = 그사이 다른 요청이 먼저 바꿈
+// 조건부 PATCH — 조건이 맞아 바뀐 행만 돌려준다. [] = 그사이 다른 요청이 먼저 바꿨음
 async function patchRows(path: string, body: unknown): Promise<any[]> {
   const r = await rest(path, { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify(body) });
   if (r.status >= 400 || !Array.isArray(r.data)) throw new Fail(502, "save_failed", "저장하지 못했어요. 잠시 후 다시 해 주세요.");
@@ -351,7 +351,7 @@ async function followUp(now: number, names: Map<string, string>) {
     const tries = g.get(`${s.id}:${t.id}`) || [];
     if (!tries.length && !isMine(t, s)) continue;
     const state = stateOf(t, tries, now);
-    if (state === "miss" || state === "fix" || state === "ok") out.push({ state, student: s.name, class_id: t.class_id, class: t.classes?.name || "", kind: kindOf(t, names), name: t.name, owner: t.owner, due: t.due, redo_due: redoDue(t, tries[tries.length - 1]) });
+    if (state === "miss" || state === "fix" || state === "ok") out.push({ state, student_id: s.id, student: s.name, class_id: t.class_id, class: t.classes?.name || "", kind: kindOf(t, names), name: t.name, owner: t.owner, due: t.due, redo_due: redoDue(t, tries[tries.length - 1]) });
   }
   return out;
 }
@@ -428,6 +428,8 @@ async function adminOp(b: any) {
       }),
     };
   }
+  // 클리닉 배정표 '과제가 남은 학생': 마감이 지났는데 미제출 · 보충 요청을 받고 아직 다시 안 냄
+  if (b.op === "left") return { now: iso(now), items: (await followUp(now, await kindNames())).filter((x) => x.state !== "ok") };
   if (b.op === "board") {
     const cid = toId(b.class_id);
     if (isNaN(ms(b.from)) || isNaN(ms(b.to))) throw new Fail(400, "bad_range", "기간을 확인해 주세요.");
