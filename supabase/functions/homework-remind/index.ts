@@ -1,13 +1,13 @@
 // homework-remind / index.ts  (2026-12-26 작성)
 // 과제 미제출 알림 문자. DB 예약 작업(pg_cron 'homework-remind', 10분마다)이 부른다. 계획: docs/homework-plan.md
-// 오늘(한국 시간) 마감인데 아직 한 번도 안 낸 과제가 있는 학생에게만, 정한 시각에 하루 한 번. 학부모께는 보내지 않는다.
+// 오늘(한국 시간) 마감인데 아직 한 번도 안 낸 과제가 있는 학생의 알림을 정한 시각에 하루 한 번. 받는 사람은 설정(학생·학부모·둘 다, 기본 학생만).
 //
 //  예약 작업 POST {}                      → 설정이 켜져 있고 보낼 시각~1시간 안이면 보낸다. 아니면 { skipped }
 //  관리자   POST { password, op:"preview" } → { now, setting, targets, log } (admin.html 과제 → 알림). 보내지 않는다
 //
-// 두 번 가지 않게: 보내기 전에 homework_reminders(날짜 + 학생)에 먼저 적고, 새로 적힌 학생에게만 보낸다. 실패해도 다시 보내지 않는다(기록에 '실패').
-// 아무나 불러도 해가 없게: 비밀번호 없는 요청은 시각·요일·켜짐을 서버가 확인하고 학생당 하루 한 번만 간다. 대상 명단은 돌려주지 않는다.
-// 설정: app_settings 'homeworkRemind.v1' = { on, time:'19:00', days:[0(일)~6(토)], template }. 없으면 꺼짐.
+// 두 번 가지 않게: 보내기 전에 homework_reminders(날짜 + 학생 + 받는 사람)에 먼저 적고, 새로 적힌 줄만 보낸다. 실패해도 다시 보내지 않는다(기록에 '실패').
+// 아무나 불러도 해가 없게: 비밀번호 없는 요청은 시각·요일·켜짐을 서버가 확인하고 받는 사람마다 하루 한 번만 간다. 대상 명단은 돌려주지 않는다.
+// 설정: app_settings 'homeworkRemind.v1' = { on, time:'19:00', days:[0(일)~6(토)], to:['student','parent'], template }. 없으면 꺼짐.
 // 필요한 환경변수(프로젝트 공용): SB_URL, SB_SERVICE_ROLE, ADMIN_PASSWORD, COOLSMS_API_KEY, COOLSMS_API_SECRET, SENDER_PHONE
 // 배포: JWT 확인 끔(--no-verify-jwt)
 
@@ -22,6 +22,7 @@ const SETTING_KEY = "homeworkRemind.v1";
 const KST = 9 * 3600 * 1000;
 const DAY_MS = 86400 * 1000;
 const WINDOW_MIN = 60;                       // 이 시간 안에 못 보냈으면 그날은 보내지 않는다(늦은 밤에 가지 않게)
+const WHO = ["student", "parent"];           // 학생 students.student_phone · 학부모 students.phone
 const EARLIEST = "08:00", LATEST = "21:00";  // ★ admin.html HW_REMIND_TIMES와 같게
 // ★ admin.html HW_REMIND_TEMPLATE과 같은 문구. 칸: {이름} {반} {개수} {과제} {마감}
 const DEFAULT_TEMPLATE = "[김종찬 영어 연구소]\n{이름} 학생, 오늘 마감 과제 {개수}개가 남았어요.\n{마감}까지 내 주세요.";
@@ -102,6 +103,7 @@ async function readSetting() {
   return {
     on: v.on === true && good, time: good ? v.time : "19:00",
     days: Array.isArray(v.days) ? v.days.filter((d: any) => Number.isInteger(d) && d >= 0 && d <= 6) : [0, 1, 2, 3, 4, 5, 6],
+    to: WHO.filter((w) => (Array.isArray(v.to) ? v.to : ["student"]).includes(w)),
     template: typeof v.template === "string" && v.template.trim() ? v.template : DEFAULT_TEMPLATE,
   };
 }
@@ -115,12 +117,12 @@ async function findTargets(now: number) {
     .filter((t) => !t.starts || Date.parse(t.starts) <= now);
   if (!tasks.length) return [];
   const [students, subs] = await Promise.all([
-    getAll(`students?is_active=eq.true&class_id=in.(${[...new Set(tasks.map((t) => t.class_id))].join(",")})&select=id,name,class_id,student_phone,created_at,classes(name)&order=name.asc,id.asc`),
+    getAll(`students?is_active=eq.true&class_id=in.(${[...new Set(tasks.map((t) => t.class_id))].join(",")})&select=id,name,class_id,student_phone,phone,created_at,classes(name)&order=name.asc,id.asc`),
     getAll(`homework_submissions?task_id=in.(${tasks.map((t) => t.id).join(",")})&select=id,task_id,student_id&order=id.asc`),
   ]);
   const sent = new Set(subs.map((s) => `${s.student_id}:${s.task_id}`));
   return students.map((s) => ({
-    id: s.id, name: s.name, class: s.classes?.name || "", phone: mobile(s.student_phone),
+    id: s.id, name: s.name, class: s.classes?.name || "", phones: { student: mobile(s.student_phone), parent: mobile(s.phone) } as Record<string, string>,
     // ★ 함수 homework isMine과 같은 규칙
     tasks: tasks.filter((t) => t.class_id === s.class_id && !sent.has(`${s.id}:${t.id}`) && (!Array.isArray(t.student_ids) || t.student_ids.includes(s.id)) && (!s.created_at || Date.parse(t.due) >= Date.parse(s.created_at))),
   })).filter((s) => s.tasks.length);
@@ -137,21 +139,25 @@ async function run(now: number) {
   if (!set.days.includes(new Date(day * DAY_MS).getUTCDay())) return { skipped: "day" };
   const at = Math.floor((now + KST) / 60000) - day * 1440 - minutes(set.time);
   if (at < 0 || at >= WINDOW_MIN) return { skipped: "time" };
-  const list = (await findTargets(now)).filter((s) => s.phone);
+  // 받는 사람마다 한 통. 학부모 번호가 학생 번호와 같으면 학생 쪽 한 통만
+  const list = (await findTargets(now)).flatMap((s) => set.to
+    .filter((w) => s.phones[w] && !(w === "parent" && set.to.includes("student") && s.phones.parent === s.phones.student))
+    .map((who) => ({ ...s, who, to: s.phones[who] })));
   if (!list.length) return { sent: 0, failed: 0 };
   const d = dayText(day);
-  // 새로 적힌 줄만 돌려받는다 = 오늘 아직 보내지 않은 학생
-  const claimed = await rest("homework_reminders?on_conflict=day,student_id&select=student_id", {
+  // 새로 적힌 줄만 돌려받는다 = 오늘 아직 보내지 않은 사람
+  const claimed = await rest("homework_reminders?on_conflict=day,student_id,who&select=student_id,who", {
     method: "POST", headers: { Prefer: "resolution=ignore-duplicates,return=representation" },
-    body: JSON.stringify(list.map((s) => ({ day: d, student_id: s.id, tasks: s.tasks.length }))),
+    body: JSON.stringify(list.map((s) => ({ day: d, student_id: s.id, who: s.who, tasks: s.tasks.length }))),
   });
-  const mine = new Set(claimed.map((r) => r.student_id)), todo = list.filter((s) => mine.has(s.id));
-  const ok: number[] = [], bad: number[] = [];
+  const mine = new Set(claimed.map((r) => `${r.student_id}:${r.who}`)), todo = list.filter((s) => mine.has(`${s.id}:${s.who}`));
+  const ok: any[] = [], bad: any[] = [];
   for (let i = 0; i < todo.length; i += 5) {
-    await Promise.all(todo.slice(i, i + 5).map(async (s) => { ((await sendSms(s.phone, messageOf(set.template, s))) ? ok : bad).push(s.id); }));
+    await Promise.all(todo.slice(i, i + 5).map(async (s) => { ((await sendSms(s.to, messageOf(set.template, s))) ? ok : bad).push(s); }));
   }
-  for (const [ids, result] of [[ok, "ok"], [bad, "fail"]] as [number[], string][]) {
-    if (ids.length) await rest(`homework_reminders?day=eq.${d}&student_id=in.(${ids.join(",")})`, { method: "PATCH", body: JSON.stringify({ result }) }).catch(() => {});
+  for (const [rows, result] of [[ok, "ok"], [bad, "fail"]] as [any[], string][]) for (const who of WHO) {
+    const ids = rows.filter((s) => s.who === who).map((s) => s.id);
+    if (ids.length) await rest(`homework_reminders?day=eq.${d}&who=eq.${who}&student_id=in.(${ids.join(",")})`, { method: "PATCH", body: JSON.stringify({ result }) }).catch(() => {});
   }
   console.log("과제 미제출 알림 | 성공", ok.length, "| 실패", bad.length);
   return { sent: ok.length, failed: bad.length };
@@ -167,12 +173,12 @@ Deno.serve(async (req) => {
       if (b.op !== "preview") return json({ error: "unknown_op", message: "요청이 잘못됐어요." }, 400);
       const [setting, targets, log] = await Promise.all([
         readSetting(), findTargets(now),
-        getAll(`homework_reminders?day=gte.${dayText(today(now) - 13)}&select=day,student_id,result,tasks,students(name)&order=day.desc,student_id.asc`),
+        getAll(`homework_reminders?day=gte.${dayText(today(now) - 13)}&select=day,student_id,who,result,tasks,students(name)&order=day.desc,student_id.asc,who.desc`),
       ]);
       return json({
         now: new Date(now).toISOString(), setting,
-        targets: targets.map((s) => ({ id: s.id, name: s.name, class: s.class, phone: !!s.phone, tasks: s.tasks.map((t: any) => t.name) })),
-        log: log.map((r) => ({ day: r.day, id: r.student_id, name: r.students?.name || "", result: r.result, tasks: r.tasks })),
+        targets: targets.map((s) => ({ id: s.id, name: s.name, class: s.class, phones: { student: !!s.phones.student, parent: !!s.phones.parent }, tasks: s.tasks.map((t: any) => t.name) })),
+        log: log.map((r) => ({ day: r.day, id: r.student_id, who: r.who, name: r.students?.name || "", result: r.result, tasks: r.tasks })),
       });
     }
     return json(await run(now));

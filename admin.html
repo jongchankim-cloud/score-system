@@ -15081,13 +15081,14 @@ async function hwKindSave() {
   if (_hwTab === 'add') hwRenderForm();
 }
 
-// ── 알림: 오늘 마감 과제를 안 낸 학생에게 하루 한 번 문자 (함수 homework-remind, 예약 작업 10분마다) ──
+// ── 알림: 오늘 마감 과제를 안 낸 학생의 알림을 하루 한 번 문자로 — 받는 사람은 학생·학부모·둘 다 (함수 homework-remind, 예약 작업 10분마다) ──
 // 여기서는 설정만 저장한다. 보내는 것은 예약 작업뿐이고, 이 화면에는 바로 보내는 버튼이 없다.
 const HW_REMIND_URL = 'https://rcpzinsdocmpnfxkfbil.supabase.co/functions/v1/homework-remind';
 const HW_REMIND_KEY = 'homeworkRemind.v1';
 const HW_REMIND_TIMES = Array.from({ length: 27 }, (_, i) => `${String(8 + (i >> 1)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`);   // ★ 함수 EARLIEST~LATEST(08:00~21:00)
 const HW_REMIND_TEMPLATE = '[김종찬 영어 연구소]\n{이름} 학생, 오늘 마감 과제 {개수}개가 남았어요.\n{마감}까지 내 주세요.';   // ★ 함수 DEFAULT_TEMPLATE과 같게
 const HW_REMIND_SAMPLE = { 이름: '김하늘', 반: '고2 기본반', 개수: '1', 과제: '구문 교재 p.12~15', 마감: '23:30' };
+const HW_REMIND_TO = { student: '학생만', parent: '학부모만', 'student,parent': '학생 + 학부모' }, HW_REMIND_WHO = { student: '학생', parent: '학부모' };
 let _hwRemind = null, _hwRemindSet = null;   // 서버 응답 · 고치는 중인 설정
 const hwClock = t => { const h = +t.slice(0, 2); return `${h < 12 ? '오전' : h < 18 ? '오후' : '저녁'} ${h % 12 || 12}시${t.slice(3) === '30' ? ' 30분' : ''}`; };
 async function hwLoadRemind() {
@@ -15097,28 +15098,30 @@ async function hwLoadRemind() {
   if (seq !== _hwSeq) return;
   if (!r.ok) { document.getElementById('hw-body').innerHTML = hwFailHtml(r); return; }
   _hwRemind = r.data;
-  _hwRemindSet = { ...r.data.setting, days: [...r.data.setting.days] };
+  _hwRemindSet = { ...r.data.setting, days: [...r.data.setting.days], to: r.data.setting.to?.length ? [...r.data.setting.to] : ['student'] };
   hwRenderRemind();
 }
 function hwRenderRemind() {
-  const f = _hwRemindSet, d = _hwRemind, today = hwKst(d.now).slice(0, 10), done = new Map(d.log.filter(x => x.day === today).map(x => [x.id, x.result]));
+  const f = _hwRemindSet, d = _hwRemind, today = hwKst(d.now).slice(0, 10), done = new Map(d.log.filter(x => x.day === today).map(x => [x.id + ':' + x.who, x.result]));
   const times = HW_REMIND_TIMES.includes(f.time) ? HW_REMIND_TIMES : [...HW_REMIND_TIMES, f.time].sort();
-  const noPhone = d.targets.filter(x => !x.phone).length, days = [...new Set(d.log.map(x => x.day))];
-  document.getElementById('hw-body').innerHTML = `<div class="section-card"><div class="section-head"><h3>미제출 알림 문자 ${d.setting.on ? `<span class="hw-pill hw-st-ok">켜짐 · ${hwClock(d.setting.time)}</span>` : '<span class="hw-pill hw-st-none">꺼짐</span>'}</h3></div><div class="section-body hw-form">
-      <p class="hw-muted">오늘 마감인 과제를 아직 안 낸 <b>학생에게만</b> 하루 한 번 보내요. 이미 냈거나, 보충 요청을 받았거나, 마감이 지난 과제는 보내지 않아요. 학부모님께는 가지 않아요.</p>
+  const noPhone = f.to.map(w => [HW_REMIND_WHO[w], d.targets.filter(x => !x.phones[w]).length]).filter(x => x[1]).map(x => `${x[0]} 번호가 없는 ${x[1]}명`).join(' · ');
+  const mark = (x, w) => { const r = done.get(x.id + ':' + w), n = HW_REMIND_WHO[w]; return r === 'ok' ? `<span class="hw-muted">${n} 보냄</span>` : r === 'fail' ? `<span class="hw-late">${n} 실패</span>` : r ? `<span class="hw-muted">${n} 결과 확인 못 함</span>` : !x.phones[w] ? `<span class="hw-late">${n} 번호 없음</span>` : ''; };
+  const days = [...new Set(d.log.map(x => x.day))];
+  document.getElementById('hw-body').innerHTML = `<div class="section-card"><div class="section-head"><h3>미제출 알림 문자 ${d.setting.on ? `<span class="hw-pill hw-st-ok">켜짐 · ${hwClock(d.setting.time)} · ${HW_REMIND_TO[d.setting.to.join()] || ''}</span>` : '<span class="hw-pill hw-st-none">꺼짐</span>'}</h3></div><div class="section-body hw-form">
+      <p class="hw-muted">오늘 마감인 과제를 아직 안 낸 학생이 있으면 <b>아래에서 고른 사람</b>에게 하루 한 번 보내요. 이미 냈거나, 보충 요청을 받았거나, 마감이 지난 과제는 보내지 않아요.</p>
       <div class="hw-cls" style="margin:12px 0"><label><input type="checkbox" id="hw-rm-on" ${f.on ? 'checked' : ''} onchange="_hwRemindSet.on=this.checked"> <b>알림 문자 보내기</b></label></div>
-      <div class="form-row"><div class="form-group"><label>보낼 시각</label><select id="hw-rm-time" onchange="_hwRemindSet.time=this.value">${times.map(t => `<option value="${t}" ${t === f.time ? 'selected' : ''}>${hwClock(t)}</option>`).join('')}</select></div></div>
+      <div class="form-row"><div class="form-group"><label>보낼 시각</label><select id="hw-rm-time" onchange="_hwRemindSet.time=this.value">${times.map(t => `<option value="${t}" ${t === f.time ? 'selected' : ''}>${hwClock(t)}</option>`).join('')}</select></div><div class="form-group"><label>받는 사람</label><select id="hw-rm-to" onchange="_hwRemindSet.to=this.value.split(',');hwRenderRemind()">${Object.entries(HW_REMIND_TO).map(([v, t]) => `<option value="${v}" ${v === f.to.join() ? 'selected' : ''}>${t}</option>`).join('')}</select></div></div>
       <div class="form-group"><label>보낼 요일</label><div class="hw-cls">${[1, 2, 3, 4, 5, 6, 0].map(n => `<label><input type="checkbox" class="hw-rm-day" value="${n}" ${f.days.includes(n) ? 'checked' : ''} onchange="_hwRemindSet.days=[...document.querySelectorAll('.hw-rm-day:checked')].map(x=>+x.value)"> ${HW_DAYS[n]}</label>`).join('')}</div></div>
       <div class="form-group" style="margin-top:12px"><label>문자 문구 — {이름} {반} {개수} {과제} {마감}은 학생마다 바뀌어요</label><textarea id="hw-rm-text" maxlength="500" oninput="_hwRemindSet.template=this.value;hwRemindPreview()">${escapeHtml(f.template)}</textarea></div>
       <div class="hw-note" id="hw-rm-preview"></div>
       <div class="hw-row" style="margin:14px 0 0"><button class="btn btn-primary btn-sm" onclick="hwRemindSave()">저장</button><button class="btn btn-light btn-sm" onclick="hwRemindReset()">기본 문구로</button></div>
       <p class="hw-muted" style="margin-top:10px">정한 시각부터 10분 안에 나가요. 마감이 보낼 시각보다 이르면 알림이 가지 않으니 마감 시각을 함께 봐 주세요.</p></div></div>
     <div class="section-card"><div class="section-head"><h3>오늘 마감 과제를 안 낸 학생 ${d.targets.length}명</h3></div><div class="section-body" id="hw-rm-list">
-      <p class="hw-muted">지금 기준이에요. 문자를 보내기 전에 과제를 내면 빠져요.${noPhone ? ` <b class="hw-late">학생 번호가 없는 ${noPhone}명은 문자가 가지 않아요 — 학생 관리에서 넣어 주세요.</b>` : ''}</p>
-      ${d.targets.map(x => `<div class="hw-reptask"><div><b>${escapeHtml(x.name)}</b> <span class="hw-muted">${escapeHtml(x.class)}</span><div class="hw-muted">${escapeHtml(x.tasks.join(', '))}</div></div>${done.has(x.id) ? { ok: '<span class="hw-muted">오늘 보냄</span>', fail: '<span class="hw-late">보내기 실패</span>' }[done.get(x.id)] || '<span class="hw-muted">결과 확인 못 함</span>' : x.phone ? '' : '<span class="hw-late">번호 없음</span>'}</div>`).join('') || '<p class="hw-muted">지금은 받을 학생이 없어요.</p>'}
+      <p class="hw-muted">지금 기준이에요. 문자를 보내기 전에 과제를 내면 빠져요.${noPhone ? ` <b class="hw-late">${noPhone}은 문자가 가지 않아요 — 학생 관리에서 넣어 주세요.</b>` : ''}</p>
+      ${d.targets.map(x => `<div class="hw-reptask"><div><b>${escapeHtml(x.name)}</b> <span class="hw-muted">${escapeHtml(x.class)}</span><div class="hw-muted">${escapeHtml(x.tasks.join(', '))}</div></div><div>${['student', 'parent'].filter(w => f.to.includes(w) || done.has(x.id + ':' + w)).map(w => mark(x, w)).filter(Boolean).join(' · ')}</div></div>`).join('') || '<p class="hw-muted">지금은 받을 학생이 없어요.</p>'}
       <button class="btn btn-light btn-sm" style="margin-top:10px" onclick="hwLoadRemind()">새로고침</button></div></div>
     <div class="section-card"><div class="section-head"><h3>보낸 기록 (최근 2주)</h3></div><div class="section-body" id="hw-rm-log">${days.map(day => {
-      const a = d.log.filter(x => x.day === day), names = k => a.filter(x => x.result === k).map(x => escapeHtml(x.name)).join(', ');
+      const a = d.log.filter(x => x.day === day), names = k => a.filter(x => x.result === k).map(x => `${escapeHtml(x.name)}(${HW_REMIND_WHO[x.who]})`).join(', ');
       return `<div class="hw-reptask"><div><b>${hwTime(day + 'T00:00:00+09:00').slice(0, -6)}</b><div class="hw-muted">${names('ok') ? `보냄: ${names('ok')}` : ''}${names('fail') ? `<div class="hw-late">실패: ${names('fail')}</div>` : ''}${names('sending') ? `<div>결과를 확인하지 못함: ${names('sending')}</div>` : ''}</div></div></div>`;
     }).join('') || '<p class="hw-muted">아직 보낸 알림이 없어요.</p>'}</div></div>`;
   hwRemindPreview();
@@ -15139,11 +15142,11 @@ async function hwRemindSave() {
   if (f.on) {
     const now = hwKst(Date.now()), gap = (+now.slice(11, 13) * 60 + +now.slice(14, 16)) - (+f.time.slice(0, 2) * 60 + +f.time.slice(3));   // 함수 WINDOW_MIN = 60분
     const todayOn = f.days.includes(new Date(now).getUTCDay());
-    const when = !todayOn ? '오늘은 보내는 요일이 아니에요.' : gap < 0 ? '오늘부터 보내요.' : gap < 60 ? '⚠ 시각이 방금 지나서, 오늘 아직 안 보낸 학생에게 10분 안에 바로 나가요.' : '오늘은 시각이 지나서 다음 요일부터 보내요.';
-    if (!confirm(`실제 문자가 나가는 설정이에요. 저장할까요?\n\n매주 ${hwDaysText(f.days)} ${hwClock(f.time)}\n${when}`)) return;
+    const when = !todayOn ? '오늘은 보내는 요일이 아니에요.' : gap < 0 ? '오늘부터 보내요.' : gap < 60 ? '⚠ 시각이 방금 지나서, 오늘 아직 안 보낸 사람에게 10분 안에 바로 나가요.' : '오늘은 시각이 지나서 다음 요일부터 보내요.';
+    if (!confirm(`실제 문자가 나가는 설정이에요. 저장할까요?\n\n매주 ${hwDaysText(f.days)} ${hwClock(f.time)}\n받는 사람: ${HW_REMIND_TO[f.to.join()]}\n${when}`)) return;
   }
   _hwBusy = true;
-  const r = await apiReqRetry('app_settings?on_conflict=key', 'POST', { key: HW_REMIND_KEY, value: { on: f.on, time: f.time, days: f.days, template: f.template.trim() && f.template !== HW_REMIND_TEMPLATE ? f.template : '' }, updated_at: new Date().toISOString() }, 'resolution=merge-duplicates,return=minimal');
+  const r = await apiReqRetry('app_settings?on_conflict=key', 'POST', { key: HW_REMIND_KEY, value: { on: f.on, time: f.time, days: f.days, to: f.to, template: f.template.trim() && f.template !== HW_REMIND_TEMPLATE ? f.template : '' }, updated_at: new Date().toISOString() }, 'resolution=merge-duplicates,return=minimal');
   _hwBusy = false;
   if (!r.ok) { showToast('❌ 저장하지 못했어요. 다시 눌러 주세요.', 4000); return; }
   showToast(f.on ? '✅ 저장됐어요!' : '✅ 알림을 껐어요.');
