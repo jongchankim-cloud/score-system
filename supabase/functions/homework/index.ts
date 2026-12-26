@@ -75,7 +75,7 @@ async function getRows(path: string): Promise<any[]> {
   if (r.status >= 400 || !Array.isArray(r.data)) throw new Fail(502, "read_failed", "잠시 후 다시 해 주세요.");
   return r.data;
 }
-// 조건부 PATCH — 조건이 맞아 바뀐 행만 돌려준다. [] = 그사이 다른 요청이 먼저 바꿈
+// 조건부 PATCH — 조건이 맞아 바뀐 행만 돌려준다. [] = 그사이 다른 요청이 먼저 바꿨음
 async function patchRows(path: string, body: unknown): Promise<any[]> {
   const r = await rest(path, { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify(body) });
   if (r.status >= 400 || !Array.isArray(r.data)) throw new Fail(502, "save_failed", "저장하지 못했어요. 잠시 후 다시 해 주세요.");
