@@ -690,6 +690,8 @@
   button.hw-count:hover { border-color:var(--navy); }
   button.hw-count.active { background:var(--navy); border-color:var(--navy); color:var(--white); }
   .hw-follow { max-height:340px; overflow:auto; }
+  .hw-reph { font-size:13.5px; margin-bottom:2px; }
+  .hw-reptask { display:flex; flex-wrap:wrap; gap:8px 14px; justify-content:space-between; align-items:center; border-top:1px solid var(--border); padding:10px 0; font-size:13.5px; color:var(--navy); overflow-wrap:anywhere; }
   .hw-more { border:1px solid var(--border); border-radius:10px; padding:12px 14px; margin:12px 0 16px; }
   .hw-more summary { cursor:pointer; font-size:13.5px; font-weight:600; color:var(--navy); }
   .hw-form p.hw-muted { margin:6px 0; }
@@ -14483,7 +14485,7 @@ const HW_WHY = [
   ['사진 식별 불가', '사진이 흐려 글씨가 보이지 않습니다. 밝은 곳에서 다시 찍어 주세요.']
 ];
 let _hwTab = 'review', _hwKinds = null, _hwQ = null, _hwCur = 0, _hwPg = 0, _hwZoom = false, _hwRot = 0;
-let _hwOwner = '', _hwFollow = '', _hwReps = [], _hwRecent = null, _hwStudents = null;
+let _hwOwner = '', _hwFollow = '', _hwReps = [], _hwRepTasks = null, _hwRepNow = 0, _hwRecent = null, _hwStudents = null;
 let _hwTxt = {}, _hwPhotos = {}, _hwBusy = false, _hwFilter = '', _hwLast = 0, _hwSeq = 0;
 let _hwBoard = null, _hwClass = '', _hwWeek = '', _hwWeeks = [], _hwForm = null, _hwStore = null, _hwSel = new Set(), _hwModalFor = null;
 
@@ -14535,7 +14537,7 @@ async function hwLoadKinds() {
 }
 function hwTabs() {
   const n = _hwQ ? ` ${_hwQ.items.length}` : '';
-  document.getElementById('hw-tabs').innerHTML = [['review', '검수하기' + n], ['board', '반별 현황'], ['add', '과제 등록 · 종류'], ['store', '사진 정리']]
+  document.getElementById('hw-tabs').innerHTML = [['review', '검수하기' + n], ['board', '반별 현황'], ['add', '과제 등록 · 종류'], ['rep', '반복 과제'], ['store', '사진 정리']]
     .map(([k, l]) => `<button class="${_hwTab === k ? 'active' : ''}" onclick="hwGo('${k}')">${l}</button>`).join('');
 }
 function hwGo(tab) {
@@ -14544,6 +14546,7 @@ function hwGo(tab) {
   if (tab === 'review') return hwLoadQueue();
   if (tab === 'board') return hwLoadBoard();
   if (tab === 'add') return hwRenderForm();
+  if (tab === 'rep') return hwLoadReps();
   return hwLoadStore();
 }
 function hwLoading() { document.getElementById('hw-body').innerHTML = '<div class="mini-loading"><span class="spinner-sm"></span>불러오는 중...</div>'; }
@@ -14869,16 +14872,14 @@ async function hwRenderForm() {
         <div class="form-row"><div class="form-group"><label>시작 날짜 (비우면 바로 보임)</label><input type="date" value="${f.sd}" oninput="_hwForm.sd=this.value"></div><div class="form-group"><label>시작 시각</label><input type="time" value="${f.sh}" oninput="_hwForm.sh=this.value"></div></div>`}
         <div class="form-row"><div class="form-group"><label>보충 기한 (요청한 날부터)</label><select onchange="_hwForm.redo=this.value">${hwRedoOptions(f.redo)}</select></div><div class="form-group"><label>담당 조교</label><select onchange="_hwForm.owner=this.value">${hwNameOptions(f.owner, '안 정함')}</select></div></div>
         <div class="form-group"><label>참고 링크 (강의·자료 주소)</label><input maxlength="500" value="${escapeAttr(f.link)}" oninput="_hwForm.link=this.value" placeholder="https://"></div></details>
-      ${f.week ? `<button class="btn btn-primary" onclick="hwRepSave()">${f.rep ? '고친 내용 저장' : '매주 반복 저장'}</button> ${f.rep ? '<button class="btn btn-light" onclick="hwRepCancel()">고치지 않고 닫기</button> ' : ''}<span class="hw-muted">${f.rep ? '이미 등록된 과제는 바뀌지 않아요. 반별 현황에서 따로 고쳐 주세요.' : '때가 되면 저절로 등록돼요. 문자는 가지 않아요.'}</span>`
+      ${f.week ? `<button class="btn btn-primary" onclick="hwRepSave()">${f.rep ? '고친 내용 저장' : '매주 반복 저장'}</button> ${f.rep ? '<button class="btn btn-light" onclick="hwRepCancel()">고치지 않고 닫기</button> ' : ''}<span class="hw-muted">${f.rep ? '이미 등록된 과제는 바뀌지 않아요. 반별 현황에서 따로 고쳐 주세요.' : '때가 되면 저절로 등록돼요. 저장한 반복은 [반복 과제] 탭에서 관리해요. 문자는 가지 않아요.'}</span>`
         : '<button class="btn btn-primary" onclick="hwCreate()">과제 등록</button> <span class="hw-muted">등록하면 학생 화면에 바로 보여요. 문자는 가지 않아요.</span>'}</div></div>
-    <div class="section-card"><div class="section-head"><h3>매주 반복하는 과제</h3></div><div class="section-body" id="hw-reps"><p class="hw-muted">불러오는 중...</p></div></div>
     <div class="section-card"><div class="section-head"><h3>과제 종류</h3></div><div class="section-body"><div id="hw-kinds"></div>
       <button class="btn btn-light btn-sm" onclick="hwKindAdd()">+ 종류 추가</button> <button class="btn btn-primary btn-sm" onclick="hwKindSave()">종류 저장</button>
       <p class="hw-muted" style="margin-top:10px">이름을 바꾸면 이미 등록한 과제에도 새 이름으로 보여요. 종류를 지워도 등록한 과제는 남아요.</p></div></div>`;
   hwRenderKinds(_hwKinds);
   if (f.who && !f.week) hwRenderWho();
   hwLoadRecent(seq);
-  hwLoadReps(seq);
 }
 // ── 매주 반복 (homework_repeats · 등록은 DB 예약 작업 homework-repeat, supabase/homework-repeat.sql) ──
 const HW_DAYS = '일월화수목금토';
@@ -14894,25 +14895,78 @@ function hwWeekHtml(f) {
     <p class="hw-muted" style="margin:0 0 10px">과제 이름에 <b>{번호}</b>를 넣으면 등록할 때마다 1씩 커져요. 다음 번호를 01로 적으면 01, 02, 03… 으로 들어가요.</p>`;
 }
 function hwSetWeek(on) { _hwForm.week = on; if (on) _hwForm.who = null; hwRenderForm(); }
-async function hwLoadReps(seq) {
-  const r = await hwCall('repeats'), el = document.getElementById('hw-reps');
-  if (seq !== _hwSeq || !el) return;
-  if (!r.ok) { el.innerHTML = `<p class="hw-muted">${r.status === 400 ? '서버 준비 전이에요.' : '반복 과제를 불러오지 못했어요. 탭을 다시 눌러 주세요.'}</p>`; return; }
+// ── 반복 과제 탭: 반복마다 등록된 과제까지 함께 보고 지운다 ──
+async function hwLoadReps() {
+  const seq = ++_hwSeq;
+  hwLoading();
+  const [r, t] = await Promise.all([hwCall('repeats'), hwCall('repeat_tasks')]);
+  if (seq !== _hwSeq) return;
+  if (!r.ok) { document.getElementById('hw-body').innerHTML = hwFailHtml(r); return; }
   _hwReps = r.data.items;
-  el.innerHTML = _hwReps.length ? _hwReps.map(x => `<div class="hw-try"><b>${escapeHtml(x.kind)} · ${escapeHtml(x.name)}</b>${x.active ? '' : ' <span class="hw-late">멈춤</span>'}
+  _hwRepTasks = t.ok ? t.data.items : null;   // 등록된 과제를 못 읽어도 반복 목록은 보여 준다
+  _hwRepNow = Date.parse(r.data.now);
+  hwRenderReps();
+}
+const hwRepOpen = x => Date.parse(x.due) > _hwRepNow;
+function hwRepRow(x) {
+  const i = _hwRepTasks.indexOf(x), soon = x.starts && Date.parse(x.starts) > _hwRepNow;
+  return `<div class="hw-reptask"><div><b>${escapeHtml(x.name)}</b> ${hwRepOpen(x) ? '' : '<span class="hw-muted">마감됨</span>'}<div class="hw-muted">${hwTime(x.due)} 마감 · ${x.some ? `학생 ${x.some}명만` : escapeHtml(hwRepClasses(x.class_ids))}${soon ? ` · ${hwTime(x.starts)}부터 보임` : ''}<br>제출 ${x.sent}명 · 승인 ${x.ok}명${x.wait ? ` · 검수 대기 ${x.wait}명` : ''}</div></div>
+    <div class="hw-row" style="margin:0"><button class="btn btn-light btn-sm" onclick="hwRepSee(${i})">현황 보기</button><button class="btn btn-danger btn-sm" onclick="hwRepTaskDel(${i})">이 과제 지우기</button></div></div>`;
+}
+function hwRepRows(list, none) {
+  const on = list.filter(hwRepOpen), old = list.filter(x => !hwRepOpen(x)).reverse();
+  return (on.map(hwRepRow).join('') || `<p class="hw-muted">${none}</p>`) + (old.length ? `<details class="hw-more"><summary>마감된 과제 ${old.length}개 (최근 4주)</summary>${old.map(hwRepRow).join('')}</details>` : '');
+}
+function hwRenderReps() {
+  const err = '<p class="hw-late">등록된 과제를 불러오지 못했어요. 탭을 다시 눌러 주세요.</p>', T = _hwRepTasks;
+  const card = x => `<div class="section-card" data-rep="${x.id}"><div class="section-head"><h3>${escapeHtml(x.kind)} · ${escapeHtml(x.name)}${x.active ? '' : ' <span class="hw-late">멈춤</span>'}</h3></div><div class="section-body">
       <div class="hw-muted">${escapeHtml(hwRepClasses(x.class_ids))}<br>매주 ${hwDaysText(x.days)} ${x.due_time} 마감 · ${hwOpenText(x.open_days)}부터 보임${x.until ? ` · ${+x.until.slice(5, 7)}/${+x.until.slice(8)}까지` : ''}${x.name.includes('{번호}') ? ` · 다음 번호 ${String(x.next_no).padStart(x.no_width, '0')}` : ''}<br>${x.next ? `다음 등록: ${hwTime(x.next.due)} 마감 과제를 ${hwTime(x.next.open).slice(0, -6)}에` : x.active ? '더 등록할 과제가 없어요 (끝나는 날짜가 지남)' : '다시 시작하기 전까지 등록하지 않아요'}</div>
-      <div class="hw-row" style="margin:8px 0 0"><button class="btn btn-light btn-sm" onclick="hwRepEdit(${x.id})">고치기</button><button class="btn btn-light btn-sm" onclick="hwRepOp('repeat_active',${x.id})">${x.active ? '잠시 멈추기' : '다시 시작'}</button><button class="btn btn-danger btn-sm" onclick="hwRepOp('repeat_delete',${x.id})">삭제</button></div></div>`).join('')
-    + '<p class="hw-muted" style="margin-top:12px">한 주만 쉬려면 반별 현황에서 그 과제를 지우세요. 지운 날짜는 다시 등록되지 않아요.</p>'
-    : '<p class="hw-muted">아직 없어요. 위에서 [매주 반복]을 고르고 저장하면 여기에 나와요.</p>';
+      <div class="hw-row" style="margin:10px 0 14px"><button class="btn btn-light btn-sm" onclick="hwRepEdit(${x.id})">고치기</button><button class="btn btn-light btn-sm" onclick="hwRepOp('repeat_active',${x.id})">${x.active ? '잠시 멈추기' : '다시 시작'}</button><button class="btn btn-danger btn-sm" onclick="hwRepAskDel(${x.id})">반복 삭제</button></div>
+      <h4 class="hw-reph">등록된 과제</h4>${T ? hwRepRows(T.filter(t => t.repeat_id === x.id), '마감 전인 과제가 없어요.') : err}</div></div>`;
+  const rest = T ? T.filter(t => !_hwReps.some(x => x.id === t.repeat_id)) : [];
+  document.getElementById('hw-body').innerHTML = `<div class="hw-row"><button class="btn btn-primary btn-sm" onclick="hwRepNew()">+ 매주 반복 만들기</button><span class="hw-muted">한 주만 쉬려면 그 주 과제만 [이 과제 지우기]를 누르세요. 지운 날짜는 다시 등록되지 않아요.</span></div>
+    ${_hwReps.map(card).join('') || '<div class="section-card"><div class="section-body"><p class="hw-muted">매주 반복하는 과제가 아직 없어요.</p></div></div>'}
+    <div class="section-card" id="hw-rep-rest"><div class="section-head"><h3>한 번만 등록한 과제</h3></div><div class="section-body"><p class="hw-muted">직접 등록했거나, 반복을 삭제한 뒤 남은 과제예요.</p>${T ? hwRepRows(rest, '마감 전인 과제가 없어요.') : err}</div></div>`;
+}
+async function hwRepNew() {
+  if (!_hwKinds && !await hwLoadKinds()) { showToast('❌ 과제 종류를 읽지 못했어요. 다시 눌러 주세요.'); return; }
+  _hwForm = { ...hwNewForm(), week: true };
+  hwGo('add');
+}
+function hwRepSee(i) {
+  const x = _hwRepTasks[i];
+  _hwClass = String(x.class_ids[0]);
+  _hwWeek = hwMonday(hwKst(x.due).slice(0, 10));
+  hwGo('board');
+}
+async function hwRepTaskDel(i) {
+  const x = _hwRepTasks[i];
+  if (_hwBusy || !confirm(`'${x.name}' 과제를 지울까요?\n${hwTime(x.due)} 마감 · ${hwRepClasses(x.class_ids)}\n\n${x.sent ? `${x.sent}명이 낸 사진과 승인·보충 기록도 함께 지워지고, 사진은 되돌릴 수 없어요.` : '아직 낸 학생이 없어요.'}`)) return;
+  _hwBusy = true;
+  const r = await hwCall('delete', { ids: x.ids });
+  _hwBusy = false;
+  showToast(r.ok ? '🗑 과제를 지웠어요!' : '❌ ' + r.msg, 3500);
+  if (_hwTab === 'rep') hwLoadReps();
+}
+// 반복 삭제: 등록된 과제를 남길지 함께 지울지 고른다
+function hwRepAskDel(id) {
+  const x = _hwReps.find(v => v.id === id), on = (_hwRepTasks || []).filter(t => t.repeat_id === id && hwRepOpen(t)), sent = on.reduce((a, t) => a + t.sent, 0);
+  if (!on.length) { if (confirm(`'${x.name}' 반복을 삭제할까요?\n앞으로 등록되지 않아요. 이미 등록된 과제와 학생이 낸 사진은 그대로 남아요.`)) hwRepOp('repeat_delete', id); return; }
+  _hwModalFor = 'rep';
+  hwShowModal(`<h3 style="font-size:16px">'${escapeHtml(x.name)}' 반복 삭제</h3><p style="margin-top:8px">앞으로는 등록되지 않아요. 이미 학생에게 등록된 <b>마감 전 과제 ${on.length}개</b>는 어떻게 할까요?</p>
+    <div class="hw-muted">${on.map(t => `${escapeHtml(t.name)} · ${hwTime(t.due)} 마감 · 제출 ${t.sent}명`).join('<br>')}</div>
+    <div class="hw-row" style="margin:16px 0 0"><button class="btn btn-primary btn-sm" onclick="hwRepOp('repeat_delete',${id})">과제는 남기고 반복만 삭제</button><button class="btn btn-danger btn-sm" onclick="hwRepOp('repeat_delete',${id},true)">과제 ${on.length}개도 함께 삭제</button><button class="btn btn-light btn-sm" onclick="hwCloseModal()">취소</button></div>
+    <p class="hw-muted" style="margin-top:10px">함께 삭제하면 ${sent ? `<b class="hw-late">학생이 낸 사진과 기록 ${sent}건도 지워지고 되돌릴 수 없어요.</b> ` : ''}마감된 과제는 어느 쪽을 골라도 남아요.</p>`);
 }
 function hwRepClasses(ids) { return ids ? classes.filter(c => ids.includes(c.id)).map(c => c.name).join(', ') || '남은 반이 없어요' : '전체 반'; }
-function hwRepEdit(id) {
+async function hwRepEdit(id) {
+  if (!_hwKinds && !await hwLoadKinds()) { showToast('❌ 과제 종류를 읽지 못했어요. 다시 눌러 주세요.'); return; }
   const x = _hwReps.find(v => v.id === id);
   _hwForm = { ...hwNewForm(), week: true, rep: id, off: x.class_ids ? classes.filter(c => !x.class_ids.includes(c.id)).map(c => c.id) : [], kind: x.kind_id, name: x.name, how: x.how, h: x.due_time, days: x.days, open: x.open_days, until: x.until || '', no: String(x.next_no).padStart(x.no_width, '0'), redo: x.redo_days ?? '', owner: x.owner, link: x.link, more: !!(x.owner || x.link || x.redo_days !== null) };
-  hwRenderForm();
+  hwGo('add');
   document.getElementById('hw-tabs').scrollIntoView({ block: 'center' });
 }
-function hwRepCancel() { _hwForm = null; hwRenderForm(); }
+function hwRepCancel() { _hwForm = null; hwGo('rep'); }
 async function hwRepSave() {
   if (_hwBusy) return;
   const f = _hwForm, ids = classes.filter(c => !f.off.includes(c.id)).map(c => c.id), kind = _hwKinds.find(k => k.id === f.kind);
@@ -14928,18 +14982,18 @@ async function hwRepSave() {
   showToast(r.ok ? `✅ 저장했어요! ${r.data.n ? `반별 과제 ${r.data.n}개를 바로 등록했어요.` : '때가 되면 등록돼요.'}` : '❌ ' + r.msg, 4500);
   if (!saved) return;
   _hwForm = null;
-  if (_hwTab === 'add') hwRenderForm();
+  if (_hwTab === 'add') hwGo('rep');
 }
-async function hwRepOp(op, id) {
+async function hwRepOp(op, id, tasks) {
   if (_hwBusy) return;
   const x = _hwReps.find(v => v.id === id);
-  if (op === 'repeat_delete' && !confirm(`'${x.name}' 반복을 삭제할까요?\n이미 등록된 과제와 학생이 낸 사진은 그대로 남아요.`)) return;
   _hwBusy = true;
-  const r = await hwCall(op, { id, active: !x.active });
+  const r = await hwCall(op, { id, active: !x.active, ...(tasks ? { tasks: true } : {}) });
   _hwBusy = false;
-  showToast(!r.ok ? '❌ ' + r.msg : op === 'repeat_delete' ? '🗑 반복을 삭제했어요!' : x.active ? '✅ 멈췄어요. 이미 등록된 과제는 그대로예요.' : `✅ 다시 시작했어요!${r.data.n ? ` 반별 과제 ${r.data.n}개를 등록했어요.` : ''}`, 4000);
-  if (r.ok && op === 'repeat_delete' && _hwForm && _hwForm.rep === id) { _hwForm = null; if (_hwTab === 'add') hwRenderForm(); return; }
-  hwLoadReps(_hwSeq);
+  showToast(!r.ok ? '❌ ' + r.msg : op === 'repeat_delete' ? `🗑 반복을 삭제했어요!${r.data.n ? ` 반별 과제 ${r.data.n}개도 지웠어요.` : ''}` : x.active ? '✅ 멈췄어요. 이미 등록된 과제는 그대로예요.' : `✅ 다시 시작했어요!${r.data.n ? ` 반별 과제 ${r.data.n}개를 등록했어요.` : ''}`, 4000);
+  hwCloseModal();
+  if (r.ok && op === 'repeat_delete' && _hwForm && _hwForm.rep === id) _hwForm = null;
+  if (_hwTab === 'rep') hwLoadReps();
 }
 async function hwLoadRecent(seq) {
   const r = await hwCall('recent'), el = document.getElementById('hw-recent');
