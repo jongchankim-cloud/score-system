@@ -807,6 +807,33 @@
       .hm-week tbody th { text-align: left; }
       .hm-week tbody td:nth-child(2) { font-weight: 700; }
       .hm-week p { white-space: normal; }
+      .rp-say { background: var(--navy); color: var(--white); border-radius: 14px; padding: 15px 17px; margin: 12px 0 16px; }
+      .rp-say b { display: block; font-size: 13.5px; color: var(--accent); margin-bottom: 4px; }
+      .rp-say p { font-size: 15.5px; line-height: 1.7; white-space: pre-line; overflow-wrap: anywhere; }
+      .rp-two { display: grid; grid-template-columns: 1fr 1fr; background: var(--white); border: 1px solid var(--border); border-radius: 14px; margin-top: 12px; color: var(--navy); }
+      .rp-two > div { padding: 12px 14px; min-width: 0; }
+      .rp-two > div:nth-child(odd) { border-right: 1px solid var(--border); }
+      .rp-two > div:nth-child(n + 3) { border-top: 1px solid var(--border); }
+      .rp-two span, .rp-two small { display: block; font-size: 13px; color: var(--gray); }
+      .rp-two b { font-size: 25px; line-height: 1.35; }
+      .rp-two b i { font-style: normal; font-size: 14px; font-weight: 500; }
+      .rp-two .up { color: #17703c; font-weight: 700; }
+      .rp-two .dn { color: #a92c20; font-weight: 700; }
+      .rp-ch { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; text-align: center; font-size: 13px; color: var(--gray); }
+      .rp-col { position: relative; height: 124px; border-bottom: 1.5px solid #b8bfcc; }
+      .rp-col i { position: absolute; left: 18%; right: 18%; bottom: 0; background: #a9bbd8; border-radius: 5px 5px 0 0; }
+      .now .rp-col i { background: var(--accent-ink); }
+      .rp-col u { position: absolute; left: 4%; right: 4%; border-top: 2.5px solid #b98a2f; }
+      .rp-col b { position: absolute; left: 0; right: 0; color: var(--navy); font-size: 14px; }
+      .rp-key::before { content: ""; display: inline-block; width: 18px; border-top: 2.5px solid #b98a2f; margin-right: 6px; vertical-align: middle; }
+      .rp-it { display: grid; grid-template-columns: minmax(50px, auto) 1fr 54px 90px; gap: 8px; align-items: center; padding: 7px 0; }
+      .rp-it > div { height: 10px; background: #e6e9ef; border-radius: 5px; overflow: hidden; }
+      .rp-it > div i { display: block; height: 100%; background: var(--accent-ink); }
+      .rp-it.bad > div i { background: #a92c20; }
+      .rp-it b { text-align: right; }
+      .rp-hw { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+      .rp-hw:first-of-type { border-top: none; }
+      .rp-sel { width: 100%; min-height: 46px; padding: 8px 12px; border: 1.5px solid var(--border); border-radius: 10px; background: var(--white); color: var(--navy); font: 700 16px "Noto Sans KR", sans-serif; }
       .hm-bar { height: 10px; border-radius: 999px; background: #e6e9ef; overflow: hidden; margin: 5px 0 9px; }
       .hm-bar div { height: 100%; border-radius: 999px; background: #1b7a43; }
     </style>
@@ -816,6 +843,7 @@
       <h1>김종찬 <span>영어 연구소</span></h1>
       <div class="tab-nav" id="tab-nav">
         <button class="tab-btn active" data-tab="scores" onclick="switchTab('scores')">점수 확인</button>
+        <button class="tab-btn" data-tab="report" onclick="switchTab('report')" style="display: none">주간 리포트</button>
         <button class="tab-btn" data-tab="homework" onclick="switchTab('homework')" style="display: none">오늘의 미션</button>
         <button class="tab-btn" data-tab="retest" onclick="switchTab('retest')" style="display: none">재시험</button>
         <button class="tab-btn" data-tab="vocab" onclick="switchTab('vocab')">단어 공부</button>
@@ -937,6 +965,7 @@
       </div>
 
       <!-- 오늘의 미션 탭 (과제, 2026-12-26): 과제 목록 → 사진 제출 → 검수 결과. 내용은 hmRender가 그린다 -->
+      <div id="report-section" style="display: none"><div id="rp-body"></div></div>
       <div id="homework-section" style="display: none">
         <div id="hm-body"></div>
       </div>
@@ -3718,6 +3747,11 @@
         _hmMsg = null;
         _hmWeekOpen = false;
         _hmPhotos = {};
+        _rpTabOn = false;
+        _rpWeek = "";
+        document.getElementById("report-section").style.display = "none";
+        document.getElementById("rp-body").innerHTML = "";
+        rpSync();
         document.getElementById("homework-section").style.display = "none";
         document.getElementById("hm-body").innerHTML = "";
         hmSyncTab();
@@ -3739,6 +3773,7 @@
       }
       function hmApply(data) {
         _hmData = data;
+        rpSync();
         if (_hmOpen && !data.tasks.some((t) => t.id === _hmOpen)) {
           _hmOpen = 0;
           hmClearPicks();
@@ -3774,6 +3809,103 @@
         hmRender();
         hmFetch();
       }
+      // ── 주간 리포트 (2026-12-26) ──
+      // 선생님이 반별로 공개한 주만 과제 응답(reports)에 들어온다. 과제는 그 응답, 시험·출석·반 평균은 성적 화면과 같은 자료(loginData)로 계산한다.
+      let _rpTabOn = false, _rpWeek = "";
+      const rpList = () => (currentStudent && _hmData && _hmData.reports) || [];
+      function rpSeen(put) {
+        const key = "rpSeen:" + (currentStudent && currentStudent.id);
+        try {
+          if (put) localStorage.setItem(key, put);
+          return localStorage.getItem(key) || "";
+        } catch (e) {
+          return put || "";
+        }
+      }
+      function rpSync() {
+        const list = rpList(), btn = document.querySelector('#tab-nav .tab-btn[data-tab="report"]');
+        btn.style.display = list.length ? "" : "none";
+        if (_rpTabOn && list.length) {
+          rpSeen(list[0].week);
+          rpRender();
+        }
+        btn.classList.toggle("rt-dot", !!list.length && rpSeen() < list[0].week);
+        if (_rpTabOn && !list.length) switchTab("scores");
+      }
+      function rpShowTab(on) {
+        if (!currentStudent) return;
+        _rpTabOn = on;
+        document.getElementById("report-section").style.display = on ? "block" : "none";
+        if (!on) return;
+        document.getElementById("result-section").style.display = "none";
+        rpSync();
+        hmFetch();
+      }
+      const rpAdd = (day, n) => new Date(Date.parse(day + "T00:00:00Z") + n * 86400000).toISOString().slice(0, 10);
+      const rpMd = (day) => `${+day.slice(5, 7)}월 ${+day.slice(8)}일`;
+      const rpNum = (v) => String(Math.round(v * 100) / 100);
+      // 시험 날짜('1.9')는 연도가 없다. 보고 있는 주와 가장 가까운 해로 읽는다. ★ admin.html rpTestDay와 같은 규칙
+      function rpTestDay(md, week) {
+        const m = String(md || "").match(/^\s*(\d{1,2})\s*\.\s*(\d{1,2})\s*$/);
+        if (!m) return "";
+        const y = +week.slice(0, 4), t0 = Date.parse(week + "T00:00:00Z");
+        const t = [y - 1, y, y + 1].map((v) => Date.UTC(v, m[1] - 1, +m[2])).sort((a, b) => Math.abs(a - t0) - Math.abs(b - t0))[0];
+        return new Date(t).toISOString().slice(0, 10);
+      }
+      // 반 평균. ★ loadScore의 평균 계산과 같은 규칙(같은 비교 그룹 전체, 항목 기준이 안 되면 total_score)
+      function rpAvg(weekId) {
+        const w = currentWeeks.find((x) => x.id === weekId), ids = new Set((w && w.group_id && loginData.groupWeekMap && loginData.groupWeekMap[w.group_id]) || [weekId]);
+        const rows = (loginData.rankScores || []).filter((x) => ids.has(x.week_id)), mine = allScores.find((x) => x.week_id === weekId);
+        const byItem = [mine, ...rows].filter(Boolean).every((r) => itemsForWeek(weekId).every((it) => itemVal(r, it.key) !== undefined));
+        const v = rows.map((r) => (byItem ? computeTotal(r, weekId) : (r.total_score ?? null))).filter((x) => x !== null);
+        return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
+      }
+      function rpPick(week) {
+        _rpWeek = week;
+        rpRender();
+      }
+      function rpRender() {
+        const list = rpList(), r = list.find((x) => x.week === _rpWeek) || list[0];
+        const week = r.week, end = rpAdd(week, 6);
+        const all = currentWeeks.map((w) => {
+          const day = rpTestDay(w.test_date || w.label, week), row = allScores.find((s) => s.week_id === w.id) || null;
+          return { id: w.id, label: w.label || w.test_date, day, row, total: computeTotal(row, w.id), max: totalMaxForWeek(w.id) };
+        }).filter((t) => t.day && t.day <= end).sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : a.id - b.id));
+        const cur = all.filter((t) => t.day >= week), last = cur[cur.length - 1], prev = cur.length ? all[all.length - 2] : null;
+        const seen = cur.filter((t) => t.row), came = seen.filter((t) => !isAbsentWeek(t.row)).length;
+        let diff = "";
+        if (last && last.total !== null && prev && prev.total !== null && prev.max === last.max) {
+          const d = last.total - prev.total;
+          diff = d ? `<small class="${d > 0 ? "up" : "dn"}">지난 시험보다 ${d > 0 ? "+" : "−"}${rpNum(Math.abs(d))}점</small>` : "<small>지난 시험과 같음</small>";
+        }
+        const hw = r.tasks.length ? hmWeekStat(r.tasks) : null, big = (s) => (s === "–" ? "–" : `${s.split("%")[0]}<i>%</i>`), sub = (s) => (s === "–" ? "" : (s.match(/\((.*)\)/) || [])[1] + "개");
+        const cell = (name, val, note) => `<div><span>${name}</span><b>${val}</b>${note}</div>`;
+        const avg = last ? rpAvg(last.id) : null;
+        // 최근 4번의 시험. 만점이 달라도 높이를 견줄 수 있게 만점 대비로 그린다
+        const chart = cur.length ? all.slice(-4) : [];
+        const bar = (t) => {
+          const g = rpAvg(t.id), h = (v) => (t.max ? Math.min(100, (v / t.max) * 100) * 0.8 : 0), top = Math.max(t.total === null ? 0 : h(t.total), g === null ? 0 : h(g));
+          return `<div class="${t === last ? "now" : ""}"><div class="rp-col">${t.total === null ? `<b style="bottom:4px;color:var(--gray)">${t.row && isAbsentWeek(t.row) ? "결석" : "–"}</b>` : `<i style="height:${h(t.total)}%"></i><b style="bottom:calc(${top}% + 3px)">${rpNum(t.total)}</b>`}${g === null ? "" : `<u style="bottom:${h(g)}%"></u>`}</div>${escapeHtml(t.label)}</div>`;
+        };
+        const items = (t) => itemsForWeek(t.id).map((it) => {
+          const v = itemVal(t.row, it.key), none = v === null || v === undefined || v === "", below = isBelowCut(v, it.cut), passed = below && t.row.retest_pass?.[it.key] === true, cut = it.cut !== null && it.cut !== undefined && it.cut !== "";
+          return `<div class="rp-it${below && !passed ? " bad" : ""}"><span>${escapeHtml(it.label) || "-"}</span><div><i style="width:${none || !it.max ? 0 : Math.min(100, (v / it.max) * 100)}%"></i></div><b>${none ? "-" : rpNum(+v)}/${it.max ?? ""}</b><span>${none || !cut ? "" : `<span class="hm-pill ${below && !passed ? "miss" : "ok"}">${passed ? "재시험 통과" : below ? "미달" : "통과"}</span>`}</span></div>`;
+        }).join("");
+        document.getElementById("rp-body").innerHTML = `
+          ${list.length > 1 ? `<select class="rp-sel" aria-label="리포트 주" onchange="rpPick(this.value)">${list.map((x) => `<option value="${x.week}" ${x === r ? "selected" : ""}>${rpMd(x.week)} ~ ${rpMd(rpAdd(x.week, 6))}</option>`).join("")}</select>` : `<h2 class="hm-h" style="font-size:19px;margin-top:4px">${rpMd(week)} ~ ${rpMd(end)}</h2>`}
+          ${r.msg.trim() ? `<div class="rp-say"><b>선생님 피드백</b><p>${escapeHtml(r.msg)}</p></div>` : ""}
+          <div class="rp-two">
+            ${cell("주간 테스트", !last || last.total === null ? "–" : `${rpNum(last.total)}<i>/${last.max}점</i>`, !last ? "<small>이번 주 시험 없음</small>" : last.total === null ? `<small>${last.row && isAbsentWeek(last.row) ? "결석으로 보지 않음" : "점수가 아직 없어요"}</small>` : diff)}
+            ${cell("과제 완료율", hw ? big(hw[0]) : "–", `<small>${hw ? sub(hw[0]) : "이번 주 과제 없음"}</small>`)}
+            ${cell("수업 출석", !seen.length ? "–" : seen.length > 1 ? `${came}<i>/${seen.length}회</i>` : came ? "출석" : "결석", seen.some((t) => t.row.clinic_attend === true) ? "<small>클리닉 출석</small>" : "")}
+            ${cell("기한 내 제출률", hw ? big(hw[1]) : "–", hw ? `<small>지각 ${hw[3]} · 미제출 ${hw[2]}</small>` : "")}
+          </div>
+          ${chart.some((t) => t.total !== null) ? `<h3 class="hm-h">최근 주간 테스트</h3><div class="hm-box"><div class="rp-ch">${chart.map(bar).join("")}</div>${avg === null ? "" : `<p class="hm-sub rp-key" style="margin-top:8px">반 평균 (이번 시험 ${avg.toFixed(1)}점)</p>`}</div>` : ""}
+          ${cur.filter((t) => t.total !== null).map((t) => `<h3 class="hm-h">시험 영역별 결과${cur.length > 1 ? ` · ${escapeHtml(t.label)}` : ""}</h3><div class="hm-box">${items(t)}</div>`).join("")}
+          ${r.tasks.length ? `<h3 class="hm-h">과제 ${r.tasks.length}개</h3><div class="hm-box">${r.tasks.map((t) => `<div class="rp-hw"><span>${escapeHtml(t.name)}</span><span style="white-space:nowrap">${hmPill(t)}</span></div>`).join("")}</div>` : ""}
+          <p class="hm-sub" style="margin:4px 4px 20px">월요일부터 일요일까지의 기록이에요. 과제를 더 내거나 점수가 고쳐지면 숫자가 바뀔 수 있어요.</p>`;
+      }
+
       // 시각 표시는 기기 시간대와 상관없이 한국 시간으로
       function hmTime(iso) {
         const d = new Date(Date.parse(iso) + 9 * 3600000);
@@ -4051,9 +4183,10 @@
 
         // 점수 확인 ↔ 재시험(온라인 클리닉)은 같은 페이지 안에서 바꾼다
         // 오늘의 미션(과제)도 같은 방식 — rtShowTab(false)가 성적 화면을 켠 뒤 hmShowTab(true)가 다시 숨긴다
-        if (tabName === "scores" || tabName === "retest" || tabName === "homework") {
+        if (tabName === "scores" || tabName === "retest" || tabName === "homework" || tabName === "report") {
           rtShowTab(tabName === "retest");
           hmShowTab(tabName === "homework");
+          rpShowTab(tabName === "report");
         }
 
         if (tabName === "vocab" || tabName === "passage" || tabName === "grammar" || tabName === "leveltest") {
