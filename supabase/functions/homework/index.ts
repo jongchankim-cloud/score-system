@@ -3,13 +3,14 @@
 // 학생 화면(index.html '오늘의 미션')은 /api/homework(vercel.json rewrite)로만 부른다. parent-login 세션 쿠키로 그 학생 것만 다룬다.
 // 관리자 화면(admin.html '과제' 탭)은 함수 주소로 직접 POST { password, op, ... }.
 //
-//  학생   GET                         → { now, tasks:[…] }
+//  학생   GET                         → { now, tasks:[…], reports:[{ week, msg, tasks }] } reports = 선생님이 공개한 주만
 //  학생   POST upload { task_id, n }   → { files:[{ path, url }] } 사진 올릴 주소(그 주소로 JPEG를 PUT)
 //  학생   POST submit { task_id, photos:[path] } → 상태 전체 · photos { sub_id } → { urls } (10분짜리)
 //         검수 전에 고치기: upload · submit에 sub_id(검수 대기 중인 제출)를 함께 보내면 그 제출의 사진을 photos로 통째로 바꾼다
 //         (남길 사진 경로 + 새로 올린 경로, 뺀 사진은 보관함에서도 지움, 낸 시각은 고친 시각으로)
 //  관리자 queue · left · board · recent · photos · judge · undo · onsite · create · update · delete · usage · cleanup
 //         repeats · repeat_save · repeat_active · repeat_delete (매주 반복 — supabase/homework-repeat.sql. 등록은 DB 함수 homework_repeat_run이 한다)
+//         report · report_save · report_open (주간 리포트: 학생별 피드백 · 반별 공개 — supabase/weekly-report.sql)
 //         repeat_tasks (반복 과제 탭: 등록된 과제를 반복별로 보기 — homework_tasks.repeat_id, supabase/homework-repeat-link.sql)
 //
 // 상태와 지각은 저장하지 않고 여기서 서버 시각·마감으로 계산한다(stateOf · isLate).
@@ -183,6 +184,24 @@ function isMine(task: any, student: any): boolean {
   if (Array.isArray(task.student_ids) && !task.student_ids.includes(student.id)) return false;
   return !student.created_at || ms(task.due) >= ms(student.created_at);
 }
+// ── 주간 리포트 ── 한 주는 월~일(한국 시간), week = 그 주 월요일 'YYYY-MM-DD'
+const REPORT_WEEKS = 12;                 // 학생 화면에 보이는 지난 리포트
+const weekMs = (week: string) => Date.parse(week + "T00:00:00+09:00");
+function toWeek(v: unknown): string {
+  const s = String(v ?? ""), t = /^\d{4}-\d{2}-\d{2}$/.test(s) ? Date.parse(s + "T00:00:00Z") : NaN;
+  if (isNaN(t) || new Date(t).toISOString().slice(0, 10) !== s || new Date(t).getUTCDay() !== 1) throw new Fail(400, "bad_week", "주를 다시 골라 주세요.");
+  return s;
+}
+// 공개한 주와 그 피드백. 리포트를 못 읽어도 과제 화면은 나와야 해서 실패는 빈 목록으로
+async function openReports(st: any, now: number): Promise<{ week: string; msg: string }[]> {
+  try {
+    const opens = await getRows(`weekly_report_opens?class_id=eq.${st.class_id}&week=gte.${iso(now - REPORT_WEEKS * 7 * DAY_MS).slice(0, 10)}&select=week&order=week.desc`);
+    const weeks = opens.map((o) => String(o.week)).filter((w) => !st.created_at || weekMs(w) + 7 * DAY_MS > ms(st.created_at));
+    if (!weeks.length) return [];
+    const msgs = await getRows(`weekly_reports?student_id=eq.${st.id}&week=in.(${weeks.join(",")})&select=week,msg`);
+    return weeks.map((week) => ({ week, msg: String(msgs.find((m) => m.week === week)?.msg || "") }));
+  } catch (e) { console.log("리포트 읽기 실패:", String(e)); return []; }
+}
 const started = (task: any, now: number) => !task.starts || ms(task.starts) <= now;
 // 보충 기한: 보충을 요청한 날(한국 시간)부터 redo_days일 뒤 밤 12시 직전. 지나도 낼 수는 있고 표시만 한다
 function redoDue(task: any, s: any): string | null {
@@ -237,16 +256,25 @@ async function activeStudent(sid: number): Promise<any> {
 async function studentState(sid: number) {
   const now = Date.now();
   const st = await activeStudent(sid);
-  if (!st.class_id) return { now: iso(now), tasks: [] };
+  if (!st.class_id) return { now: iso(now), tasks: [], reports: [] };
+  const reports = await openReports(st, now), back = now - BACK_DAYS * DAY_MS;
   const [all, names] = await Promise.all([
-    getRows(`homework_tasks?class_id=eq.${st.class_id}&due=gte.${qv(iso(now - BACK_DAYS * DAY_MS))}&select=${TASK_COLS}&order=due.asc,id.asc`), kindNames(),
+    getRows(`homework_tasks?class_id=eq.${st.class_id}&due=gte.${qv(iso(Math.min(back, ...reports.map((x) => weekMs(x.week)))))}&select=${TASK_COLS}&order=due.asc,id.asc`), kindNames(),
   ]);
   const tasks = all.filter((t) => isMine(t, st) && started(t, now));
   const subs = tasks.length ? await getRows(`homework_submissions?student_id=eq.${sid}&task_id=in.(${tasks.map((t) => t.id).join(",")})&select=${SUB_COLS}`) : [];
   const g = groupTries(subs);
   return {
     now: iso(now),
-    tasks: tasks.map((t) => {
+    // 리포트의 과제는 그 주 마감인 것. 지금 상태로 계산한다(뒤늦게 승인되면 리포트 숫자도 바뀐다)
+    reports: reports.map((x) => ({
+      ...x,
+      tasks: tasks.filter((t) => ms(t.due) >= weekMs(x.week) && ms(t.due) < weekMs(x.week) + 7 * DAY_MS).map((t) => {
+        const tries = g.get(`${sid}:${t.id}`) || [];
+        return { name: t.name, state: stateOf(t, tries, now), late: isLate(t, tries), tries: tries.map((s) => ({ result: s.result })) };
+      }),
+    })),
+    tasks: tasks.filter((t) => ms(t.due) >= back).map((t) => {
       const tries = g.get(`${sid}:${t.id}`) || [];
       return { id: t.id, kind: kindOf(t, names), name: t.name, how: t.how, link: t.link, due: t.due, state: stateOf(t, tries, now), late: isLate(t, tries), tries: views(t, tries, false) };
     }),
@@ -442,7 +470,41 @@ async function repeatOp(b: any, now: number) {
   }
   throw new Fail(400, "unknown_op", "요청이 잘못됐어요.");
 }
+async function reportOp(b: any, now: number) {
+  const week = toWeek(b.week);
+  if (b.op === "report") {
+    const [msgs, opens] = await Promise.all([
+      getAll(`weekly_reports?week=eq.${week}&select=student_id,msg,updated_at&order=id.asc`),
+      getRows(`weekly_report_opens?class_id=eq.${toId(b.class_id)}&week=eq.${week}&select=opened_at`),
+    ]);
+    return { now: iso(now), opened_at: opens[0]?.opened_at || null, msgs: Object.fromEntries(msgs.map((m) => [m.student_id, { msg: m.msg, ver: m.updated_at }])) };
+  }
+  if (b.op === "report_save") {
+    // ver = 화면이 마지막으로 본 updated_at(처음 쓰는 글이면 없음). 그사이 다른 조교가 고쳤으면 덮어쓰지 않고 409
+    const sid = toId(b.student_id), msg = text(b.msg, 400);
+    let row: any = null;
+    if (b.ver) row = (await patchRows(`weekly_reports?student_id=eq.${sid}&week=eq.${week}&updated_at=eq.${qv(String(b.ver))}`, { msg }))[0];
+    else {
+      const r = await insertRow("weekly_reports", { student_id: sid, week, msg });
+      if (r.status >= 400 && r.status !== 409) throw new Fail(502, "save_failed", "저장하지 못했어요. 잠시 후 다시 해 주세요.");
+      row = r.row;
+    }
+    if (!row) throw new Fail(409, "changed", "다른 곳에서 먼저 고친 피드백이에요.");
+    return { ver: row.updated_at };
+  }
+  if (b.op === "report_open") {
+    const cid = toId(b.class_id);
+    if (b.on === true && weekMs(week) > now) throw new Fail(400, "future", "아직 시작하지 않은 주는 공개할 수 없어요.");
+    const r = b.on === true
+      ? await rest("weekly_report_opens?on_conflict=class_id,week", { method: "POST", headers: { Prefer: "resolution=ignore-duplicates,return=minimal" }, body: JSON.stringify({ class_id: cid, week }) })
+      : await rest(`weekly_report_opens?class_id=eq.${cid}&week=eq.${week}`, { method: "DELETE" });
+    if (r.status >= 400) throw new Fail(502, "save_failed", "바꾸지 못했어요. 잠시 후 다시 해 주세요.");
+    return { ok: true };
+  }
+  throw new Fail(400, "unknown_op", "요청이 잘못됐어요.");
+}
 async function adminOp(b: any) {
+  if (String(b.op).startsWith("report")) return await reportOp(b, Date.now());
   if (String(b.op).startsWith("repeat")) return await repeatOp(b, Date.now());
   const now = Date.now();
   if (b.op === "queue") {

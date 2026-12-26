@@ -695,6 +695,15 @@
   .hw-more { border:1px solid var(--border); border-radius:10px; padding:12px 14px; margin:12px 0 16px; }
   .hw-more summary { cursor:pointer; font-size:13.5px; font-weight:600; color:var(--navy); }
   .hw-form p.hw-muted { margin:6px 0; }
+  .rp-work { display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:14px; align-items:start; }
+  .rp-row { display:grid; grid-template-columns:minmax(64px,1.2fr) .8fr 1fr 1.3fr 1fr; gap:6px; align-items:center; width:100%; text-align:left; border:none; border-bottom:1px solid var(--border); background:var(--white); color:var(--navy); padding:10px 14px; min-height:54px; font-size:13.5px; font-family:'Noto Sans KR',sans-serif; }
+  .rp-row small { display:block; font-size:12.5px; color:#6b6b6b; }
+  .rp-row.head { min-height:0; color:#6b6b6b; font-size:12.5px; }
+  button.rp-row { cursor:pointer; } button.rp-row:hover { background:#faf8f4; } button.rp-row.active { background:#dbe7f7; }
+  .rp-row .up { color:#17703c; font-weight:700; } .rp-row .dn { color:var(--red); font-weight:700; }
+  .rp-ed textarea { width:100%; min-height:150px; resize:vertical; font-size:15px; line-height:1.65; }
+  @media (max-width:1000px) { .rp-work { grid-template-columns:minmax(0,1fr); } }
+  @media (max-width:600px) { .rp-row { grid-template-columns:60px 40px 54px minmax(0,1fr) 62px; padding:10px 8px; } }
   .hw-kind { display:flex; gap:8px; margin-bottom:8px; align-items:center; }
   .hw-kind input { flex:1; max-width:320px; }
   @media (max-width:1080px) { .hw-rev { grid-template-columns:minmax(0,1fr) 270px; } .hw-q { grid-column:1/-1; flex-direction:row; } }
@@ -14537,7 +14546,7 @@ async function hwLoadKinds() {
 }
 function hwTabs() {
   const n = _hwQ ? ` ${_hwQ.items.length}` : '';
-  document.getElementById('hw-tabs').innerHTML = [['review', '검수하기' + n], ['board', '반별 현황'], ['add', '과제 등록 · 종류'], ['rep', '반복 과제'], ['remind', '알림'], ['store', '사진 정리']]
+  document.getElementById('hw-tabs').innerHTML = [['review', '검수하기' + n], ['board', '반별 현황'], ['add', '과제 등록 · 종류'], ['rep', '반복 과제'], ['remind', '알림'], ['report', '주간 리포트'], ['store', '사진 정리']]
     .map(([k, l]) => `<button class="${_hwTab === k ? 'active' : ''}" onclick="hwGo('${k}')">${l}</button>`).join('');
 }
 function hwGo(tab) {
@@ -14548,6 +14557,7 @@ function hwGo(tab) {
   if (tab === 'add') return hwRenderForm();
   if (tab === 'rep') return hwLoadReps();
   if (tab === 'remind') return hwLoadRemind();
+  if (tab === 'report') return rpLoad();
   return hwLoadStore();
 }
 function hwLoading() { document.getElementById('hw-body').innerHTML = '<div class="mini-loading"><span class="spinner-sm"></span>불러오는 중...</div>'; }
@@ -15151,6 +15161,240 @@ async function hwRemindSave() {
   if (!r.ok) { showToast('❌ 저장하지 못했어요. 다시 눌러 주세요.', 4000); return; }
   showToast(f.on ? '✅ 저장됐어요!' : '✅ 알림을 껐어요.');
   if (_hwTab === 'remind') hwLoadRemind();
+}
+
+// ── 주간 리포트 (3단계, 2026-12-26) — 표: supabase/weekly-report.sql ──
+// 숫자(출석·과제·시험)는 지금 기록에서 계산하고, 선생님은 학생별 피드백만 쓴다. 반별로 '공개'해야 학부모 화면(index.html rp…)에 보인다. 문자는 보내지 않는다.
+// 피드백은 멈추면 저절로 저장된다. 다른 조교가 먼저 고친 글은 덮어쓰지 않고 물어본다(함수 report_save의 ver).
+const RP_KEY = 'weeklyReport.v1', RP_MAX = 400;
+const RP_DEFAULT_PHRASES = [
+  { label: '단어 꾸준', text: '단어 암기를 꾸준히 해 오고 있습니다.' },
+  { label: '과제 성실', text: '과제를 꼼꼼하게 해 왔습니다.' },
+  { label: '오답 근거', text: '오답 근거를 적는 습관이 더 필요합니다.' },
+  { label: '단어 부족', text: '단어 암기 시간을 조금 더 확보해 주세요.' },
+  { label: '다음 주 집중', text: '다음 주에는 이 부분을 집중적으로 보겠습니다.' }
+];
+let _rp = null, _rpCur = 0, _rpPhrases = null, _rpPhOpen = false;
+const _rpText = {};   // '주:학생' → { msg, ver, saved, busy, err, timer } — 주·반을 옮겨도 저장 안 된 글이 남아 있게 전역에 둔다
+// 시험 날짜('1.9')는 연도가 없다. 보고 있는 주와 가장 가까운 해로 읽는다. ★ index.html rpTestDay와 같은 규칙
+function rpTestDay(md, week) {
+  const m = String(md || '').match(/^\s*(\d{1,2})\s*\.\s*(\d{1,2})\s*$/);
+  if (!m) return '';
+  const y = +week.slice(0, 4), t0 = Date.parse(week + 'T00:00:00Z');
+  const t = [y - 1, y, y + 1].map(v => Date.UTC(v, m[1] - 1, +m[2])).sort((a, b) => Math.abs(a - t0) - Math.abs(b - t0))[0];
+  return new Date(t).toISOString().slice(0, 10);
+}
+async function rpLoad() {
+  if (!_hwClass || !classes.some(c => String(c.id) === _hwClass)) _hwClass = classes.length ? String(classes[0].id) : '';
+  if (!_hwWeek) _hwWeek = hwMonday(hwKst(Date.now()).slice(0, 10));
+  const el = document.getElementById('hw-body');
+  if (!_hwClass) { el.innerHTML = '<p class="hw-muted">반 관리에서 반을 먼저 만들어 주세요.</p>'; return; }
+  const seq = ++_hwSeq, week = _hwWeek, cid = _hwClass, end = hwAddDays(week, 6);
+  hwLoading();
+  const [rep, board, wk, ph] = await Promise.all([
+    hwCall('report', { class_id: +cid, week }),
+    hwCall('board', { class_id: +cid, from: week + 'T00:00:00+09:00', to: hwAddDays(week, 7) + 'T00:00:00+09:00' }),
+    apiReqRetry(`weeks?class_id=eq.${cid}&select=id,label,test_date,item_config`),
+    _rpPhrases ? null : apiReqRetry(`app_settings?key=eq.${RP_KEY}&select=value`)
+  ]);
+  // 이번 주 시험(이틀 수업 반은 여러 개일 수 있다)과 그 직전 시험
+  const tests = ((wk.ok && wk.data) || []).map(w => ({ ...w, day: rpTestDay(w.test_date || w.label, week) })).filter(w => w.day && w.day <= end).sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : a.id - b.id);
+  const cur = tests.filter(w => w.day >= week), prev = cur.length ? tests[tests.length - 2] : null;
+  const ids = [...new Set([...cur, prev].filter(Boolean).map(w => w.id))];
+  const sc = ids.length ? await apiReqRetry(`scores?week_id=in.(${ids.join(',')})&select=*`) : { ok: true, data: [] };
+  if (seq !== _hwSeq || _hwTab !== 'report') return;
+  const bad = [rep, board].find(r => !r.ok);
+  if (bad) { el.innerHTML = hwFailHtml(bad); return; }
+  if (!wk.ok || !sc.ok) { el.innerHTML = hwFailHtml({ status: 0, msg: '점수를 읽지 못했어요. 다시 불러와 주세요.' }); return; }
+  if (ph && ph.ok) {
+    const v = ph.data && ph.data[0] && ph.data[0].value && ph.data[0].value.phrases;
+    _rpPhrases = Array.isArray(v) ? v.map(x => ({ label: String(x.label), text: String(x.text) })) : RP_DEFAULT_PHRASES.map(x => ({ ...x }));
+  }
+  board.data.students.forEach(s => {
+    const k = `${week}:${s.id}`, m = rep.data.msgs[s.id], t = _rpText[k];
+    if (!t || (t.msg === t.saved && !t.busy)) _rpText[k] = { msg: m ? m.msg : '', saved: m ? m.msg : '', ver: m ? m.ver : null };
+  });
+  _rp = { week, cid, cls: (classes.find(c => String(c.id) === cid) || {}).name || '', opened: rep.data.opened_at, board: board.data, cur, prev, scores: sc.data };
+  if (!board.data.students.some(s => s.id === _rpCur)) _rpCur = board.data.students.length ? board.data.students[0].id : 0;
+  rpRender();
+}
+function rpMove(n) { _hwWeek = n ? hwAddDays(_hwWeek, n * 7) : hwMonday(hwKst(Date.now()).slice(0, 10)); rpLoad(); }
+// 한 시험의 결과: 결석 여부 · 총점(입력된 항목 합, 하나도 없으면 null) · 만점 · 커트 미달(재시험 통과는 뺌)
+function rpTest(w, sid) {
+  const sc = w && _rp.scores.find(x => x.week_id === w.id && x.student_id === sid);
+  if (!sc) return null;
+  const its = siWeekItems(w, sc), got = its.filter(it => it.value !== null);
+  return { absent: sc.attendance === false, total: got.length ? +got.reduce((a, it) => a + it.value, 0).toFixed(2) : null, max: its.reduce((a, it) => a + (it.max || 0), 0), bad: its.filter(it => it.below && !it.passed).map(it => it.label), re: its.some(it => it.passed), cut: got.some(it => !siBlank(it.cut)) };
+}
+function rpStat(sid) {
+  const cells = _rp.board.tasks.map(t => _rp.board.cells[`${sid}:${t.id}`]).filter(c => c.state !== 'na'), n = s => cells.filter(c => c.state === s).length;
+  const tests = _rp.cur.map(w => rpTest(w, sid)), last = tests[tests.length - 1] || null, prev = rpTest(_rp.prev, sid);
+  return { all: cells.length, ok: n('ok'), miss: n('miss'), fix: n('fix'), wait: n('wait'), none: n('none'), late: cells.filter(c => c.late).length,
+    rec: tests.some(Boolean), absent: tests.some(t => t && t.absent), last, prev,
+    diff: last && prev && last.total !== null && prev.total !== null && last.max === prev.max ? +(last.total - prev.total).toFixed(2) : null };
+}
+// 숫자만 보고 정해진 문장을 이어 붙인다(AI 아님). 선생님이 고쳐 쓰는 초안
+function rpDraft(sid) {
+  const x = rpStat(sid), a = [];
+  if (x.all) {
+    if (x.ok === x.all) a.push(`과제 ${x.all}개를 모두 ${x.late ? `마쳤지만 ${x.late}개는 늦게 냈습니다` : '제때 마쳤습니다'}.`);
+    else a.push(`과제 ${x.all}개 중 ${x.ok}개를 마쳤습니다.` + (x.miss || x.fix ? ` ${[x.miss && `미제출 ${x.miss}개`, x.fix && `보충할 과제 ${x.fix}개`].filter(Boolean).join('와 ')}가 남아 있습니다.` : ''));
+  }
+  if (x.last && x.last.total !== null) {
+    if (x.diff) a.push(`주간 테스트는 지난 시험보다 ${siNum(Math.abs(x.diff))}점 ${x.diff > 0 ? '올랐습니다' : '내려갔습니다'}.`);
+    if (x.last.bad.length) a.push(`${x.last.bad.join(', ')} 영역은 커트에 못 미쳐 다시 확인하겠습니다.`);
+    else if (x.last.cut) a.push(x.last.re ? '커트에 못 미친 영역은 재시험으로 통과했습니다.' : '응시한 영역은 모두 커트를 넘었습니다.');
+  } else if (x.absent) a.push('결석으로 주간 테스트를 보지 못했습니다.');
+  return a.join(' ');
+}
+const rpT = sid => _rpText[`${_rp.week}:${sid}`];
+function rpStateHtml(t) {
+  if (t.err) return '<span class="hw-pill hw-st-miss">저장 못함</span>';
+  if (t.busy || t.msg !== t.saved) return '<span class="hw-pill hw-st-wait">저장 중</span>';
+  return t.msg.trim() ? '<span class="hw-pill hw-st-ok">작성</span>' : '<span class="hw-pill hw-st-none">비어 있음</span>';
+}
+function rpPaint() {   // 글을 쓰는 동안에는 칸을 다시 그리지 않고 상태 글자만 바꾼다(커서·누르던 버튼이 사라지지 않게)
+  if (!_rp || _hwTab !== 'report' || !document.getElementById('rp-msg')) return;
+  _rp.board.students.forEach(s => { const e = document.getElementById('rp-st-' + s.id); if (e) e.innerHTML = rpStateHtml(rpT(s.id)); });
+  document.getElementById('rp-cnt').textContent = `${_rp.board.students.filter(s => rpT(s.id).msg.trim()).length}/${_rp.board.students.length}`;
+  const t = rpT(_rpCur);
+  document.getElementById('rp-save').innerHTML = t.err ? `<span class="hw-late">${escapeHtml(t.err)}</span> <button class="btn btn-light btn-sm" onclick="rpSave('${_rp.week}',${_rpCur})">다시 저장</button>` : t.busy || t.msg !== t.saved ? '저장 중...' : t.msg.trim() ? '저장됐어요' : '';
+  document.getElementById('rp-len').textContent = `${t.msg.length}/${RP_MAX}자`;
+}
+function rpInput(v) {
+  const t = rpT(_rpCur), week = _rp.week, sid = _rpCur;
+  t.msg = v; t.err = '';
+  clearTimeout(t.timer);
+  t.timer = setTimeout(() => rpSave(week, sid), 1000);
+  rpPaint();
+}
+async function rpSave(week, sid) {
+  const t = _rpText[`${week}:${sid}`];
+  clearTimeout(t.timer);
+  if (t.busy) { await t.busy; if (!t.err && t.msg !== t.saved) await rpSave(week, sid); return !t.err; }
+  if (t.msg.trim() === t.saved.trim() && !t.err) { t.saved = t.msg; rpPaint(); return true; }
+  const msg = t.msg;
+  t.err = '';
+  t.busy = (async () => {
+    let r = await hwCall('report_save', { student_id: sid, week, msg, ver: t.ver });
+    if (r.status === 409 && r.data && r.data.error === 'changed') {
+      const cur = await hwCall('report', { class_id: +(_rp && _rp.cid) || 1, week }), m = cur.ok ? cur.data.msgs[sid] : null;
+      if (!m) t.err = '저장하지 못했어요.';
+      else if (m.msg === msg.trim()) { t.saved = msg; t.ver = m.ver; }
+      else if (confirm(`다른 곳에서 먼저 고친 피드백이에요.\n\n지금 저장된 글:\n${m.msg || '(빈 글)'}\n\n내가 쓴 글로 바꿀까요? 취소하면 저장된 글을 불러와요.`)) {
+        r = await hwCall('report_save', { student_id: sid, week, msg, ver: m.ver });
+        if (r.ok) { t.saved = msg; t.ver = r.data.ver; } else t.err = '저장하지 못했어요.';
+      } else {
+        t.msg = t.saved = m.msg; t.ver = m.ver;
+        const box = document.getElementById('rp-msg');
+        if (box && _rp.week === week && _rpCur === sid) box.value = t.msg;
+      }
+    } else if (r.ok) { t.saved = msg; t.ver = r.data.ver; }
+    else t.err = '저장하지 못했어요.';
+  })();
+  rpPaint();
+  await t.busy;
+  t.busy = null;
+  if (!t.err && t.msg !== t.saved) return rpSave(week, sid);   // 저장하는 사이에 더 쓴 글
+  rpPaint();
+  return !t.err;
+}
+window.addEventListener('beforeunload', e => {
+  if (Object.values(_rpText).some(t => t.err || t.busy || t.msg !== t.saved)) { e.preventDefault(); e.returnValue = ''; }
+});
+function rpAdd(text) {
+  const box = document.getElementById('rp-msg');
+  if (!text) { showToast('아직 문장을 만들 기록이 없어요.'); return; }
+  if (box.value.includes(text)) { showToast('이미 들어 있는 문장이에요.'); return; }
+  const v = (box.value.trim() ? box.value.trimEnd() + ' ' : '') + text;
+  if (v.length > RP_MAX) { showToast(`${RP_MAX}자를 넘어 넣지 못했어요.`); return; }
+  box.value = v;
+  rpInput(v);
+}
+function rpPick(sid, focus) {
+  rpSave(_rp.week, _rpCur);
+  _rpCur = sid;
+  rpRender();
+  if (focus) document.getElementById('rp-msg').focus();
+  if (window.innerWidth <= 1000) document.querySelector('.rp-ed').scrollIntoView({ block: 'center' });
+}
+function rpNext() { const l = _rp.board.students; rpPick(l[(l.findIndex(s => s.id === _rpCur) + 1) % l.length].id, true); }
+function rpRender() {
+  const { week, board: b, cur, opened } = _rp, md = d => `${+d.slice(5, 7)}/${+d.slice(8)}`, started = Date.parse(week + 'T00:00:00+09:00') <= Date.now();
+  const head = `<div class="hw-row"><select aria-label="반" onchange="_hwClass=this.value;rpLoad()">${classes.map(c => `<option value="${c.id}" ${String(c.id) === _hwClass ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}</select>
+    <button class="btn btn-light btn-sm" onclick="rpMove(-1)">◀ 지난주</button><b>${md(week)}(월) ~ ${md(hwAddDays(week, 6))}(일)</b><button class="btn btn-light btn-sm" onclick="rpMove(1)">다음 주 ▶</button><button class="btn btn-light btn-sm" onclick="rpMove(0)">이번 주</button></div>`;
+  const el = document.getElementById('hw-body');
+  if (!b.students.length) { el.innerHTML = head + '<p class="hw-muted">이 반에 재원생이 없어요.</p>'; return; }
+  const open = opened ? `<span class="hw-pill hw-st-ok">공개됨 · ${hwTime(opened)}</span><button class="btn btn-light btn-sm" onclick="rpOpen(false)">공개 취소</button>`
+    : started ? `<span class="hw-pill hw-st-none">공개 전</span><button class="btn hw-ok btn-sm" onclick="rpOpen(true)">${escapeHtml(_rp.cls)} 공개하기</button>` : '<span class="hw-muted">아직 시작하지 않은 주라 공개할 수 없어요.</span>';
+  const rows = b.students.map(s => {
+    const x = rpStat(s.id), pct = x.all ? Math.round(x.ok / x.all * 100) : null, t = x.last;
+    return `<button class="rp-row ${s.id === _rpCur ? 'active' : ''}" onclick="rpPick(${s.id})"><b>${escapeHtml(s.name)}</b><span${x.absent ? ' class="dn"' : ''}>${!x.rec ? '–' : x.absent ? '결석' : '출석'}</span>
+      <span>${pct === null ? '–' : `${pct}%<small>${x.ok}/${x.all}${x.wait ? ` · 대기 ${x.wait}` : ''}</small>`}</span>
+      <span>${!t || t.total === null ? '–' : `${siNum(t.total)}점${x.diff === null ? '' : `<small class="${x.diff > 0 ? 'up' : x.diff < 0 ? 'dn' : ''}">${x.diff ? `${x.diff > 0 ? '+' : '−'}${siNum(Math.abs(x.diff))}` : '같음'}</small>`}`}</span><span id="rp-st-${s.id}"></span></button>`;
+  }).join('');
+  const st = b.students.find(s => s.id === _rpCur);
+  el.innerHTML = head + `<div class="hw-row">${open}<span class="hw-muted">${cur.length ? `시험 ${cur.map(w => escapeHtml(w.label || w.test_date)).join(', ')}` : '이 주에 시험 주차가 없어요'} · 과제 ${b.tasks.length}개</span></div>
+    <div class="rp-work"><div class="section-card" style="margin:0"><div class="rp-row head"><span>학생</span><span>출석</span><span>과제</span><span>시험 (지난 시험)</span><span>피드백 <span id="rp-cnt"></span></span></div>${rows}</div>
+    <div class="section-card rp-ed" style="margin:0"><div class="section-body"><b style="font-size:16px">${escapeHtml(st.name)} 피드백</b><p class="hw-muted" style="margin:2px 0 8px">학부모와 학생에게 그대로 보여요. ${opened ? '공개한 주라 저장하면 바로 바뀌어요.' : ''}</p>
+      <textarea id="rp-msg" class="hw-in" maxlength="${RP_MAX}" aria-label="${attrEsc(st.name)} 피드백" placeholder="이번 주에 잘한 점과 다음 주에 볼 점을 적어 주세요." oninput="rpInput(this.value)" onchange="rpSave('${week}',${st.id})"></textarea>
+      <div class="hw-row" style="justify-content:space-between;margin:4px 0 8px"><span id="rp-save" class="hw-muted" role="status"></span><span id="rp-len" class="hw-muted"></span></div>
+      <div class="hw-row"><button class="btn btn-light btn-sm" onclick="rpAdd(rpDraft(${st.id}))">숫자로 초안 넣기</button><button class="btn btn-primary btn-sm" onclick="rpNext()">다음 학생</button></div>
+      <b style="font-size:13px">자주 쓰는 문장</b><div class="hw-chips" id="rp-chips"></div></div></div></div>
+    <div id="rp-ph"></div>
+    <p class="hw-muted" style="margin-top:12px">한 주는 월요일부터 일요일까지예요. 출석·과제·시험은 점수 입력과 과제 검수에서 저절로 채워지고, 공개한 뒤에 바뀐 기록도 학부모 화면에 반영돼요. 피드백이 빈 학생은 숫자만 보여요. 문자는 가지 않아요.</p>`;
+  document.getElementById('rp-msg').value = rpT(st.id).msg;
+  rpRenderPhrases();
+  rpPaint();
+}
+async function rpOpen(on) {
+  if (_hwBusy) return;
+  const { week, cid, cls, board: b, cur } = _rp;
+  if (!on && !confirm(`${cls} 리포트 공개를 취소할까요?\n학부모 화면에서 이 주 리포트가 사라져요. 쓴 피드백은 그대로 남아요.`)) return;
+  _hwBusy = true;
+  try {
+    if (on) {
+      const saved = await Promise.all(b.students.map(s => rpSave(week, s.id)));
+      if (saved.includes(false)) { showToast('❌ 저장 못한 피드백이 있어요. 저장한 뒤 공개해 주세요.', 4000); return; }
+      const xs = b.students.map(s => ({ n: s.name, x: rpStat(s.id), msg: rpT(s.id).msg.trim() })), none = xs.filter(v => !v.msg).map(v => v.n);
+      const sum = k => xs.reduce((a, v) => a + v.x[k], 0), noScore = cur.length ? xs.filter(v => (!v.x.last || v.x.last.total === null) && !v.x.absent).map(v => v.n) : [];
+      const warn = [none.length && `· 피드백이 빈 학생 ${none.length}명: ${none.join(', ')} (숫자만 보여요)`, sum('wait') && `· 아직 검수하지 않은 과제 ${sum('wait')}건 (완료로 세지 않아요)`, sum('none') && `· 아직 마감 전인 과제 ${sum('none')}건`, !cur.length && '· 이 주에 시험 주차가 없어요 (시험·출석 칸이 비어요)', noScore.length && `· 시험 점수가 없는 학생 ${noScore.length}명: ${noScore.join(', ')}`].filter(Boolean);
+      if (!confirm(`${cls} ${b.students.length}명의 학부모와 학생에게 이 주 리포트를 공개할까요?\n문자는 가지 않아요.${warn.length ? `\n\n확인해 주세요\n${warn.join('\n')}` : ''}`)) return;
+    }
+    const r = await hwCall('report_open', { class_id: +cid, week, on });
+    if (!r.ok) { showToast(`❌ ${r.msg}`, 4000); return; }
+    showToast(on ? '✅ 공개했어요!' : '✅ 공개를 취소했어요.');
+  } finally { _hwBusy = false; }
+  if (_hwTab === 'report') rpLoad();
+}
+// 자주 쓰는 문장: 누르면 피드백에 들어간다. 추가·수정·삭제는 아래 접이식 칸
+function rpRenderPhrases() {
+  const box = document.getElementById('rp-ph');
+  if (!_rpPhrases) { box.innerHTML = '<p class="hw-muted">자주 쓰는 문장을 읽지 못했어요. 탭을 다시 열어 주세요.</p>'; return; }
+  document.getElementById('rp-chips').innerHTML = _rpPhrases.map((p, i) => `<button class="btn btn-light btn-sm" title="${attrEsc(p.text)}" onclick="rpAdd(_rpPhrases[${i}].text)">${escapeHtml(p.label)}</button>`).join('') || '<span class="hw-muted">아래에서 문장을 추가해 주세요.</span>';
+  rpRenderPhEdit(_rpPhrases);
+}
+function rpRenderPhEdit(list) {
+  document.getElementById('rp-ph').innerHTML = `<details class="hw-more" ${_rpPhOpen ? 'open' : ''} ontoggle="_rpPhOpen=this.open"><summary>자주 쓰는 문장 고치기</summary><div style="margin-top:10px">${list.map((p, i) => `<div class="hw-kind"><input class="hw-in rp-ph-l" style="width:120px" maxlength="12" aria-label="버튼 이름" placeholder="버튼 이름" value="${attrEsc(p.label)}"><input class="hw-in rp-ph-t" style="flex:1;min-width:0" maxlength="150" aria-label="들어갈 문장" placeholder="들어갈 문장" value="${attrEsc(p.text)}"><button class="btn btn-light btn-sm" onclick="rpPhDel(${i})">삭제</button></div>`).join('')}
+    <div class="hw-row"><button class="btn btn-light btn-sm" onclick="rpPhAdd()">+ 문장 추가</button><button class="btn btn-primary btn-sm" onclick="rpPhSave()">문장 저장</button></div><p class="hw-muted">[문장 저장]을 눌러야 바뀌어요. 이미 쓴 피드백은 바뀌지 않아요.</p></div></details>`;
+}
+function rpPhRead() {
+  const t = [...document.querySelectorAll('.rp-ph-t')];
+  return [...document.querySelectorAll('.rp-ph-l')].map((e, i) => ({ label: e.value.trim(), text: t[i].value.trim() }));
+}
+function rpPhAdd() { rpRenderPhEdit([...rpPhRead(), { label: '', text: '' }]); [...document.querySelectorAll('.rp-ph-l')].pop().focus(); }
+function rpPhDel(i) { rpRenderPhEdit(rpPhRead().filter((_, j) => j !== i)); }
+async function rpPhSave() {
+  if (_hwBusy) return;
+  const list = rpPhRead().filter(p => p.label || p.text);
+  if (list.some(p => !p.label || !p.text)) { showToast('버튼 이름과 문장을 모두 적어 주세요.'); return; }
+  _hwBusy = true;
+  const r = await apiReqRetry('app_settings?on_conflict=key', 'POST', { key: RP_KEY, value: { phrases: list }, updated_at: new Date().toISOString() }, 'resolution=merge-duplicates,return=minimal');
+  _hwBusy = false;
+  if (!r.ok) { showToast('❌ 문장을 저장하지 못했어요. 다시 눌러 주세요.', 4000); return; }
+  _rpPhrases = list;
+  showToast('✅ 저장됐어요!');
+  if (_hwTab === 'report' && document.getElementById('rp-ph')) rpRenderPhrases();
 }
 
 // ── 사진 정리 ──
