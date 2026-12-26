@@ -1,0 +1,440 @@
+// homework / index.ts  (2026-12-26 작성 — 아직 배포 전)
+// 과제 관리: 과제 등록 → 학생 사진 제출 → 조교 검수(승인·보충) → 재제출. 계획: docs/homework-plan.md · 표: supabase/homework.sql
+// 학생 화면(index.html '오늘의 미션')은 /api/homework(vercel.json rewrite)로만 부른다. parent-login 세션 쿠키로 그 학생 것만 다룬다.
+// 관리자 화면(admin.html '과제' 탭)은 함수 주소로 직접 POST { password, op, ... }.
+//
+//  학생   GET                         → { now, tasks:[…] }
+//  학생   POST upload { task_id, n }   → { files:[{ path, url }] } 사진 올릴 주소(그 주소로 JPEG를 PUT)
+//  학생   POST submit { task_id, photos:[path] } → 상태 전체 · photos { sub_id } → { urls } (10분짜리)
+//  관리자 queue · board · photos · judge · undo · onsite · create · update · delete · usage · cleanup
+//
+// 상태와 지각은 저장하지 않고 여기서 서버 시각·마감으로 계산한다(stateOf · isLate).
+// 사진은 한 번 올리면 덮어쓸 수 없고(x-upsert 안 씀), 제출할 때 실제로 올라온 파일인지 확인한다.
+// 문자는 보내지 않는다. 과제%(scores.homework_rate)도 여기서 건드리지 않는다(관리자 화면이 확인 뒤 빈 칸에만 넣는다).
+// 환경변수(프로젝트 공용): SB_URL, SB_SERVICE_ROLE, SESSION_SECRET, ADMIN_PASSWORD
+// 배포: JWT 확인 끔(--no-verify-jwt)
+
+const SUPABASE_URL = Deno.env.get("SB_URL")!;
+const SERVICE_ROLE = Deno.env.get("SB_SERVICE_ROLE")!;
+const SESSION_SECRET = Deno.env.get("SESSION_SECRET")!;
+const ADMIN_PASSWORD = Deno.env.get("ADMIN_PASSWORD") ?? "";
+
+const COOKIE_NAME = "parent_session";
+const SETTINGS_KEY = "homework.v1";
+const BUCKET = "homework-photos";
+const LIMIT_BYTES = 1024 * 1024 * 1024;  // 무료 플랜 1GB (보관함 전체 합)
+const LINK_SEC = 600;
+const MAX_PHOTOS = 20;                   // 한 번에 낼 수 있는 장수
+const MAX_FILES = 80;                    // 학생 × 과제에 쌓일 수 있는 파일 수(제출 안 한 것 포함)
+const DAY_MS = 86400 * 1000;
+const BACK_DAYS = 28;                    // 학생 화면에 보이는 지난 과제
+
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Headers": "authorization, content-type, apikey",
+};
+function json(obj: unknown, status = 200): Response {
+  return new Response(JSON.stringify(obj), { status, headers: { ...CORS, "Content-Type": "application/json" } });
+}
+class Fail extends Error {
+  status: number; code: string; msg: string;
+  constructor(status: number, code: string, msg: string) { super(code); this.status = status; this.code = code; this.msg = msg; }
+}
+const iso = (ms: number) => new Date(ms).toISOString();
+const qv = encodeURIComponent;
+function toId(v: unknown): number { const n = Number(v); if (!Number.isInteger(n) || n <= 0) throw new Fail(400, "bad_id", "요청이 잘못됐어요."); return n; }
+function text(v: unknown, max: number, must = ""): string {
+  const s = String(v ?? "").trim();
+  if (must && !s) throw new Fail(400, "missing", must);
+  return s.slice(0, max);
+}
+
+// ── PostgREST (service_role) ── ★ clinic-book rest와 같은 함수
+async function rest(path: string, init: RequestInit = {}): Promise<{ status: number; data: any }> {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+    ...init,
+    headers: {
+      apikey: SERVICE_ROLE,
+      Authorization: `Bearer ${SERVICE_ROLE}`,
+      "Content-Type": "application/json",
+      ...(init.headers || {}),
+    },
+  });
+  const text = await res.text();
+  let data: any = null;
+  try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+  if (res.status >= 400) console.log("rest 실패 |", init.method || "GET", path.split("?")[0], "| 상태:", res.status, "| 응답:", String(text).slice(0, 300));
+  return { status: res.status, data };
+}
+async function getRows(path: string): Promise<any[]> {
+  const r = await rest(path);
+  if (r.status >= 400 || !Array.isArray(r.data)) throw new Fail(502, "read_failed", "잠시 후 다시 해 주세요.");
+  return r.data;
+}
+// 조건부 PATCH — 조건이 맞아 바뀐 행만 돌려준다. [] = 그사이 다른 요청이 먼저 바꿈
+async function patchRows(path: string, body: unknown): Promise<any[]> {
+  const r = await rest(path, { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify(body) });
+  if (r.status >= 400 || !Array.isArray(r.data)) throw new Fail(502, "save_failed", "저장하지 못했어요. 잠시 후 다시 해 주세요.");
+  return r.data;
+}
+async function insertRow(table: string, body: unknown, prefer = "return=representation"): Promise<{ status: number; row: any }> {
+  const r = await rest(table, { method: "POST", headers: { Prefer: prefer }, body: JSON.stringify(body) });
+  return { status: r.status, row: r.status < 400 && Array.isArray(r.data) ? r.data[0] || null : null };
+}
+
+// ── 관리자 비밀번호 ── ★ admin-api safeEqual과 같은 함수
+function safeEqual(a: string, b: string): boolean {
+  const e = new TextEncoder();
+  const ba = e.encode(a);
+  const bb = e.encode(b);
+  if (ba.length !== bb.length) return false;
+  let diff = 0;
+  for (let i = 0; i < ba.length; i++) diff |= ba[i] ^ bb[i];
+  return diff === 0;
+}
+
+// ── 세션 쿠키 ── ★ clinic-book sessionStudentId와 같은 규칙 — 한쪽을 바꾸면 함께 (parent-login 형식: base64url(payload).base64url(HMAC-SHA256))
+const enc = new TextEncoder();
+function b64urlDecode(s: string): Uint8Array {
+  const bin = atob(s.replace(/-/g, "+").replace(/_/g, "/"));
+  return Uint8Array.from(bin, (c) => c.charCodeAt(0));
+}
+let keyPromise: Promise<CryptoKey> | null = null;
+function hmacKey(): Promise<CryptoKey> {
+  keyPromise ||= crypto.subtle.importKey("raw", enc.encode(SESSION_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
+  return keyPromise;
+}
+function readCookie(req: Request): string | null {
+  for (const part of (req.headers.get("cookie") || "").split(";")) {
+    const [k, ...v] = part.trim().split("=");
+    if (k === COOKIE_NAME) return v.join("=") || null;
+  }
+  return null;
+}
+async function sessionStudentId(req: Request): Promise<number | null> {
+  const token = readCookie(req);
+  if (!token) return null;
+  const [body, sig] = token.split(".");
+  if (!body || !sig) return null;
+  let sigBytes: Uint8Array;
+  try { sigBytes = b64urlDecode(sig); } catch { return null; }
+  // (as BufferSource: 타입 표기만 — 새 TypeScript의 Uint8Array 제네릭 경고. 동작은 clinic-book과 같다)
+  if (!(await crypto.subtle.verify("HMAC", await hmacKey(), sigBytes as BufferSource, enc.encode(body)))) return null;
+  try {
+    const c = JSON.parse(new TextDecoder().decode(b64urlDecode(body)));
+    if (!c.sid || !c.exp || c.exp * 1000 < Date.now()) return null;
+    return Number(c.sid);
+  } catch { return null; }
+}
+
+// ── 보관함 ──
+async function storage(sub: string, method: string, body: unknown): Promise<any> {
+  const res = await fetch(`${SUPABASE_URL}/storage/v1/${sub}`, {
+    method, headers: { apikey: SERVICE_ROLE, Authorization: `Bearer ${SERVICE_ROLE}`, "Content-Type": "application/json" }, body: JSON.stringify(body),
+  });
+  const t = await res.text();
+  let data: any = null;
+  try { data = t ? JSON.parse(t) : null; } catch { data = null; }
+  if (res.status >= 400) {
+    console.log("storage 실패 |", method, sub.split("/").slice(0, 3).join("/"), "| 상태:", res.status, "| 응답:", t.slice(0, 200));
+    throw new Fail(502, "storage_error", "사진 보관함에 문제가 있어요. 선생님께 알려 주세요.");
+  }
+  return data;
+}
+async function filesOf(taskId: number): Promise<string[]> {
+  const out: string[] = [];
+  for (let offset = 0; ; offset += 1000) {
+    const rows = await storage(`object/list/${BUCKET}`, "POST", { prefix: String(taskId), limit: 1000, offset, sortBy: { column: "name", order: "asc" } });
+    for (const f of rows || []) if (f && f.id) out.push(`${taskId}/${f.name}`);
+    if (!rows || rows.length < 1000) return out;
+  }
+}
+async function removeFiles(taskId: number): Promise<number> {
+  const paths = await filesOf(taskId);
+  for (let i = 0; i < paths.length; i += 200) await storage(`object/${BUCKET}`, "DELETE", { prefixes: paths.slice(i, i + 200) });
+  return paths.length;
+}
+// 제출한 사진들의 읽기 주소. 파일이 없으면 null
+async function photoUrls(sub: any): Promise<(string | null)[]> {
+  const paths = Array.isArray(sub.photos) ? sub.photos : [];
+  if (!paths.length || sub.photos_deleted_at) return [];
+  const rows = await storage(`object/sign/${BUCKET}`, "POST", { expiresIn: LINK_SEC, paths });
+  return (rows || []).map((r: any) => { const u = r?.signedURL || r?.signedUrl; return u ? `${SUPABASE_URL}/storage/v1${u}` : null; });
+}
+
+// ── 과제 상태 ──
+const TASK_COLS = "id,batch,class_id,kind_id,kind,name,how,due,created_at";
+const SUB_COLS = "id,task_id,student_id,try_no,submitted_at,photos,photos_deleted_at,onsite,result,msg,checked_by,checked_at";
+const ms = (v: unknown) => Date.parse(String(v));
+function stateOf(task: any, tries: any[], now: number): string {
+  const last = tries[tries.length - 1];
+  if (last) return last.result || "wait";
+  return ms(task.due) < now ? "miss" : "none";
+}
+// 처음 낸 때로 판단한다(보충을 마감 뒤에 낸 것은 지각이 아니다). 현장 확인은 지각으로 치지 않는다
+function isLate(task: any, tries: any[]): boolean { return !!tries[0] && !tries[0].onsite && ms(tries[0].submitted_at) > ms(task.due); }
+// 등록되기 전에 마감된 과제는 그 학생 것이 아니다
+function isMine(task: any, student: any): boolean { return !student.created_at || ms(task.due) >= ms(student.created_at); }
+function tryView(s: any, admin: boolean) {
+  const v: any = { id: s.id, at: s.submitted_at, result: s.result, msg: s.msg, n: Array.isArray(s.photos) ? s.photos.length : 0, deleted: !!s.photos_deleted_at, onsite: s.onsite };
+  if (admin) { v.by = s.checked_by; v.checked_at = s.checked_at; }
+  return v;
+}
+function groupTries(subs: any[]): Map<string, any[]> {
+  const m = new Map<string, any[]>();
+  for (const s of [...subs].sort((a, b) => a.try_no - b.try_no)) {
+    const k = `${s.student_id}:${s.task_id}`;
+    if (!m.has(k)) m.set(k, []);
+    m.get(k)!.push(s);
+  }
+  return m;
+}
+async function kindNames(): Promise<Map<string, string>> {
+  const rows = await getRows(`app_settings?key=eq.${SETTINGS_KEY}&select=value`);
+  const kinds = Array.isArray(rows[0]?.value?.kinds) ? rows[0].value.kinds : [];
+  return new Map(kinds.map((k: any) => [String(k.id), String(k.name)]));
+}
+const kindOf = (t: any, names: Map<string, string>) => names.get(t.kind_id) || t.kind;
+// PostgREST는 한 번에 1000줄까지만 준다
+async function getAll(path: string): Promise<any[]> {
+  const out: any[] = [];
+  for (let offset = 0; ; offset += 1000) {
+    const rows = await getRows(`${path}&limit=1000&offset=${offset}`);
+    out.push(...rows);
+    if (rows.length < 1000) return out;
+  }
+}
+
+// ── 학생 ──
+async function activeStudent(sid: number): Promise<any> {
+  const rows = await getRows(`students?id=eq.${sid}&is_active=eq.true&select=id,name,class_id,created_at`);
+  if (!rows[0]) throw new Fail(401, "session_expired", "다시 로그인해 주세요.");
+  return rows[0];
+}
+async function studentState(sid: number) {
+  const now = Date.now();
+  const st = await activeStudent(sid);
+  if (!st.class_id) return { now: iso(now), tasks: [] };
+  const [all, names] = await Promise.all([
+    getRows(`homework_tasks?class_id=eq.${st.class_id}&due=gte.${qv(iso(now - BACK_DAYS * DAY_MS))}&select=${TASK_COLS}&order=due.asc,id.asc`), kindNames(),
+  ]);
+  const tasks = all.filter((t) => isMine(t, st));
+  const subs = tasks.length ? await getRows(`homework_submissions?student_id=eq.${sid}&task_id=in.(${tasks.map((t) => t.id).join(",")})&select=${SUB_COLS}`) : [];
+  const g = groupTries(subs);
+  return {
+    now: iso(now),
+    tasks: tasks.map((t) => {
+      const tries = g.get(`${sid}:${t.id}`) || [];
+      return { id: t.id, kind: kindOf(t, names), name: t.name, how: t.how, due: t.due, state: stateOf(t, tries, now), late: isLate(t, tries), tries: tries.map((s) => tryView(s, false)) };
+    }),
+  };
+}
+// 이 학생이 지금 낼 수 있는 과제인지 확인하고 지난 시도를 준다
+async function openTask(sid: number, taskId: number): Promise<{ task: any; tries: any[] }> {
+  const st = await activeStudent(sid);
+  const [task] = await getRows(`homework_tasks?id=eq.${taskId}&select=${TASK_COLS}`);
+  if (!task || task.class_id !== st.class_id || !isMine(task, st)) throw new Fail(404, "no_task", "없어진 과제예요. 새로고침해 주세요.");
+  const tries = await getRows(`homework_submissions?student_id=eq.${sid}&task_id=eq.${taskId}&select=${SUB_COLS}&order=try_no.asc`);
+  const last = tries[tries.length - 1];
+  if (last && last.result !== "fix") throw new Fail(409, "already", last.result === "ok" ? "이미 승인된 과제예요." : "이미 냈어요. 선생님이 확인하고 있어요.");
+  return { task, tries };
+}
+async function studentOp(sid: number, b: any) {
+  if (b.op === "upload") {
+    const taskId = toId(b.task_id), n = Number(b.n);
+    if (!Number.isInteger(n) || n < 1 || n > MAX_PHOTOS) throw new Fail(400, "bad_count", `사진은 한 번에 ${MAX_PHOTOS}장까지 낼 수 있어요.`);
+    await openTask(sid, taskId);
+    const mine = (await filesOf(taskId)).filter((p) => p.startsWith(`${taskId}/${sid}-`));
+    if (mine.length + n > MAX_FILES) throw new Fail(409, "too_many", "이 과제에 올린 사진이 너무 많아요. 선생님께 알려 주세요.");
+    const files = await Promise.all(Array.from({ length: n }, async () => {
+      const path = `${taskId}/${sid}-${crypto.randomUUID()}.jpg`;
+      const r = await storage(`object/upload/sign/${BUCKET}/${path}`, "POST", {});
+      if (!r?.url) throw new Fail(502, "storage_error", "사진을 올릴 수 없어요. 잠시 후 다시 해 주세요.");
+      return { path, url: `${SUPABASE_URL}/storage/v1${r.url}` };
+    }));
+    return { files };
+  }
+  if (b.op === "submit") {
+    const taskId = toId(b.task_id);
+    const photos: string[] = Array.isArray(b.photos) ? b.photos.map(String) : [];
+    if (!photos.length || photos.length > MAX_PHOTOS || new Set(photos).size !== photos.length || photos.some((p) => !p.startsWith(`${taskId}/${sid}-`))) throw new Fail(400, "bad_photos", "사진을 다시 골라 주세요.");
+    const { tries } = await openTask(sid, taskId);
+    const have = new Set(await filesOf(taskId));
+    const used = new Set(tries.flatMap((t) => t.photos || []));
+    if (photos.some((p) => !have.has(p) || used.has(p))) throw new Fail(409, "missing_photo", "올라오지 않은 사진이 있어요. 다시 제출해 주세요.");
+    const r = await insertRow("homework_submissions", { task_id: taskId, student_id: sid, try_no: (tries[tries.length - 1]?.try_no || 0) + 1, photos });
+    if (r.status === 409) throw new Fail(409, "already", "이미 냈어요. 새로고침해 주세요.");
+    if (!r.row) throw new Fail(502, "save_failed", "제출하지 못했어요. 잠시 후 다시 해 주세요.");
+    return await studentState(sid);
+  }
+  if (b.op === "photos") {
+    const [sub] = await getRows(`homework_submissions?id=eq.${toId(b.sub_id)}&student_id=eq.${sid}&select=${SUB_COLS}`);
+    if (!sub) throw new Fail(404, "no_sub", "제출한 사진을 찾지 못했어요.");
+    return { urls: await photoUrls(sub) };
+  }
+  throw new Fail(400, "unknown_op", "요청이 잘못됐어요.");
+}
+
+// ── 관리자 ──
+async function usageRows(): Promise<any[]> {
+  const r = await rest("rpc/report_storage_usage", { method: "POST", body: "{}" });   // supabase/report-storage-cleanup.sql
+  if (r.status >= 400 || !Array.isArray(r.data)) throw new Fail(502, "read_failed", "보관함 용량을 읽지 못했어요.");
+  return r.data;
+}
+const sumBytes = (rows: any[]) => rows.reduce((a, r) => a + (Number(r.bytes) || 0), 0);
+async function taskFields(b: any) {
+  const due = String(b.due || "");
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(due) || isNaN(ms(`${due}:00+09:00`))) throw new Fail(400, "bad_due", "마감 날짜와 시각을 확인해 주세요.");
+  return {
+    kind_id: text(b.kind_id, 40, "과제 종류를 골라 주세요."), kind: text(b.kind, 40, "과제 종류를 골라 주세요."),
+    name: text(b.name, 120, "과제 이름을 적어 주세요."), how: text(b.how, 1000), due: iso(ms(`${due}:00+09:00`)),
+  };
+}
+// all이면 여러 반에 함께 등록한 과제 전부
+async function taskGroup(b: any): Promise<any[]> {
+  const [t] = await getRows(`homework_tasks?id=eq.${toId(b.id)}&select=${TASK_COLS}`);
+  if (!t) throw new Fail(404, "no_task", "이미 지워진 과제예요.");
+  return b.all === true ? await getRows(`homework_tasks?batch=eq.${t.batch}&select=${TASK_COLS}`) : [t];
+}
+async function adminOp(b: any) {
+  const now = Date.now();
+  if (b.op === "queue") {
+    const [subs, usage, names] = await Promise.all([
+      getAll(`homework_submissions?result=is.null&select=${SUB_COLS},homework_tasks(${TASK_COLS},classes(name)),students(name)&order=submitted_at.asc,id.asc`), usageRows(), kindNames(),
+    ]);
+    const tids = [...new Set(subs.map((s) => s.task_id))], sids = [...new Set(subs.map((s) => s.student_id))];
+    // 지난 시도(보충 요청 문구·지각 판단)
+    const past = subs.some((s) => s.try_no > 1) ? await getAll(`homework_submissions?task_id=in.(${tids.join(",")})&student_id=in.(${sids.join(",")})&result=not.is.null&select=${SUB_COLS}&order=id.asc`) : [];
+    const g = groupTries([...past, ...subs]);
+    return {
+      now: iso(now), used: sumBytes(usage), limit: LIMIT_BYTES,
+      items: subs.map((s) => {
+        const t = s.homework_tasks, tries = g.get(`${s.student_id}:${s.task_id}`) || [s];
+        return { id: s.id, student: s.students?.name || "", class_id: t.class_id, class: t.classes?.name || "", kind: kindOf(t, names), name: t.name, how: t.how, due: t.due, late: isLate(t, tries), tries: tries.map((x) => tryView(x, true)) };
+      }),
+    };
+  }
+  if (b.op === "board") {
+    const cid = toId(b.class_id);
+    if (isNaN(ms(b.from)) || isNaN(ms(b.to))) throw new Fail(400, "bad_range", "기간을 확인해 주세요.");
+    const [tasks, students, names] = await Promise.all([
+      getRows(`homework_tasks?class_id=eq.${cid}&due=gte.${qv(iso(ms(b.from)))}&due=lt.${qv(iso(ms(b.to)))}&select=${TASK_COLS}&order=due.asc,id.asc`),
+      getRows(`students?class_id=eq.${cid}&is_active=eq.true&select=id,name,created_at&order=name.asc`), kindNames(),
+    ]);
+    const subs = tasks.length ? await getAll(`homework_submissions?task_id=in.(${tasks.map((t) => t.id).join(",")})&select=${SUB_COLS}&order=id.asc`) : [];
+    const batches = tasks.length ? await getRows(`homework_tasks?batch=in.(${[...new Set(tasks.map((t) => t.batch))].join(",")})&select=batch`) : [];
+    const g = groupTries(subs);
+    const cells: Record<string, unknown> = {};
+    for (const s of students) for (const t of tasks) {
+      const tries = g.get(`${s.id}:${t.id}`) || [];
+      cells[`${s.id}:${t.id}`] = { state: isMine(t, s) || tries.length ? stateOf(t, tries, now) : "na", late: isLate(t, tries), tries: tries.map((x) => tryView(x, true)) };
+    }
+    return { now: iso(now), students: students.map((s) => ({ id: s.id, name: s.name })), cells, tasks: tasks.map((t) => ({ ...t, kind: kindOf(t, names), classes: batches.filter((x) => x.batch === t.batch).length })) };
+  }
+  if (b.op === "photos") {
+    const [sub] = await getRows(`homework_submissions?id=eq.${toId(b.sub_id)}&select=${SUB_COLS}`);
+    if (!sub) throw new Fail(404, "no_sub", "지워진 제출이에요.");
+    return { urls: await photoUrls(sub) };
+  }
+  if (b.op === "judge") {
+    if (b.result !== "ok" && b.result !== "fix") throw new Fail(400, "bad_result", "요청이 잘못됐어요.");
+    const msg = b.result === "fix" ? text(b.msg, 1000, "보충할 내용을 적어 주세요.") : "";
+    const rows = await patchRows(`homework_submissions?id=eq.${toId(b.sub_id)}&result=is.null`, { result: b.result, msg, checked_by: text(b.by, 40), checked_at: iso(now) });
+    if (!rows.length) throw new Fail(409, "changed", "다른 곳에서 먼저 검수했어요. 목록을 새로 불러올게요.");
+    return { ok: true };
+  }
+  if (b.op === "undo") {
+    const [s] = await getRows(`homework_submissions?id=eq.${toId(b.sub_id)}&result=not.is.null&select=${SUB_COLS}`);
+    const later = s ? await getRows(`homework_submissions?task_id=eq.${s.task_id}&student_id=eq.${s.student_id}&try_no=gt.${s.try_no}&select=id`) : [];
+    if (!s || later.length) throw new Fail(409, "changed", "그사이 학생이 다시 제출해서 되돌릴 수 없어요.");
+    if (s.onsite) {
+      const r = await rest(`homework_submissions?id=eq.${s.id}`, { method: "DELETE" });
+      if (r.status >= 400) throw new Fail(502, "save_failed", "되돌리지 못했어요. 잠시 후 다시 해 주세요.");
+    } else await patchRows(`homework_submissions?id=eq.${s.id}`, { result: null, msg: "", checked_by: "", checked_at: null });
+    return { ok: true };
+  }
+  // 사진 없이 현장에서 확인하고 승인 (휴대폰이 없거나 수업 때 직접 본 경우)
+  if (b.op === "onsite") {
+    const tid = toId(b.task_id), sid = toId(b.student_id);
+    const tries = await getRows(`homework_submissions?task_id=eq.${tid}&student_id=eq.${sid}&select=${SUB_COLS}&order=try_no.asc`);
+    const last = tries[tries.length - 1];
+    if (last && last.result !== "fix") throw new Fail(409, "changed", "그사이 학생이 제출했어요. 새로 불러올게요.");
+    const r = await insertRow("homework_submissions", { task_id: tid, student_id: sid, try_no: (last?.try_no || 0) + 1, onsite: true, result: "ok", checked_by: text(b.by, 40), checked_at: iso(now) });
+    if (!r.row) throw new Fail(409, "changed", "승인하지 못했어요. 새로 불러올게요.");
+    return { ok: true };
+  }
+  if (b.op === "create") {
+    const ids = Array.isArray(b.class_ids) ? [...new Set(b.class_ids.map(toId))] : [];
+    if (!ids.length || ids.length > 100) throw new Fail(400, "no_class", "반을 골라 주세요.");
+    const f = await taskFields(b), batch = crypto.randomUUID();
+    const r = await insertRow("homework_tasks", ids.map((class_id) => ({ ...f, class_id, batch })));
+    if (!r.row) throw new Fail(502, "save_failed", "과제를 등록하지 못했어요. 잠시 후 다시 해 주세요.");
+    return { ok: true, n: ids.length };
+  }
+  if (b.op === "update") {
+    const f = await taskFields(b), g = await taskGroup(b);
+    const rows = await patchRows(`homework_tasks?id=in.(${g.map((t) => t.id).join(",")})`, f);
+    return { ok: true, n: rows.length };
+  }
+  if (b.op === "delete") {
+    const g = await taskGroup(b);
+    for (const t of g) await removeFiles(t.id);   // 파일을 먼저 — 표만 지우면 사진이 남는다
+    const r = await rest(`homework_tasks?id=in.(${g.map((t) => t.id).join(",")})`, { method: "DELETE" });
+    if (r.status >= 400) throw new Fail(502, "save_failed", "과제를 지우지 못했어요. 잠시 후 다시 해 주세요.");
+    return { ok: true, n: g.length };
+  }
+  if (b.op === "usage") {
+    const usage = await usageRows();
+    const rows = usage.filter((r) => r.bucket === BUCKET && /^\d+$/.test(r.folder));
+    const tasks = rows.length ? await getAll(`homework_tasks?id=in.(${rows.map((r) => r.folder).join(",")})&select=${TASK_COLS},classes(name)&order=id.asc`) : [];
+    const wait = new Set((await getAll("homework_submissions?result=is.null&select=id,task_id&order=id.asc")).map((s) => s.task_id));
+    const names = await kindNames();
+    return {
+      now: iso(now), used: sumBytes(usage), limit: LIMIT_BYTES,
+      rows: rows.map((r) => {
+        const t = tasks.find((x) => x.id === Number(r.folder));
+        return { id: Number(r.folder), files: r.files, bytes: Number(r.bytes) || 0, gone: !t, name: t?.name || "", kind: t ? kindOf(t, names) : "", class: t?.classes?.name || "", due: t?.due || null, busy: !!t && (wait.has(t.id) || ms(t.due) >= now) };
+      }).sort((x, y) => (x.due ? ms(x.due) : 0) - (y.due ? ms(y.due) : 0)),
+    };
+  }
+  if (b.op === "cleanup") {
+    const ids: number[] = Array.isArray(b.ids) ? [...new Set<number>(b.ids.map(toId))] : [];
+    if (!ids.length || ids.length > 20) throw new Fail(400, "bad_ids", "지울 과제를 골라 주세요.");
+    const inIds = `in.(${ids.join(",")})`;
+    const open = await getRows(`homework_tasks?id=${inIds}&due=gte.${qv(iso(now))}&select=id`);
+    const wait = await getRows(`homework_submissions?task_id=${inIds}&result=is.null&select=id&limit=1`);
+    if (open.length || wait.length) throw new Fail(409, "busy", "마감 전이거나 검수가 안 끝난 과제가 있어 지우지 않았어요.");
+    let files = 0;
+    for (const id of ids) {
+      files += await removeFiles(id);
+      await patchRows(`homework_submissions?task_id=eq.${id}&photos_deleted_at=is.null&onsite=is.false`, { photos_deleted_at: iso(now) });
+    }
+    return { ok: true, files };
+  }
+  throw new Fail(400, "unknown_op", "요청이 잘못됐어요.");
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  try {
+    if (req.method !== "GET" && req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+    let body: any = null;
+    if (req.method === "POST") {
+      try { body = await req.json(); } catch { body = null; }
+      if (!body || typeof body !== "object" || Array.isArray(body)) return json({ error: "invalid_json", message: "요청이 잘못됐어요." }, 400);
+      // 본문에 password가 있으면 관리자 요청
+      if (body.password !== undefined) {
+        if (typeof body.password !== "string" || !ADMIN_PASSWORD || !safeEqual(body.password, ADMIN_PASSWORD)) return json({ error: "unauthorized" }, 401);
+        return json(await adminOp(body));
+      }
+    }
+    const sid = await sessionStudentId(req);
+    if (!sid) return json({ error: "session_expired", message: "다시 로그인해 주세요." }, 401);
+    return json(req.method === "GET" ? await studentState(sid) : await studentOp(sid, body));
+  } catch (e) {
+    if (e instanceof Fail) return json({ error: e.code, message: e.msg, now: iso(Date.now()) }, e.status);
+    console.log("homework 오류:", String(e));
+    return json({ error: "server_error", message: "잠시 후 다시 해 주세요." }, 500);
+  }
+});
