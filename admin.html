@@ -10575,6 +10575,7 @@ async function loadWrPanel() {
   const classId = parseInt(document.getElementById('score-class').value);
   if (!weekId || !classId || !document.getElementById('wr-box')) return;
   const seq = ++_wrSeq;
+  _wrRate = null;   // 올리거나 지운 뒤 옛 정답률이 남지 않게
   let [r, wk] = await Promise.all([
     apiReqRetry(`week_results?week_id=eq.${weekId}&select=student_id,kind,updated_at,cells:data->cells`, 'GET'),
     apiReqRetry(`weeks?id=eq.${weekId}&select=id,report_published`, 'GET')
@@ -10651,15 +10652,98 @@ function renderWrStatus() {
     <div class="mrep-summary">
       <div>${kinds.map(k => `${WR_KIND_LABEL[k]} 결과 <strong>${Object.keys(by[k]).length}</strong> / ${roster.length}명`).join(' · ')}</div>
       <div class="mrep-actions">
-        ${total ? `<button class="btn btn-light btn-sm" onclick="toggleWrList()">${_wrListOpen ? '목록 접기' : '학생별 목록'}</button>` : ''}
+        ${total ? `<button class="btn btn-light btn-sm" onclick="toggleWrList()">${_wrListOpen ? '목록 접기' : '학생별 목록'}</button><button class="btn btn-light btn-sm" onclick="toggleWrRate()">${_wrRate ? '정답률 접기' : '문항별 정답률'}</button>` : ''}
         ${kinds.filter(k => Object.keys(by[k]).length).map(k => `<button class="btn btn-danger btn-sm" onclick="deleteWrResults('${k}')">${WR_KIND_LABEL[k]} 모두 삭제</button>`).join(' ')}
         ${pubBtn}
       </div>
     </div>
     ${misHtml}
+    <div id="wr-rate">${wrRateHtml()}</div>
     ${total && kinds.some(k => !Object.keys(by[k]).length) ? `<div class="mrep-muted" style="font-size:12px;margin-top:2px">${kinds.filter(k => !Object.keys(by[k]).length).map(k => WR_KIND_LABEL[k]).join(' · ')} 글도 있으면 아래 칸에 붙여 넣거나 txt 파일을 골라 이어서 올려요 — 먼저 올린 결과는 그대로 남아요.</div>` : ''}
     ${_wrListOpen && total ? `<div class="mrep-list"><table class="data-table"><thead><tr><th>학생</th>${kinds.map(k => `<th>${WR_KIND_LABEL[k]}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>` : ''}
     <div class="mrep-note">학부모 공개는 이 주차의 문제지·답지에도 함께 적용돼요. 공개하면 이 주차 점수 화면에 '채점 결과 보기'가 생겨요. 결과를 지워도 점수 칸은 그대로 남아요.</div>`;
+}
+
+// ── 문항별 정답률 (2026-12-26, 관리자만) ── 올린 채점 결과로 그때그때 계산한다(저장 안 함).
+// 같은 시험을 본 비교 그룹(group_id) 반의 결과를 함께 읽어 '이 반만 / 비교 그룹 전체'로 본다.
+let _wrRate = null;   // { weekId, all, rows, names, weeks, err }
+const WR_RATE_LOW = 50;   // 이 % 미만이면 주황 · '다시 볼 문항'
+async function toggleWrRate() {
+  if (_wrRate) { _wrRate = null; renderWrStatus(); return; }
+  const ctx = _wrCtx;
+  if (!ctx) return;
+  const my = _wrRate = { weekId: ctx.weekId, all: true };
+  renderWrStatus();
+  const fail = () => { if (_wrRate === my) { my.err = true; renderWrStatus(); } };
+  const own = await apiReqRetry(`weeks?id=eq.${ctx.weekId}&select=id,group_id`);
+  if (!own.ok || !own.data || !own.data[0]) return fail();
+  const g = own.data[0].group_id ? await apiReqRetry(`weeks?group_id=eq.${encodeURIComponent(own.data[0].group_id)}&select=id`) : own;
+  if (!g.ok) return fail();
+  const ids = [...new Set([ctx.weekId, ...(g.data || []).map(w => w.id)])], rows = [];
+  for (const id of ids) {
+    const r = await apiReqRetry(`week_results?week_id=eq.${id}&select=week_id,student_id,kind,data`);
+    if (!r.ok) return fail();
+    rows.push(...(r.data || []));
+  }
+  const sids = [...new Set(rows.map(x => x.student_id))];
+  const st = sids.length ? await apiReqRetry(`students?id=in.(${sids.join(',')})&select=id,name`) : { ok: true, data: [] };
+  if (!st.ok) return fail();
+  if (_wrRate !== my) return;
+  Object.assign(my, { rows, names: Object.fromEntries((st.data || []).map(x => [x.id, x.name])), weeks: new Set(rows.map(x => x.week_id)).size });
+  renderWrStatus();
+}
+function setWrRateAll(on) { if (_wrRate) { _wrRate.all = on; renderWrStatus(); } }
+// [{ label, part(부분 점수 영역), items:[{ no, text, n, sum(0~1의 합), miss:[{sid, mine}] }] }]
+function wrRateSections(rows) {
+  const secs = new Map();
+  const add = (label, part, key, no, text, sid, v, mine) => {
+    if (typeof v !== 'number' || !isFinite(v)) return;
+    if (!secs.has(label)) secs.set(label, { label, part, items: new Map() });
+    const m = secs.get(label).items;
+    if (!m.has(key)) m.set(key, { no, text, n: 0, sum: 0, miss: [] });
+    const it = m.get(key);
+    it.n++; it.sum += Math.max(0, Math.min(1, v));
+    if (v < 1) it.miss.push({ sid, mine });
+  };
+  const ratio = (score, max) => typeof score === 'number' && max > 0 ? score / max : null;
+  rows.forEach(({ student_id: sid, kind, data: d }) => {
+    if (!d) return;
+    if (kind === 'vocab') {
+      (d.words || []).forEach(w => add('단어', false, wrNorm(w.word) || w.no, w.no, w.word, sid, w.mark === 'O' ? 1 : 0, w.blank ? '' : w.answer));
+      (d.sentences || []).forEach(x => add('해석', true, x.no, x.no, x.source, sid, ratio(x.score, x.max), ''));
+    } else (d.sections || []).forEach(sec => (sec.items || []).forEach(it => {
+      if (sec.type === 'mc') add(sec.label, false, it.no, it.no, it.correct ? `정답 ${it.correct}` : '', sid, typeof it.ok === 'boolean' ? +it.ok : null, it.mine);
+      else add(sec.label, true, it.no, it.no, '', sid, ratio(it.score, it.max), '');
+    }));
+  });
+  return [...secs.values()].map(x => ({ ...x, items: [...x.items.values()].map(it => ({ ...it, pct: Math.round(it.sum / it.n * 100) })).sort((a, b) => (parseFloat(a.no) || 0) - (parseFloat(b.no) || 0)) }));
+}
+function wrRateHtml() {
+  const R = _wrRate;
+  if (!R || !_wrCtx || R.weekId !== _wrCtx.weekId) return '';
+  const wrap = h => `<div class="wr-review" style="margin:8px 0">${h}</div>`;
+  if (R.err) return wrap('<span class="mrep-warn">정답률을 읽지 못했어요. 접었다가 다시 눌러 주세요.</span>');
+  if (!R.rows) return wrap('<span class="mrep-muted">불러오는 중...</span>');
+  const all = R.all && R.weeks > 1, rows = R.rows.filter(x => all || x.week_id === R.weekId), secs = wrRateSections(rows);
+  const nos = it => /^\d+$/.test(String(it.no)) ? `${it.no}번` : String(it.no);
+  // 많이 고른 오답: 같은 오답을 두 명 이상 썼을 때만
+  const common = it => {
+    const m = new Map();
+    it.miss.forEach(x => { const v = String(x.mine || '').trim(); if (v) m.set(v, (m.get(v) || 0) + 1); });
+    const top = [...m].sort((a, b) => b[1] - a[1])[0];
+    return top && top[1] > 1 ? `많이 쓴 오답 ${escapeHtml(top[0].slice(0, 30))} (${top[1]}명)` : '';
+  };
+  const low = secs.flatMap(sec => sec.items.filter(it => it.pct < WR_RATE_LOW).map(it => ({ sec, it }))).sort((a, b) => a.it.pct - b.it.pct);
+  const row = (sec, it) => `<tr><td style="white-space:nowrap"><strong>${escapeHtml(nos(it))}</strong></td><td style="white-space:nowrap"><span class="${it.pct < WR_RATE_LOW ? 'mrep-warn' : ''}">${it.pct}%</span>${sec.part ? '' : ` <span class="mrep-muted">${it.n - it.miss.length}/${it.n}</span>`}</td>
+    <td>${escapeHtml(String(it.text || '').slice(0, 90))}${common(it) ? `<div class="mrep-muted">${common(it)}</div>` : ''}${it.miss.length ? `<details><summary class="mrep-muted" style="cursor:pointer">${sec.part ? '감점' : '틀린'} 학생 ${it.miss.length}명</summary>${it.miss.map(x => escapeHtml(R.names[x.sid] || `학생 ${x.sid}`)).join(', ')}</details>` : ''}</td></tr>`;
+  const table = (sec, items) => `<table class="data-table wr-table"><thead><tr><th style="width:64px">문항</th><th style="width:110px">${sec.part ? '평균 득점률' : '정답률'}</th><th>내용</th></tr></thead><tbody>${items.map(it => row(sec, it)).join('')}</tbody></table>`;
+  return wrap(`<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;font-size:13px"><strong>문항별 정답률</strong><span class="mrep-muted">${new Set(rows.map(x => x.student_id)).size}명 · 학부모 화면에는 안 보여요</span>
+      ${R.weeks > 1 ? `<label><input type="radio" name="wr-rate-all" ${all ? 'checked' : ''} onchange="setWrRateAll(true)"> 비교 그룹 ${R.weeks}개 반</label><label><input type="radio" name="wr-rate-all" ${all ? '' : 'checked'} onchange="setWrRateAll(false)"> 이 반만</label>` : ''}</div>
+    ${low.length ? `<div class="wr-recheck"><strong>수업에서 다시 볼 문항</strong> (${WR_RATE_LOW}% 미만 ${low.length}개)<ul>${low.slice(0, 10).map(({ sec, it }) => `<li>${escapeHtml(sec.label)} ${escapeHtml(nos(it))}${sec.label === '단어' ? ` ${escapeHtml(it.text)}` : ''} — ${it.pct}%</li>`).join('')}</ul>${low.length > 10 ? `<span class="mrep-muted">외 ${low.length - 10}개는 아래 표에서 볼 수 있어요.</span>` : ''}</div>` : ''}
+    ${secs.map(sec => {
+      const bad = sec.items.filter(it => it.pct < 100), avg = Math.round(sec.items.reduce((a, it) => a + it.pct, 0) / sec.items.length);
+      return `<details style="margin-top:6px"><summary style="cursor:pointer;font-size:13px"><strong>${escapeHtml(sec.label)}</strong> <span class="mrep-muted">${sec.items.length}문항 · 평균 ${avg}%</span></summary><div style="overflow-x:auto">${bad.length ? table(sec, bad) : ''}</div>${sec.items.length > bad.length ? `<div class="mrep-muted" style="font-size:12px;margin:4px 0">모두 맞힌 문항 ${sec.items.length - bad.length}개: ${sec.items.filter(it => it.pct === 100).map(it => escapeHtml(sec.label === '단어' ? it.text : nos(it))).join(', ')}</div>` : ''}</details>`;
+    }).join('') || '<div class="mrep-muted">계산할 문항이 없어요.</div>'}`);
 }
 
 function toggleWrList() { _wrListOpen = !_wrListOpen; renderWrStatus(); }
