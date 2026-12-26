@@ -1,4 +1,4 @@
-// homework / index.ts  (2026-12-26 작성 — 아직 배포 전)
+// homework / index.ts  (2026-12-26 작성·배포)
 // 과제 관리: 과제 등록 → 학생 사진 제출 → 조교 검수(승인·보충) → 재제출. 계획: docs/homework-plan.md · 표: supabase/homework.sql
 // 학생 화면(index.html '오늘의 미션')은 /api/homework(vercel.json rewrite)로만 부른다. parent-login 세션 쿠키로 그 학생 것만 다룬다.
 // 관리자 화면(admin.html '과제' 탭)은 함수 주소로 직접 POST { password, op, ... }.
