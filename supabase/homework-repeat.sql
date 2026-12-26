@@ -12,6 +12,7 @@
 -- 고치기·멈춤·삭제는 앞으로 등록할 것에만 적용된다. 이미 등록한 과제는 그대로 남는다.
 --
 -- 실행 순서: 1) homework.sql(완료)  2) 이 SQL  3) homework 함수 재배포  4) main 머지
+-- ★ homework_repeat_run의 최신 내용은 homework-repeat-link.sql에 있다(등록한 과제에 repeat_id를 남김).
 -- 되돌리기: select cron.unschedule('homework-repeat'); drop function public.homework_repeat_run(); drop table public.homework_repeats;
 
 create table if not exists public.homework_repeats (

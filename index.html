@@ -800,6 +800,13 @@
       .rt-btn2:focus-within { outline: 3px solid var(--accent-ink); outline-offset: 2px; }
       .hm-off { opacity: 0.5; }
       .hm-ref { text-decoration: none; margin: 0 0 12px; background: var(--white); }
+      .hm-week summary { cursor: pointer; font-size: 15px; font-weight: 700; min-height: 28px; }
+      .hm-week table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 14px; }
+      .hm-week th, .hm-week td { padding: 8px 4px; border-top: 1px solid var(--border); text-align: right; font-weight: 400; }
+      .hm-week thead th { border-top: none; color: var(--gray); font-size: 13px; }
+      .hm-week tbody th { text-align: left; }
+      .hm-week tbody td:nth-child(2) { font-weight: 700; }
+      .hm-week p { white-space: normal; }
       .hm-bar { height: 10px; border-radius: 999px; background: #e6e9ef; overflow: hidden; margin: 5px 0 9px; }
       .hm-bar div { height: 100%; border-radius: 999px; background: #1b7a43; }
     </style>
@@ -3679,6 +3686,7 @@
       let _hmTabOn = false;
       let _hmBusy = "";
       let _hmMsg = null; // { text, ok }
+      let _hmWeekOpen = false; // 주간 과제 요약을 펼쳤는지
       let _hmPhotos = {}; // 제출 id → 사진 주소들 | 'loading' | 'error'
 
       function hmAttr(s) {
@@ -3708,6 +3716,7 @@
         _hmTabOn = false;
         _hmBusy = "";
         _hmMsg = null;
+        _hmWeekOpen = false;
         _hmPhotos = {};
         document.getElementById("homework-section").style.display = "none";
         document.getElementById("hm-body").innerHTML = "";
@@ -3785,15 +3794,35 @@
       function hmMsgHtml() {
         return _hmMsg ? `<div class="cb-msg ${_hmMsg.ok ? "ok" : "err"}" role="status" style="margin-bottom:10px">${escapeHtml(_hmMsg.text)}</div>` : "";
       }
-      // 이번 주(월~일, 한국 시간) 마감 과제 중 승인된 수
+      // 이번 주(back=0)·지난주(back=1)에 마감인 과제. 월~일, 한국 시간
+      function hmWeekOf(back) {
+        const at = Date.parse(hmDay(_hmData.now) + "T00:00:00Z");
+        const from = at - (((new Date(at).getUTCDay() + 6) % 7) + back * 7) * 86400000;
+        const a = new Date(from).toISOString().slice(0, 10), b = new Date(from + 6 * 86400000).toISOString().slice(0, 10);
+        return _hmData.tasks.filter((t) => hmDay(t.due) >= a && hmDay(t.due) <= b);
+      }
+      // 이번 주 마감 과제 중 승인된 수
       function hmProgressHtml() {
-        const day = hmDay(_hmData.now), at = Date.parse(day + "T00:00:00Z");
-        const from = new Date(at - ((new Date(at).getUTCDay() + 6) % 7) * 86400000);
-        const a = from.toISOString().slice(0, 10), b = new Date(from.getTime() + 6 * 86400000).toISOString().slice(0, 10);
-        const week = _hmData.tasks.filter((t) => hmDay(t.due) >= a && hmDay(t.due) <= b);
+        const week = hmWeekOf(0);
         if (!week.length) return "";
         const ok = week.filter((t) => t.state === "ok").length, pct = Math.round((ok / week.length) * 100);
         return `<div class="hm-row" style="margin-top:8px"><span>이번 주 과제 진행률</span><b>${ok}/${week.length} (${pct}%)</b></div><div class="hm-bar"><div style="width:${pct}%"></div></div>`;
+      }
+      // 주간 요약 (학부모가 함께 본다). 기한 내 제출률은 냈거나 마감이 지난 과제만으로 센다 — 아직 낼 시간이 남은 과제는 빼야 낮게 보이지 않는다
+      function hmWeekStat(list) {
+        const n = (f) => list.filter(f).length, rate = (a, b) => (b ? `${Math.round((a / b) * 100)}% (${a}/${b})` : "–");
+        const sent = n((t) => t.tries.length), late = n((t) => t.late), miss = n((t) => t.state === "miss");
+        const fixed = list.filter((t) => t.tries.some((s) => s.result === "fix"));
+        return [rate(n((t) => t.state === "ok"), list.length), rate(sent - late, sent + miss), `${miss}개`, `${late}개`, `${fixed.length}개`, `${fixed.filter((t) => t.state === "ok").length}개`];
+      }
+      function hmWeekHtml() {
+        const now = hmWeekOf(0), last = hmWeekOf(1);
+        if (!now.length && !last.length) return "";
+        const a = now.length ? hmWeekStat(now) : null, b = last.length ? hmWeekStat(last) : null;
+        const rows = ["과제 완료율", "기한 내 제출률", "미제출", "지각 제출", "보충 요청", "보충 완료"];
+        return `<details class="hm-box hm-week" ${_hmWeekOpen ? "open" : ""} ontoggle="_hmWeekOpen=this.open"><summary>주간 과제 요약 <span class="hm-sub">이번 주와 지난주</span></summary>
+          <table><thead><tr><th></th><th>이번 주</th><th>지난주</th></tr></thead><tbody>${rows.map((r, i) => `<tr><th>${r}</th><td>${a ? a[i] : "–"}</td><td>${b ? b[i] : "–"}</td></tr>`).join("")}</tbody></table>
+          <p class="hm-sub">월요일부터 일요일까지 마감인 과제로 계산해요. 선생님이 승인해야 완료로 세고, 이번 주 숫자는 주말까지 계속 바뀌어요.</p></details>`;
       }
       // 보충 기한이 지나도 낼 수 있다. 표시만 한다
       function hmRedoHtml(t) {
@@ -3822,7 +3851,7 @@
         const todo = hmTodo().length;
         return `${hmMsgHtml()}<div class="hm-day"><span class="hm-sub">${escapeHtml(currentStudent.name)}</span><h2>${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 ${"일월화수목금토"[d.getUTCDay()]}요일</h2>
           ${hmProgressHtml()}<p>${todo ? `낼 과제가 <b>${todo}개</b> 있어요.` : "지금 낼 과제가 없어요. 수고했어요!"}</p></div>
-          ${sec("보충해서 다시 내야 해요", g.fix)}${sec("지난 과제, 아직 안 냈어요", g.old)}${sec("오늘 마감", g.today)}${sec("다음 과제", g.next)}${sec("선생님이 확인하고 있어요", g.wait)}${sec("끝낸 과제", g.done)}`;
+          ${hmWeekHtml()}${sec("보충해서 다시 내야 해요", g.fix)}${sec("지난 과제, 아직 안 냈어요", g.old)}${sec("오늘 마감", g.today)}${sec("다음 과제", g.next)}${sec("선생님이 확인하고 있어요", g.wait)}${sec("끝낸 과제", g.done)}`;
       }
       function hmTaskHtml(t) {
         const last = t.tries[t.tries.length - 1];

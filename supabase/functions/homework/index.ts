@@ -10,6 +10,7 @@
 //         (남길 사진 경로 + 새로 올린 경로, 뺀 사진은 보관함에서도 지움, 낸 시각은 고친 시각으로)
 //  관리자 queue · left · board · recent · photos · judge · undo · onsite · create · update · delete · usage · cleanup
 //         repeats · repeat_save · repeat_active · repeat_delete (매주 반복 — supabase/homework-repeat.sql. 등록은 DB 함수 homework_repeat_run이 한다)
+//         repeat_tasks (반복 과제 탭: 등록된 과제를 반복별로 보기 — homework_tasks.repeat_id, supabase/homework-repeat-link.sql)
 //
 // 상태와 지각은 저장하지 않고 여기서 서버 시각·마감으로 계산한다(stateOf · isLate).
 // 사진은 한 번 올리면 덮어쓸 수 없고(x-upsert 안 씀), 제출할 때 실제로 올라온 파일인지 확인한다.
@@ -355,6 +356,13 @@ async function followUp(now: number, names: Map<string, string>) {
   }
   return out;
 }
+async function deleteTasks(ids: number[]): Promise<number> {
+  if (!ids.length) return 0;
+  for (const id of ids) await removeFiles(id);   // 파일을 먼저 — 표만 지우면 사진이 남는다
+  const r = await rest(`homework_tasks?id=in.(${ids.join(",")})`, { method: "DELETE" });
+  if (r.status >= 400) throw new Fail(502, "save_failed", "과제를 지우지 못했어요. 잠시 후 다시 해 주세요.");
+  return ids.length;
+}
 // ── 매주 반복 ──
 const REP_COLS = "id,class_ids,kind_id,kind,name,how,days,due_time,open_days,until,redo_days,owner,link,next_no,no_width,made,active";
 // 아직 등록하지 않은 가장 가까운 마감. ★ homework_repeat_run과 같은 규칙
@@ -401,10 +409,36 @@ async function repeatOp(b: any, now: number) {
     if (!rows.length) throw new Fail(404, "no_repeat", "이미 지워진 반복이에요.");
     return { ok: true, n: b.active === true ? await repeatRun() : 0 };
   }
+  // 반복 과제 탭: 최근 4주(학생 화면에 보이는 만큼)와 앞으로 마감인 과제. 여러 반에 함께 등록한 것은 하나로
+  if (b.op === "repeat_tasks") {
+    const [rows, names] = await Promise.all([
+      getAll(`homework_tasks?due=gte.${qv(iso(now - BACK_DAYS * DAY_MS))}&select=${TASK_COLS},repeat_id,homework_submissions(student_id,try_no,result)&order=due.asc,id.asc`), kindNames(),
+    ]);
+    const m = new Map<string, any>();
+    for (const t of rows) {
+      const key = `${t.batch}|${t.due}|${t.name}|${t.kind_id}`;   // 한 반만 따로 고친 과제는 나눠 보인다
+      let x = m.get(key);
+      if (!x) m.set(key, x = { ids: [], class_ids: [], repeat_id: t.repeat_id, kind: kindOf(t, names), name: t.name, due: t.due, starts: t.starts, some: 0, sent: 0, ok: 0, wait: 0 });
+      x.ids.push(t.id);
+      x.class_ids.push(t.class_id);
+      if (Array.isArray(t.student_ids)) x.some += t.student_ids.length;
+      const last = new Map<number, any>();
+      for (const s of t.homework_submissions || []) if (!last.has(s.student_id) || last.get(s.student_id).try_no < s.try_no) last.set(s.student_id, s);
+      for (const s of last.values()) { x.sent++; if (s.result === "ok") x.ok++; else if (!s.result) x.wait++; }
+    }
+    return { now: iso(now), items: [...m.values()] };
+  }
+  // tasks: true면 이 반복이 등록한 과제 중 마감 전인 것도 함께 지운다. 먼저 멈춰서 지우는 사이 새로 등록되지 않게 한다
   if (b.op === "repeat_delete") {
+    let n = 0;
+    if (b.tasks === true) {
+      const id = toId(b.id);
+      await patchRows(`homework_repeats?id=eq.${id}`, { active: false });
+      n = await deleteTasks((await getAll(`homework_tasks?repeat_id=eq.${id}&due=gt.${qv(iso(now))}&select=id&order=id.asc`)).map((t) => t.id));
+    }
     const r = await rest(`homework_repeats?id=eq.${toId(b.id)}`, { method: "DELETE" });
     if (r.status >= 400) throw new Fail(502, "save_failed", "반복을 지우지 못했어요. 잠시 후 다시 해 주세요.");
-    return { ok: true };
+    return { ok: true, n };
   }
   throw new Fail(400, "unknown_op", "요청이 잘못됐어요.");
 }
@@ -514,11 +548,10 @@ async function adminOp(b: any) {
     return { ok: true, n: rows.length };
   }
   if (b.op === "delete") {
-    const g = await taskGroup(b);
-    for (const t of g) await removeFiles(t.id);   // 파일을 먼저 — 표만 지우면 사진이 남는다
-    const r = await rest(`homework_tasks?id=in.(${g.map((t) => t.id).join(",")})`, { method: "DELETE" });
-    if (r.status >= 400) throw new Fail(502, "save_failed", "과제를 지우지 못했어요. 잠시 후 다시 해 주세요.");
-    return { ok: true, n: g.length };
+    // ids: 반복 과제 탭에서 함께 묶여 보인 과제들
+    const ids: number[] = Array.isArray(b.ids) ? [...new Set<number>(b.ids.map(toId))] : (await taskGroup(b)).map((t) => t.id);
+    if (!ids.length || ids.length > 100) throw new Fail(400, "bad_ids", "지울 과제를 골라 주세요.");
+    return { ok: true, n: await deleteTasks(ids) };
   }
   if (b.op === "usage") {
     const usage = await usageRows();
