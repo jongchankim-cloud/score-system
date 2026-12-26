@@ -6573,7 +6573,7 @@ function ocOpenReject(id) {
 // 승인·거절 문자 (알림톡 템플릿을 문자로 — 버튼 줄은 주소 줄로). ★ docs/online-clinic-plan.md '알림톡' 확정 문구
 function ocDecisionText(status, name, label, note) {
   if (status === 'approved') {
-    return `[김종찬 영어 연구소]\n${name} 학생의 온라인 클리닉 참여 신청이 승인되었습니다.\n\n■ 일시: ${label}\n■ 참여 방법: 시간에 맞춰 구글미트에 접속한 뒤, 성적 확인 사이트 '재시험' 탭에서 '입장하기'를 눌러 주세요.\n\n성적 확인 사이트: jongchanenglish.com`;
+    return `[김종찬 영어 연구소]\n${name} 학생의 온라인 클리닉 참여 신청이 승인되었습니다.\n\n■ 일시: ${label}\n■ 참여 방법: 시간에 맞춰 성적 확인 사이트 '재시험' 탭에서 구글미트에 들어간 뒤, '입장하기'를 눌러 주세요.\n\n성적 확인 사이트: jongchanenglish.com`;
   }
   return `[김종찬 영어 연구소]\n${name} 학생의 ${label} 온라인 클리닉 참여 신청이 승인되지 않았습니다.\n${note || '자세한 내용은 선생님께 문의해 주세요.'}\n오프라인 클리닉 시간을 다시 골라 신청해 주세요.\n\n클리닉 다시 신청하기: jongchanenglish.com`;
 }
