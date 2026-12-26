@@ -695,6 +695,9 @@
   .hw-more { border:1px solid var(--border); border-radius:10px; padding:12px 14px; margin:12px 0 16px; }
   .hw-more summary { cursor:pointer; font-size:13.5px; font-weight:600; color:var(--navy); }
   .hw-form p.hw-muted { margin:6px 0; }
+  .hw-nums { display:flex; flex-wrap:wrap; gap:8px 26px; margin-bottom:14px; }
+  .hw-nums span { font-size:12.5px; color:#6b6b6b; } .hw-nums b { display:block; font-size:22px; line-height:1.4; color:var(--navy); }
+  .hw-tight td, .hw-tight th { white-space:nowrap; }
   .rp-work { display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:14px; align-items:start; }
   .rp-row { display:grid; grid-template-columns:minmax(64px,1.2fr) .8fr 1fr 1.3fr 1fr; gap:6px; align-items:center; width:100%; text-align:left; border:none; border-bottom:1px solid var(--border); background:var(--white); color:var(--navy); padding:10px 14px; min-height:54px; font-size:13.5px; font-family:'Noto Sans KR',sans-serif; }
   .rp-row small { display:block; font-size:12.5px; color:#6b6b6b; }
@@ -14476,7 +14479,7 @@ async function deleteMemo(id) {
 }
 
 // ── 과제 탭 (2026-12-26, hw 접두사) ─────────────────────────
-// 과제 등록 → 학생이 '오늘의 미션'에서 사진 제출 → 여기서 승인하거나 보충 요청 → 재제출. 계획: docs/homework-plan.md
+// 과제 등록 → 학생이 '과제' 탭에서 사진 제출 → 여기서 승인하거나 보충 요청 → 재제출. 계획: docs/homework-plan.md
 // 읽고 쓰기는 모두 함수 homework(관리자 비밀번호). 과제 종류만 app_settings 'homework.v1' = { kinds:[{id, name}] } (admin-api).
 // 서버(supabase/homework.sql · 함수 homework)가 아직이면 '서버 준비 전' 안내만 띄운다 — 다른 탭은 그대로.
 // 과제% (scores.homework_rate)는 '점수표에 넣기'를 누를 때만, 이미 있는 점수 줄의 빈 칸에만 넣는다:
@@ -14546,7 +14549,7 @@ async function hwLoadKinds() {
 }
 function hwTabs() {
   const n = _hwQ ? ` ${_hwQ.items.length}` : '';
-  document.getElementById('hw-tabs').innerHTML = [['review', '검수하기' + n], ['board', '반별 현황'], ['add', '과제 등록 · 종류'], ['rep', '반복 과제'], ['remind', '알림'], ['report', '주간 리포트'], ['store', '사진 정리']]
+  document.getElementById('hw-tabs').innerHTML = [['review', '검수하기' + n], ['board', '반별 현황'], ['add', '과제 등록 · 종류'], ['rep', '반복 과제'], ['remind', '알림'], ['report', '주간 리포트'], ['warn', '경고 · 시상'], ['stat', '통계'], ['store', '사진 정리']]
     .map(([k, l]) => `<button class="${_hwTab === k ? 'active' : ''}" onclick="hwGo('${k}')">${l}</button>`).join('');
 }
 function hwGo(tab) {
@@ -14558,6 +14561,8 @@ function hwGo(tab) {
   if (tab === 'rep') return hwLoadReps();
   if (tab === 'remind') return hwLoadRemind();
   if (tab === 'report') return rpLoad();
+  if (tab === 'warn') return hwWarnLoad();
+  if (tab === 'stat') return hwStatLoad();
   return hwLoadStore();
 }
 function hwLoading() { document.getElementById('hw-body').innerHTML = '<div class="mini-loading"><span class="spinner-sm"></span>불러오는 중...</div>'; }
@@ -15395,6 +15400,210 @@ async function rpPhSave() {
   _rpPhrases = list;
   showToast('✅ 저장됐어요!');
   if (_hwTab === 'report' && document.getElementById('rp-ph')) rpRenderPhrases();
+}
+
+// ── 경고·시상 / 통계 (3단계, 2026-12-26) — 표: supabase/homework-warn.sql ──
+// 함수 homework의 stats 하나로 원자료를 받아 여기서 비율을 낸다. 경고는 자동으로 주지 않는다 — 기준에 걸린 학생을 보여 주면 선생님이 눌러 확정한다.
+// 비율에서 아직 마감 전이고 안 낸 과제는 뺀다(낼 시간이 남은 것을 못 한 것으로 세지 않게).
+const HW_WARN_KEY = 'homeworkWarn.v1';
+const HW_WARN_DEFAULT = { miss: 2, late: 0, fix: 0, limit: 3, from: '', to: '', show: false };   // 0 = 그 기준은 안 씀
+let _hwWarnSet = null, _hwWarnSaved = false, _hwWarn = null, _hwWarnOpen = false, _hwStat = null, _hwStatClass = '', _hwStatWeeks = 4;
+const hwThisWeek = () => hwMonday(hwKst(Date.now()).slice(0, 10));
+const hwWeekOfDue = due => hwMonday(hwKst(due).slice(0, 10));
+const hwMdW = w => `${+w.slice(5, 7)}/${+w.slice(8)}~${+hwAddDays(w, 6).slice(5, 7)}/${+hwAddDays(w, 6).slice(8)}`;
+const hwMin = m => m === null ? '–' : m < 60 ? `${Math.round(m)}분` : m < 1440 ? `${siNum((m / 60).toFixed(1))}시간` : `${siNum((m / 1440).toFixed(1))}일`;
+function hwRates(cells) {
+  const c = cells.filter(x => x.state !== 'none'), n = f => c.filter(f).length, pct = (a, b) => b ? Math.round(a / b * 100) : null;
+  const sent = c.filter(x => x.n), late = c.filter(x => x.isLate), judged = c.filter(x => x.first), ok = n(x => x.state === 'ok'), miss = n(x => x.state === 'miss');
+  return { all: c.length, ok, miss, fix: n(x => x.state === 'fix'), late: late.length, done: pct(ok, c.length), time: pct(sent.length - late.length, sent.length + miss),
+    first: pct(judged.filter(x => x.first === 'ok').length, judged.length), re: pct(sent.filter(x => x.n > 1).length, sent.length), lateMin: late.length ? late.reduce((a, x) => a + x.late, 0) / late.length : null };
+}
+const hwP = v => v === null ? '–' : v + '%';
+
+async function hwWarnLoad() {
+  const seq = ++_hwSeq, el = document.getElementById('hw-body');
+  if (!_hwWeek) _hwWeek = hwThisWeek();
+  hwLoading();
+  if (!_hwWarnSet) {
+    const r = await apiReqRetry(`app_settings?key=eq.${HW_WARN_KEY}&select=value`);
+    if (seq !== _hwSeq || _hwTab !== 'warn') return;
+    if (!r.ok) { el.innerHTML = hwFailHtml({ status: 0, msg: '경고 기준을 읽지 못했어요.' }); return; }
+    const v = r.data && r.data[0] && r.data[0].value;
+    _hwWarnSaved = !!v;
+    _hwWarnSet = { ...HW_WARN_DEFAULT, from: hwThisWeek(), ...(v || {}) };
+  }
+  const f = _hwWarnSet, now = hwThisWeek(), last = f.to && f.to < now ? f.to : now;
+  const from = f.from < _hwWeek ? f.from : _hwWeek, to = last > _hwWeek ? last : _hwWeek;
+  const r = await hwCall('stats', { from, to });
+  if (seq !== _hwSeq || _hwTab !== 'warn') return;
+  if (!r.ok) { el.innerHTML = hwFailHtml(r) + `<div id="hw-wn-set"></div>`; hwWarnSetRender(); return; }
+  _hwWarn = r.data;
+  hwWarnRender();
+}
+function hwWarnMove(n) { _hwWeek = n ? hwAddDays(_hwWeek, n * 7) : hwThisWeek(); hwWarnLoad(); }
+const hwInPeriod = w => w >= _hwWarnSet.from && (!_hwWarnSet.to || w <= _hwWarnSet.to);
+// 이 주 기록이 기준에 걸리는지. 걸리면 사유 글, 아니면 ''
+function hwWarnReason(x) {
+  const f = _hwWarnSet, hit = (f.miss && x.miss >= f.miss) || (f.late && x.late >= f.late) || (f.fix && x.fix >= f.fix);
+  return hit ? [x.miss && f.miss && `미제출 ${x.miss}개`, x.late && f.late && `지각 ${x.late}개`, x.fix && f.fix && `보충 미완료 ${x.fix}개`].filter(Boolean).join(', ') : '';
+}
+function hwWarnRender() {
+  const d = _hwWarn, f = _hwWarnSet, week = _hwWeek, el = document.getElementById('hw-body'), cls = id => escapeHtml(siClassName(id));
+  const due = new Map(d.tasks.map(t => [t.id, hwWeekOfDue(t.due)]));
+  const by = new Map(d.students.map(s => [s.id, []]));
+  d.cells.forEach(c => { if (by.has(c.s)) by.get(c.s).push(c); });
+  const count = id => d.warns.filter(w => w.student_id === id && hwInPeriod(w.week)).length;
+  const now = d.warns.filter(w => w.week === week), given = new Set(now.map(w => w.student_id));
+  const cand = d.students.map(s => ({ s, why: hwWarnReason(hwRates(by.get(s.id).filter(c => due.get(c.t) === week))) })).filter(x => x.why && !given.has(x.s.id));
+  d.cand = cand;
+  const open = d.cells.filter(c => due.get(c.t) === week && c.state === 'none').length, wait = d.cells.filter(c => due.get(c.t) === week && c.state === 'wait').length;
+  const inP = hwInPeriod(week), started = Date.parse(week + 'T00:00:00+09:00') <= Date.now(), name = id => (d.students.find(s => s.id === id) || {}).name;
+  const sums = d.students.map(s => ({ s, n: count(s.id) })).filter(x => x.n).sort((a, b) => b.n - a.n);
+  const prize = d.students.filter(s => !count(s.id)).map(s => ({ s, r: hwRates(by.get(s.id).filter(c => hwInPeriod(due.get(c.t)))) })).filter(x => x.r.all)
+    .sort((a, b) => b.r.done - a.r.done || (b.r.time ?? -1) - (a.r.time ?? -1) || (b.r.first ?? -1) - (a.r.first ?? -1));
+  const prizeRow = x => `<tr><td><b>${escapeHtml(x.s.name)}</b></td><td>${cls(x.s.class_id)}</td><td>${hwP(x.r.done)} (${x.r.ok}/${x.r.all})</td><td>${hwP(x.r.time)}</td><td>${hwP(x.r.first)}</td></tr>`;
+  const table = (heads, rows) => `<div class="hw-scroll"><table class="data-table hw-tight"><thead><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
+  const prizeHead = ['학생', '반', '과제 완료율', '기한 내 제출률', '최초 승인율'];
+  el.innerHTML = `<div class="hw-row"><button class="btn btn-light btn-sm" onclick="hwWarnMove(-1)">◀ 지난주</button><b>${hwMdW(week)}</b><button class="btn btn-light btn-sm" onclick="hwWarnMove(1)">다음 주 ▶</button><button class="btn btn-light btn-sm" onclick="hwWarnMove(0)">이번 주</button></div>
+    <div id="hw-wn-set"></div>
+    <div class="section-card"><div class="section-body"><b>이 주 경고 대상 ${cand.length}명</b>
+      <p class="hw-muted" style="margin:2px 0 8px">기준에 걸린 학생이에요. [경고 주기]를 눌러야 경고가 남아요. 문자는 가지 않아요.${open ? ` <b>아직 마감 전인 과제가 ${open}건</b> 있어 대상이 늘 수 있어요.` : ''}${wait ? ` 검수 대기 ${wait}건은 못 한 것으로 세지 않아요.` : ''}</p>
+      ${!started ? '<p class="hw-muted">아직 시작하지 않은 주예요.</p>' : !inP ? '<p class="hw-muted">경고를 세는 기간 밖의 주예요. 위에서 기간을 바꿀 수 있어요.</p>' : `
+      ${cand.length ? table(['학생', '반', '사유', '지금까지', ''], cand.map((x, i) => `<tr><td><b>${escapeHtml(x.s.name)}</b></td><td>${cls(x.s.class_id)}</td><td>${x.why}</td><td>${count(x.s.id)}회</td><td><button class="btn btn-danger btn-sm" onclick="hwWarnGive([${i}])">경고 주기</button></td></tr>`).join('')) + (cand.length > 1 ? `<div class="hw-row" style="margin-top:10px"><button class="btn btn-danger btn-sm" onclick="hwWarnGive(_hwWarn.cand.map((_, i) => i))">${cand.length}명 모두 경고 주기</button></div>` : '') : '<p class="hw-muted">해당하는 학생이 없어요.</p>'}
+      ${now.length ? `<p style="margin:14px 0 4px;font-size:13.5px"><b>이 주에 준 경고 ${now.length}명</b></p>${table(['학생', '사유', '준 사람', ''], now.map(w => `<tr><td><b>${escapeHtml(name(w.student_id) || '퇴원생')}</b></td><td style="white-space:normal">${escapeHtml(w.reason)}</td><td>${escapeHtml(w.by_name) || '–'}</td><td><button class="btn btn-light btn-sm" onclick="hwWarnCancel(${w.id})">취소</button></td></tr>`).join(''))}` : ''}
+      <details class="hw-more" style="margin-bottom:0"><summary>기준과 상관없이 직접 주기</summary><div class="hw-row" style="margin:10px 0 0"><select id="hw-wn-st" aria-label="학생"><option value="">학생 고르기</option>${d.students.filter(s => !given.has(s.id)).map(s => `<option value="${s.id}">${escapeHtml(s.name)} (${cls(s.class_id)})</option>`).join('')}</select><input id="hw-wn-why" class="hw-in" style="flex:1;min-width:160px" maxlength="100" aria-label="경고 사유" placeholder="사유"><button class="btn btn-danger btn-sm" onclick="hwWarnManual()">경고 주기</button></div></details>`}</div></div>
+    <div class="section-card"><div class="section-body"><b>누적 경고</b><p class="hw-muted" style="margin:2px 0 8px">${f.from}부터 ${f.to ? hwAddDays(f.to, 6) + '까지' : '지금까지'} · ${f.limit}회부터 빨갛게 보여요.</p>
+      ${sums.length ? table(['학생', '반', '누적', '받은 주'], sums.map(x => `<tr><td><b>${escapeHtml(x.s.name)}</b></td><td>${cls(x.s.class_id)}</td><td><span class="hw-pill ${x.n >= f.limit ? 'hw-st-miss' : 'hw-st-none'}">${x.n}회</span></td><td style="white-space:normal">${d.warns.filter(w => w.student_id === x.s.id && hwInPeriod(w.week)).map(w => hwMdW(w.week)).join(', ')}</td></tr>`).join('')) : '<p class="hw-muted">경고를 받은 학생이 없어요.</p>'}</div></div>
+    <div class="section-card"><div class="section-body"><b>시상 후보 ${prize.length}명</b><p class="hw-muted" style="margin:2px 0 8px">이 기간에 경고가 없는 학생을 과제 완료율, 기한 내 제출률, 최초 승인율 순으로 보여 줘요. 학부모 화면에는 나오지 않아요.</p>
+      ${prize.length ? table(prizeHead, prize.slice(0, 10).map(prizeRow).join('')) + (prize.length > 10 ? `<details class="hw-more"><summary>나머지 ${prize.length - 10}명</summary>${table(prizeHead, prize.slice(10).map(prizeRow).join(''))}</details>` : '') : '<p class="hw-muted">아직 마감된 과제가 없어요.</p>'}</div></div>`;
+  hwWarnSetRender();
+}
+function hwWarnSetRender() {
+  const f = _hwWarnSet, num = (k, l, min) => `<label>${l} <input id="hw-wn-${k}" class="hw-in" style="width:64px" type="number" inputmode="numeric" min="${min}" max="20" value="${f[k] || ''}"></label>`;
+  document.getElementById('hw-wn-set').innerHTML = `<details class="hw-more" ${_hwWarnOpen || !_hwWarnSaved ? 'open' : ''} ontoggle="_hwWarnOpen=this.open"><summary>경고 기준${_hwWarnSaved ? '' : ' — 아직 저장하지 않은 처음 값이에요'}</summary>
+    <div class="hw-row" style="margin:12px 0 4px">한 주에 하나라도 넘으면 대상 ${num('miss', '미제출', 1)}${num('late', '지각', 1)}${num('fix', '보충 미완료', 1)}<span class="hw-muted">개 이상 · 비우면 안 봐요</span></div>
+    <div class="hw-row">${num('limit', '빨갛게 표시할 누적 횟수', 1)}<label>세는 기간 <input id="hw-wn-from" class="hw-in" type="date" value="${f.from}"></label><label>~ <input id="hw-wn-to" class="hw-in" type="date" value="${f.to ? hwAddDays(f.to, 6) : ''}"></label><span class="hw-muted">끝을 비우면 계속 · 그 날짜가 든 주 월요일~일요일로 맞춰요</span></div>
+    <div class="hw-row"><label><input type="checkbox" id="hw-wn-show" ${f.show ? 'checked' : ''}> 학부모·학생 주간 리포트에 경고와 누적 횟수 보이기</label></div>
+    <button class="btn btn-primary btn-sm" onclick="hwWarnSetSave()">기준 저장</button></details>`;
+}
+async function hwWarnSetSave() {
+  if (_hwBusy) return;
+  const val = k => document.getElementById('hw-wn-' + k).value.trim(), v = {};
+  for (const k of ['miss', 'late', 'fix', 'limit']) {
+    v[k] = val(k) === '' ? 0 : Number(val(k));
+    if (!Number.isInteger(v[k]) || v[k] < 0 || v[k] > 20) { showToast('개수는 1부터 20까지 적어 주세요.'); return; }
+  }
+  if (!v.miss && !v.late && !v.fix) { showToast('기준을 하나는 적어 주세요.'); return; }
+  if (!v.limit) { showToast('누적 횟수를 적어 주세요.'); return; }
+  if (!val('from')) { showToast('세기 시작할 날짜를 골라 주세요.'); return; }
+  v.from = hwMonday(val('from'));
+  v.to = val('to') ? hwMonday(val('to')) : '';
+  if (v.to && v.to < v.from) { showToast('끝나는 날짜가 시작보다 앞이에요.'); return; }
+  if (Date.parse(v.to && v.to < hwThisWeek() ? v.to : hwThisWeek()) - Date.parse(v.from) > 29 * 7 * 86400000) { showToast('기간은 30주까지 셀 수 있어요. 시작 날짜를 늦춰 주세요.', 4000); return; }
+  v.show = document.getElementById('hw-wn-show').checked;
+  if (v.show && !_hwWarnSet.show && !confirm('경고와 사유, 누적 횟수가 공개한 주간 리포트에서 학부모와 학생에게 보여요. 저장할까요?')) return;
+  _hwBusy = true;
+  const r = await apiReqRetry('app_settings?on_conflict=key', 'POST', { key: HW_WARN_KEY, value: v, updated_at: new Date().toISOString() }, 'resolution=merge-duplicates,return=minimal');
+  _hwBusy = false;
+  if (!r.ok) { showToast('❌ 저장하지 못했어요. 다시 눌러 주세요.', 4000); return; }
+  _hwWarnSet = v; _hwWarnSaved = true;
+  showToast('✅ 저장됐어요!');
+  if (_hwTab === 'warn') hwWarnLoad();
+}
+async function hwWarnGive(idx) {
+  const list = idx.map(i => _hwWarn.cand[i]).filter(Boolean).map(x => ({ id: x.s.id, name: x.s.name, why: x.why }));
+  await hwWarnSend(list);
+}
+async function hwWarnManual() {
+  const id = +document.getElementById('hw-wn-st').value, why = document.getElementById('hw-wn-why').value.trim();
+  if (!id || !why) { showToast('학생과 사유를 모두 적어 주세요.'); return; }
+  await hwWarnSend([{ id, name: _hwWarn.students.find(s => s.id === id).name, why }]);
+}
+async function hwWarnSend(list) {
+  if (_hwBusy || !list.length) return;
+  const week = _hwWeek;
+  if (!confirm(`${hwMdW(week)} 경고를 줄까요?\n\n${list.map(x => `· ${x.name}: ${x.why}`).join('\n')}\n\n${_hwWarnSet.show ? '공개한 주간 리포트에서 학부모에게도 보여요.' : '학부모 화면에는 보이지 않아요.'}`)) return;
+  _hwBusy = true;
+  const bad = [];
+  for (const x of list) {
+    const r = await hwCall('warn_give', { student_id: x.id, week, reason: x.why, by: hwBy() });
+    if (!r.ok) bad.push(`${x.name}: ${r.msg}`);
+  }
+  _hwBusy = false;
+  showToast(bad.length ? `❌ ${bad.join(' / ')}` : `✅ ${list.length}명에게 경고를 줬어요.`, bad.length ? 5000 : undefined);
+  if (_hwTab === 'warn') hwWarnLoad();
+}
+async function hwWarnCancel(id) {
+  if (_hwBusy || !confirm('이 경고를 취소할까요?')) return;
+  _hwBusy = true;
+  const r = await hwCall('warn_cancel', { id });
+  _hwBusy = false;
+  showToast(r.ok ? '✅ 취소했어요.' : `❌ ${r.msg}`);
+  if (_hwTab === 'warn') hwWarnLoad();
+}
+
+async function hwStatLoad() {
+  const seq = ++_hwSeq, el = document.getElementById('hw-body'), to = hwThisWeek(), from = hwAddDays(to, -7 * (_hwStatWeeks - 1));
+  hwLoading();
+  const cids = classes.map(c => c.id);
+  const [r, wk] = await Promise.all([hwCall('stats', { from, to }), cids.length ? apiReqRetry(`weeks?class_id=in.(${cids.join(',')})&select=id,class_id,label,test_date,item_config`) : { ok: true, data: [] }]);
+  if (seq !== _hwSeq || _hwTab !== 'stat') return;
+  if (!r.ok) { el.innerHTML = hwFailHtml(r); return; }
+  const end = hwAddDays(to, 6), tests = ((wk.ok && wk.data) || []).filter(w => { const d = rpTestDay(w.test_date || w.label, to); return d >= from && d <= end; });
+  let scores = wk.ok ? [] : null;
+  for (let i = 0; scores && i < tests.length; i += 15) {   // 한 번에 1000줄까지라 나눠 읽는다
+    const s = await apiReqRetry(`scores?week_id=in.(${tests.slice(i, i + 15).map(w => w.id).join(',')})&select=*`);
+    scores = s.ok ? scores.concat(s.data || []) : null;
+  }
+  if (seq !== _hwSeq || _hwTab !== 'stat') return;
+  _hwStat = { ...r.data, from, to, tests, scores };
+  hwStatRender();
+}
+// 학생의 시험 득점률(%) 평균 — 입력된 항목의 점수 ÷ 만점
+function hwScorePct(sid) {
+  const v = _hwStat.tests.map(w => {
+    const sc = _hwStat.scores.find(x => x.week_id === w.id && x.student_id === sid), got = sc ? siWeekItems(w, sc).filter(it => it.value !== null && it.max) : [];
+    return got.length ? got.reduce((a, it) => a + it.value, 0) / got.reduce((a, it) => a + it.max, 0) * 100 : null;
+  }).filter(x => x !== null);
+  return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
+}
+function hwStatRender() {
+  const d = _hwStat, el = document.getElementById('hw-body');
+  if (_hwStatClass && !classes.some(c => String(c.id) === _hwStatClass)) _hwStatClass = '';
+  const st = d.students.filter(s => !_hwStatClass || String(s.class_id) === _hwStatClass), ids = new Set(st.map(s => s.id)), cells = d.cells.filter(c => ids.has(c.s)), T = new Map(d.tasks.map(t => [t.id, t]));
+  const a = hwRates(cells), weeks = Array.from({ length: _hwStatWeeks }, (_, i) => hwAddDays(d.from, i * 7));
+  const head = `<div class="hw-row"><select aria-label="반" onchange="_hwStatClass=this.value;hwStatRender()"><option value="">모든 반</option>${classes.map(c => `<option value="${c.id}" ${String(c.id) === _hwStatClass ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}</select><select aria-label="기간" onchange="_hwStatWeeks=+this.value;hwStatLoad()">${[4, 8, 12].map(n => `<option value="${n}" ${n === _hwStatWeeks ? 'selected' : ''}>최근 ${n}주</option>`).join('')}</select><span class="hw-muted">${d.from} ~ ${hwAddDays(d.to, 6)} 마감 과제</span></div>`;
+  if (!a.all) { el.innerHTML = head + '<p class="hw-muted">이 기간에 낸 과제나 마감된 과제가 없어요. 과제를 3~4주 써 보면 숫자가 쌓여요.</p>'; return; }
+  const cols = ['과제 완료율', '기한 내 제출률', '최초 승인율', '재제출률', '평균 지각'], tds = r => `<td>${hwP(r.done)}</td><td>${hwP(r.time)}</td><td>${hwP(r.first)}</td><td>${hwP(r.re)}</td><td>${hwMin(r.lateMin)}</td>`;
+  const table = (first, rows) => `<div class="hw-scroll"><table class="data-table hw-tight"><thead><tr><th>${first}</th>${cols.map(c => `<th>${c}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
+  const card = (t, note, body) => `<div class="section-card"><div class="section-body"><b>${t}</b>${note ? `<p class="hw-muted" style="margin:2px 0 8px">${note}</p>` : ''}${body}</div></div>`;
+  const group = (keys, of) => keys.map(k => ({ k, r: hwRates(cells.filter(c => of(c) === k)) })).filter(x => x.r.all);
+  const kinds = group([...new Set(d.tasks.map(t => t.kind))], c => T.get(c.t).kind), byWeek = group(weeks, c => hwWeekOfDue(T.get(c.t).due));
+  const people = st.map(s => ({ s, r: hwRates(cells.filter(c => c.s === s.id)) })).filter(x => x.r.all).sort((x, y) => x.r.done - y.r.done || (x.r.first ?? 101) - (y.r.first ?? 101));
+  // 과제와 성적: 완료율 구간별 시험 득점률 평균. 원인을 말해 주는 숫자는 아니다
+  const pair = d.scores ? people.map(x => ({ done: x.r.done, sc: hwScorePct(x.s.id) })).filter(x => x.sc !== null) : [];
+  const bands = [['90% 이상', x => x.done >= 90], ['70~89%', x => x.done >= 70 && x.done < 90], ['70% 미만', x => x.done < 70]].map(([l, f]) => ({ l, v: pair.filter(f) }));
+  const reasons = new Map();
+  cells.forEach(c => c.fix.forEach(m => { const h = HW_WHY.filter(w => m.includes(w[1])).map(w => w[0]); (h.length ? h : ['직접 쓴 문구']).forEach(k => reasons.set(k, (reasons.get(k) || 0) + 1)); }));
+  el.innerHTML = head + `<div class="hw-nums">${[['과제 완료율', hwP(a.done)], ['기한 내 제출률', hwP(a.time)], ['최초 승인율', hwP(a.first)], ['재제출률', hwP(a.re)], ['평균 지각', hwMin(a.lateMin)]].map(([l, v]) => `<span>${l}<b>${v}</b></span>`).join('')}</div>
+    <p class="hw-muted" style="margin-bottom:12px"><b>최초 승인율</b>은 처음 낸 과제가 보충 없이 바로 승인된 비율이에요. 아직 마감 전이고 안 낸 과제는 빼고 계산해요.</p>
+    ${card('학생별', '완료율이 낮은 학생부터예요. 이름을 누르면 주별 변화와 보충 사유가 나와요.', table('학생', people.map(x => `<tr><td><button class="hw-th" style="text-align:left;font-size:13.5px;min-width:0" onclick="hwStatOpen(${x.s.id})"><b>${escapeHtml(x.s.name)}</b>${_hwStatClass ? '' : escapeHtml(siClassName(x.s.class_id))}</button></td>${tds(x.r)}</tr>`).join('')))}
+    ${card('주별 변화', '', table('주', byWeek.map(x => `<tr><td>${hwMdW(x.k)}</td>${tds(x.r)}</tr>`).join('')))}
+    ${card('과제 종류별', '', table('종류', kinds.map(x => `<tr><td>${escapeHtml(x.k)}</td>${tds(x.r)}</tr>`).join('')))}
+    ${card('많이 나온 보충 사유', '', reasons.size ? `<p style="font-size:13.5px">${[...reasons].sort((x, y) => y[1] - x[1]).map(([k, n]) => `${k} <b>${n}건</b>`).join(' · ')}</p>` : '<p class="hw-muted">보충 요청이 없어요.</p>')}
+    ${card('조교별 검수', `모든 반을 합친 숫자예요. '검수까지'는 학생이 낸 때부터 검수한 때까지 평균이고, 검수에 쓴 시간이 아니에요.`, d.checks.length ? `<div class="hw-scroll"><table class="data-table hw-tight"><thead><tr><th>검수한 사람</th><th>검수</th><th>보충 요청</th><th>검수까지</th></tr></thead><tbody>${d.checks.map(c => `<tr><td>${escapeHtml(c.by) || '이름 안 적음'}</td><td>${c.n}건</td><td>${c.fix}건</td><td>${hwMin(c.wait)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="hw-muted">검수한 과제가 없어요.</p>')}
+    ${card('과제와 시험 점수', '과제 완료율이 비슷한 학생끼리 묶은 주간 테스트 득점률 평균이에요. 함께 움직이는지만 보여 주고, 과제 때문에 점수가 올랐다는 뜻은 아니에요.', !d.scores ? '<p class="hw-muted">점수를 읽지 못했어요.</p>' : pair.length < 5 ? `<p class="hw-muted">과제와 시험 점수가 모두 있는 학생이 ${pair.length}명이에요. 5명부터 보여 줘요.</p>` : `<div class="hw-scroll"><table class="data-table hw-tight"><thead><tr><th>과제 완료율</th><th>학생</th><th>시험 득점률 평균</th></tr></thead><tbody>${bands.map(b => `<tr><td>${b.l}</td><td>${b.v.length}명</td><td>${b.v.length ? Math.round(b.v.reduce((x, y) => x + y.sc, 0) / b.v.length) + '%' : '–'}</td></tr>`).join('')}</tbody></table></div>`)}`;
+}
+function hwStatOpen(sid) {
+  const d = _hwStat, s = d.students.find(x => x.id === sid), T = new Map(d.tasks.map(t => [t.id, t])), mine = d.cells.filter(c => c.s === sid);
+  const weeks = Array.from({ length: _hwStatWeeks }, (_, i) => hwAddDays(d.from, i * 7)).map(w => ({ w, r: hwRates(mine.filter(c => hwWeekOfDue(T.get(c.t).due) === w)) })).filter(x => x.r.all);
+  const fix = mine.flatMap(c => c.fix.map(m => ({ t: T.get(c.t), m }))).reverse(), warns = d.warns.filter(w => w.student_id === sid);
+  _hwModalFor = 'stat';
+  document.getElementById('hw-modal-box').innerHTML = `<div class="hw-row" style="justify-content:space-between"><b style="font-size:16px">${escapeHtml(s.name)} · 최근 ${_hwStatWeeks}주</b><button class="btn btn-light btn-sm" onclick="hwCloseModal()">닫기</button></div>
+    <div class="hw-scroll"><table class="data-table hw-tight"><thead><tr><th>주</th><th>완료율</th><th>기한 내</th><th>최초 승인</th></tr></thead><tbody>${weeks.map(x => `<tr><td>${hwMdW(x.w)}</td><td>${hwP(x.r.done)} (${x.r.ok}/${x.r.all})</td><td>${hwP(x.r.time)}</td><td>${hwP(x.r.first)}</td></tr>`).join('')}</tbody></table></div>
+    ${warns.length ? `<p style="margin-top:12px"><b>경고 ${warns.length}회</b><br>${warns.map(w => `${hwMdW(w.week)} · ${escapeHtml(w.reason)}`).join('<br>')}</p>` : ''}
+    <p style="margin-top:12px"><b>보충 사유 ${fix.length}건</b></p>${fix.map(x => `<div class="hw-try"><span class="hw-muted">${escapeHtml(x.t.name)} · ${hwTime(x.t.due)} 마감</span><br>${escapeHtml(x.m)}</div>`).join('') || '<p class="hw-muted">보충 요청이 없어요.</p>'}`;
+  document.getElementById('hw-modal').classList.add('show');
 }
 
 // ── 사진 정리 ──
