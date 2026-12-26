@@ -14380,14 +14380,19 @@ async function hwCall(op, body = {}) {
       headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${ANON_KEY}` },
       body: JSON.stringify({ ...body, password: adminPassword, op })
     });
-  } catch (e) { return { ok: false, status: 0, data: null, msg: '연결하지 못했어요. 인터넷을 확인해 주세요.' }; }
+  } catch (e) {
+    // 함수가 배포되기 전이면 사전 확인(OPTIONS)이 404라 브라우저가 인터넷 끊김과 똑같이 막는다.
+    // 응답 내용을 안 읽는 요청(no-cors)이 닿으면 인터넷은 정상 → 서버 쪽 문제로 안내한다
+    const reach = await fetch(HOMEWORK_URL, { mode: 'no-cors' }).then(() => true, () => false);
+    return reach ? { ok: false, status: 404, data: null, msg: '과제 서버가 아직 준비되지 않았거나 잠시 응답하지 않아요.' }
+      : { ok: false, status: 0, data: null, msg: '연결하지 못했어요. 인터넷을 확인해 주세요.' };
+  }
   if (res.status === 401) handleAuthError();
   const data = await res.json().catch(() => null);
   return { ok: res.ok && !!data, status: res.status, data, msg: (data && data.message) || `서버 오류 (${res.status})` };
 }
 function hwFailHtml(r) {
-  // 함수가 없으면 Supabase가 404를 준다(우리 함수의 404에는 message가 있다)
-  if (r.status === 404 && !(r.data && r.data.error)) return '<div class="hw-warn">서버 준비 전 — supabase/homework.sql 실행과 homework 함수 배포 뒤 쓸 수 있어요.</div>';
+  if (r.status === 404 && !(r.data && r.data.error)) return '<div class="hw-warn"><span>서버 준비 전 — 과제 서버를 운영에 반영한 뒤 쓸 수 있어요. 인터넷 문제가 아니에요.<br>이미 반영했다면 잠시 뒤 다시 불러와 주세요.</span> <button class="btn btn-light btn-sm" onclick="hwOnTabOpen()">다시 불러오기</button></div>';
   return `<div class="hw-warn red">❌ ${escapeHtml(r.msg)} <button class="btn btn-light btn-sm" onclick="hwOnTabOpen()">다시 불러오기</button></div>`;
 }
 // 한국 시간 기준 날짜. 화면을 보는 컴퓨터의 시간대와 상관없이 같다
