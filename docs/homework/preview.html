@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>과제 관리 미리보기</title>
+<meta name="claude:search" content="학원 과제 관리 화면의 눌러 볼 수 있는 미리보기. 학생이 휴대폰 화면에서 과제 사진을 제출하면 조교 검수 목록에 뜨고, 승인하거나 보충을 요청하면 학생 화면과 반별 현황표가 함께 바뀐다. 과제 등록 화면도 있다. 지어낸 예시 자료를 쓴다.">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* 운영 화면(theme.css · admin.html)의 색을 그대로 쓴다. 서버·DB와 연결되지 않은 미리보기 */
+:root{color-scheme:light;--navy:#0f1f3d;--navy2:#1a3060;--acc:#8fb3e8;--accink:#2f5ea8;--acclt:#dbe7f7;--gold:#c8a96e;--cream:#f8f5f0;--gray:#626262;--line:#e2ddd6;--red:#b03225;--redlt:#fdecea;--org:#9a5207;--orglt:#fef0dd;--grn:#1b7a43;--grnlt:#e2f6ea}
+*{box-sizing:border-box;min-width:0;margin:0}
+body{background:#e9e6e1;color:var(--navy);font:15px/1.55 "Noto Sans KR",sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--accink);outline-offset:2px}
+[hidden]{display:none!important}
+.intro{max-width:1360px;margin:auto;padding:18px 20px 12px;display:flex;flex-wrap:wrap;gap:6px 20px;align-items:center;justify-content:space-between}
+.intro h1{font-size:24px;line-height:1.25}
+.intro p{font-size:14px;color:#4d4d4d;max-width:760px}
+.sw{display:none;gap:6px;width:100%}
+.sw button{flex:1;min-height:44px;border:1.5px solid var(--navy);background:#fff;border-radius:10px;font-weight:700}
+.sw button.on{background:var(--navy);color:#fff}
+.stage{max-width:1360px;margin:auto;padding:0 20px 40px;display:grid;grid-template-columns:390px minmax(0,1fr);gap:22px;align-items:start}
+.cap{font-size:13px;color:#4d4d4d;margin:0 4px 8px}
+.cap b{color:var(--navy);font-size:15px;margin-right:6px}
+/* 학생 */
+.phone{background:#f4f6f9;border:9px solid #16181d;border-radius:38px;overflow:hidden;height:790px;display:flex;flex-direction:column;position:relative}
+.ph-head{background:var(--navy);color:#fff;text-align:center;padding:18px 12px 12px}
+.ph-head h2{font-size:18px}.ph-head h2 span{color:var(--acc)}
+.ph-tabs{display:flex;gap:6px;overflow-x:auto;margin-top:12px;scrollbar-width:none}
+.ph-tabs span{flex:none;border:1.5px solid var(--acc);border-radius:8px;padding:6px 11px;font-size:13px;font-weight:500}
+.ph-tabs .on{background:var(--acc);color:var(--navy);font-weight:700}
+.ph-body{flex:1;overflow-y:auto;padding:14px 13px 30px}
+.day{background:#fff;border:1px solid var(--line);border-radius:16px;padding:15px 16px;margin-bottom:14px}
+.day h3{font-size:19px}.day small{color:var(--gray);font-size:13px}
+.bar{height:10px;border-radius:5px;background:#e6e9ef;overflow:hidden;margin:10px 0 6px}
+.bar i{display:block;height:100%;background:var(--grn);transition:width .3s}
+.sec{font-size:14px;font-weight:700;margin:16px 4px 7px}
+.task{display:block;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:14px;padding:13px 14px;margin-bottom:9px}
+.task:hover{border-color:var(--accink)}
+.task .r{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.task b{display:block;font-size:15.5px;margin-top:5px}
+.task small{color:var(--gray);font-size:13px}
+.task q{display:block;quotes:none;margin-top:8px;background:var(--orglt);color:#6e3b05;border-radius:9px;padding:8px 10px;font-size:13.5px}
+.pill{display:inline-block;white-space:nowrap;border-radius:20px;padding:2px 10px;font-size:13px;font-weight:700}
+.ok{background:var(--grnlt);color:var(--grn)}.wait{background:var(--acclt);color:#234c8c}.fix{background:var(--orglt);color:var(--org)}.miss{background:var(--redlt);color:var(--red)}.none{background:#eceef1;color:#555}
+.late{color:var(--red);font-size:13px;font-weight:700;white-space:nowrap}
+.back{border:0;background:none;font-weight:700;color:var(--accink);min-height:44px;padding:0 4px}
+.box{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:11px}
+.box h4{font-size:14px;margin-bottom:4px}
+.box p{font-size:14.5px}
+.shots{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px}
+.shot{position:relative;width:74px}
+.shot svg,.shot img{display:block;width:74px;height:98px;object-fit:cover;border-radius:7px;border:1px solid var(--line);background:#fff}
+.shot button{position:absolute;right:-6px;top:-8px;width:30px;height:30px;border-radius:50%;border:2px solid #fff;background:var(--navy);color:#fff;font-size:14px;line-height:1}
+.btn{border:0;border-radius:10px;min-height:46px;padding:9px 16px;font-weight:700;background:var(--navy);color:#fff}
+.btn:hover{background:var(--navy2)}
+.btn:disabled{background:#d8d8d8;color:#666;cursor:default}
+.btn.line{background:#fff;color:var(--navy);border:1.5px solid #b9b4ab}
+.btn.line:hover{border-color:var(--navy)}
+.btn.full{width:100%}
+.btn.grn{background:var(--grn)}.btn.org{background:#a85a08}
+.btn:disabled{background:#d8d8d8;color:#5c5c5c}
+.pick{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.pick label{display:grid;place-items:center;cursor:pointer;text-align:center}
+.pick input{position:absolute;opacity:0;width:1px;height:1px}
+.pick label:focus-within{outline:3px solid var(--accink)}
+.log{border-top:1px solid var(--line);padding-top:9px;margin-top:9px;font-size:13.5px}
+/* 관리자 */
+.adm{background:var(--cream);border-radius:16px;overflow:hidden;border:1px solid #cfc9bf}
+.adm-top{background:var(--navy);color:#fff;padding:13px 20px;font-weight:700}
+.adm-top em{font-style:normal;color:var(--gold)}
+.tabs{display:flex;background:#fff;border-bottom:1px solid var(--line);padding:0 12px;overflow-x:auto}
+.tabs button{border:0;background:none;padding:12px 14px;min-height:46px;color:var(--gray);white-space:nowrap;border-bottom:3px solid transparent}
+.tabs .on{color:var(--navy);font-weight:700;border-color:var(--gold)}
+.adm-body{padding:16px 18px 22px;min-height:690px}
+.nums{display:flex;flex-wrap:wrap;gap:8px 26px;margin-bottom:14px;font-size:14px;align-items:baseline}
+.nums b{font-size:23px;margin-left:5px;font-variant-numeric:tabular-nums}
+.rev{display:grid;grid-template-columns:172px minmax(0,1fr) 270px;gap:14px;align-items:start}
+.q{display:flex;flex-direction:column;gap:6px;max-height:600px;overflow:auto;padding:2px}
+.q button{text-align:left;border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:8px 10px;font-size:13.5px;min-height:44px}
+.q button.on{border-color:var(--navy);background:var(--navy);color:#fff}
+.q b{display:block;font-size:15px}
+.q .on .late{color:#ffb9b0}
+.photo{background:#34363b;border-radius:12px;padding:12px;color:#fff;text-align:center}
+.photo .big{display:block;margin:auto;border:0;padding:0;background:none;overflow:auto;max-height:520px;width:100%}
+.photo .big svg,.photo .big img{display:block;margin:auto;width:100%;max-width:360px;height:auto;border-radius:3px;background:#fff}
+.photo .big.zoom svg,.photo .big.zoom img{max-width:none;width:190%}
+.nav{display:flex;justify-content:center;align-items:center;gap:12px;margin-top:9px;font-size:14px}
+.nav button{border:1px solid #8b8e96;background:none;color:#fff;border-radius:8px;min-height:40px;padding:0 13px}
+.nav button:disabled{opacity:.35}
+.side h3{font-size:18px}
+.side .crit{font-size:13.5px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 11px;margin:9px 0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 8px}
+.chips button{border:1.5px solid #c9c3b9;background:#fff;border-radius:20px;padding:6px 11px;font-size:13.5px;min-height:38px}
+.chips button.on{background:var(--orglt);border-color:var(--org);color:var(--org);font-weight:700}
+textarea,input[type=text],input[type=date],input[type=time],select{width:100%;border:1.5px solid #c9c3b9;border-radius:9px;padding:9px 11px;background:#fff;font-size:16px}
+textarea{min-height:92px;resize:vertical}
+.side .btn{width:100%;margin-top:8px}
+.empty{text-align:center;padding:90px 20px;color:var(--gray)}.empty b{display:block;font-size:20px;color:var(--navy)}
+.scroll{overflow-x:auto;background:#fff;border:1px solid var(--line);border-radius:12px}
+table{border-collapse:collapse;width:100%}
+th{font-size:13px;color:var(--gray);font-weight:500;padding:10px 6px;border-bottom:1px solid var(--line);vertical-align:bottom}
+th b{display:block;color:var(--navy);font-size:14.5px}
+td{padding:4px 5px;border-bottom:1px solid #efebe5;text-align:center}
+td.name,th.name{text-align:left;padding-left:14px;font-weight:700;position:sticky;left:0;background:#fff;white-space:nowrap}
+.cell{border:0;border-radius:9px;min-height:42px;width:100%;min-width:82px;font-size:13px;font-weight:700;padding:3px 5px;line-height:1.3}
+.cell:hover{box-shadow:inset 0 0 0 2px currentColor}
+.cell small{display:block;color:var(--red);font-size:13px}
+.pct{font-weight:700;font-size:16px;font-variant-numeric:tabular-nums}
+.note{font-size:13.5px;color:#555;margin-top:10px;max-width:760px}
+.form{max-width:700px;display:grid;grid-template-columns:1fr 1fr;gap:13px}
+.form>*{grid-column:1/-1}.form .h{grid-column:auto}
+.form label.f{font-size:13.5px;font-weight:700}.form label.f>*{margin-top:4px;font-weight:400}
+.cls{display:flex;flex-wrap:wrap;gap:8px}
+.cls label{display:flex;align-items:center;gap:7px;background:#fff;border:1.5px solid #c9c3b9;border-radius:9px;padding:0 13px;min-height:44px}
+.err{color:var(--red);font-size:14px;font-weight:700}
+dialog{border:0;border-radius:16px;padding:20px;width:min(520px,92vw);margin:auto;max-height:86vh;overflow:auto;color:var(--navy)}
+dialog::backdrop{background:rgba(15,31,61,.55)}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#16181d;color:#fff;border-radius:12px;padding:10px 16px;display:flex;gap:14px;align-items:center;z-index:9;width:max-content;max-width:92vw;font-size:14.5px}
+#toast button{background:none;border:0;color:var(--acc);font-weight:700;white-space:nowrap;min-height:36px}
+@media(max-width:1180px){.rev{grid-template-columns:minmax(0,1fr) 260px}.q{grid-column:1/-1;flex-direction:row}.q button{flex:none}}
+@media(max-width:1000px){.sw{display:flex}.stage{grid-template-columns:minmax(0,1fr)}.stage>section{display:none}.stage.s>.stu,.stage.a>.admin{display:block}.stu{width:100%;max-width:410px;margin:auto}}
+@media(max-width:640px){.stage{padding:0 10px 30px}.intro{padding:14px 14px 10px}.rev{grid-template-columns:minmax(0,1fr)}.adm-body{padding:14px 11px 20px}.form .h{grid-column:1/-1}.phone{border-width:5px;border-radius:26px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="intro">
+  <div><h1>과제 관리 미리보기</h1>
+  <p>학생 화면에서 과제를 제출해 보세요. 조교 검수 목록에 바로 뜨고, 승인하거나 보충을 요청하면 학생 화면도 바뀝니다. 이름과 과제는 지어낸 예시이고, 저장이나 문자 발송은 되지 않습니다.</p></div>
+  <button class="btn line" data-a="reset">처음 상태로</button>
+  <div class="sw"><button data-a="side" data-v="s">학생 화면</button><button data-a="side" data-v="a">관리자 화면</button></div>
+</header>
+<main class="stage" id="stage">
+  <section class="stu"><p class="cap"><b>학생 휴대폰</b>학부모가 로그인해도 같은 화면을 봅니다</p>
+    <div class="phone"><div class="ph-head"><h2>김종찬 <span>영어 연구소</span></h2><div class="ph-tabs"><span class="on">오늘의 미션</span><span>점수 확인</span><span>단어 공부</span><span>지문 공부</span><span>어법 공부</span></div></div><div class="ph-body" id="stu"></div></div>
+  </section>
+  <section class="admin"><p class="cap"><b>관리자 페이지</b>새로 생기는 '과제' 탭</p>
+    <div class="adm"><div class="adm-top">관리자 페이지 <em>· 과제</em></div><div class="tabs" id="tabs"></div><div class="adm-body" id="adm"></div></div>
+  </section>
+</main>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status" hidden></div>
+<script>
+{
+const $=i=>document.getElementById(i), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const NOW='1/6 21:10', NOWK='2027-01-06T21:10', TODAY='2027-01-06', DOW='일월화수목금토';
+const LAB={ok:'승인 완료',wait:'검수 대기',fix:'보충 필요',miss:'미제출',none:'제출 전'};
+const WHY={'페이지 누락':'빠진 페이지가 있습니다. 전체 페이지를 다시 찍어 제출하세요.','오답 정리 미흡':'틀린 문제의 오답 근거를 적어 다시 제출하세요.','필기 미흡':'지시한 밑줄과 필기를 채워 다시 제출하세요.','채점 미완료':'채점을 마친 뒤 다시 제출하세요.','사진 식별 불가':'사진이 흐려 글씨가 보이지 않습니다. 밝은 곳에서 다시 찍어 주세요.'};
+const ph=(n,k)=>Array.from({length:n},(_,i)=>({seed:k*10+i}));
+const t=(at,n,k,res,msg,by)=>({at,photos:ph(n,k),res,msg,by});
+const fresh=()=>({
+ tasks:[
+  {id:1,kind:'단어',name:'보카시퀀스 DAY 01 암기',how:'영단어 3번 쓰고 뜻 가리고 시험 본 면까지',due:'2027-01-05T23:30'},
+  {id:2,kind:'어법',name:'어법 프린트 1회차',how:'채점하고 틀린 문제에 근거 쓰기',due:'2027-01-05T23:30'},
+  {id:3,kind:'구문',name:'구문 교재 p.12~15',how:'끊어 읽기 표시, 해석은 손으로 쓰기',due:'2027-01-06T23:30'},
+  {id:4,kind:'독해',name:'독해 워크북 3~5번',how:'주제문에 밑줄, 틀린 문제는 오답 근거 쓰기',due:'2027-01-06T23:30'},
+  {id:5,kind:'내신',name:'1과 본문 빈칸 영작',how:'빈칸을 채우고 빨간 펜으로 채점',due:'2027-01-08T23:30'}],
+ stu:['김하늘','이도윤','박서아','최은우','정다온','한지후'],
+ sub:{
+  '0-1':{late:0,tries:[t('1/5 21:40',2,1,'ok','','조교 A')]},
+  '0-4':{late:0,tries:[t('1/6 18:20',3,2,'fix','4번 지문의 주제문 밑줄과 5번 오답 근거가 빠졌습니다. 채워서 다시 제출하세요.','조교 A')]},
+  '1-1':{late:0,tries:[t('1/5 20:11',2,3,'ok','','조교 A')]},'1-2':{late:0,tries:[t('1/5 22:05',2,4,'ok','','조교 B')]},'1-3':{late:0,tries:[t('1/6 19:32',4,5)]},'1-4':{late:0,tries:[t('1/6 20:02',3,6)]},
+  '2-1':{late:0,tries:[t('1/5 19:15',2,7,'ok','','조교 B')]},'2-2':{late:1,tries:[t('1/6 17:48',2,8)]},'2-3':{late:0,tries:[t('1/6 16:30',4,9,'ok','','조교 A')]},'2-4':{late:0,tries:[t('1/6 16:35',2,10,'fix','빠진 페이지가 있습니다. 전체 페이지를 다시 찍어 제출하세요.','조교 A'),t('1/6 20:41',3,11)]},
+  '3-1':{late:1,tries:[t('1/6 00:20',2,12,'ok','','조교 B')]},
+  '4-1':{late:0,tries:[t('1/5 18:02',2,13,'ok','','조교 A')]},'4-2':{late:0,tries:[t('1/5 18:30',2,14,'ok','','조교 A')]},'4-3':{late:0,tries:[t('1/6 15:10',4,15,'ok','','조교 B')]},'4-4':{late:0,tries:[t('1/6 15:22',3,16,'ok','','조교 B')]},'4-5':{late:0,tries:[t('1/6 20:55',2,17)]},
+  '5-1':{late:0,tries:[t('1/5 23:12',1,18,'fix','빠진 페이지가 있습니다. 전체 페이지를 다시 찍어 제출하세요.','조교 B')]},'5-2':{late:0,tries:[t('1/5 23:20',2,19,'ok','','조교 B')]}},
+ ui:{side:'s',tab:'review',task:0,cur:'',pg:0,zoom:false,pick:[],by:'조교 A',txt:'',form:null}
+});
+let S=fresh(), undo=null, timer=0;
+const st=(s,k)=>{const x=S.sub[s+'-'+k.id];if(!x)return k.due<NOWK?'miss':'none';return x.tries.at(-1).res||'wait'};
+const due=k=>{const d=new Date(k.due+'Z');return `${d.getUTCMonth()+1}/${d.getUTCDate()}(${DOW[d.getUTCDay()]}) ${k.due.slice(11)}`};
+const pct=s=>Math.round(S.tasks.filter(k=>st(s,k)==='ok').length/S.tasks.length*100);
+const pill=x=>`<span class="pill ${x}">${LAB[x]}</span>`;
+/* 예시 숙제 사진: 인쇄된 지문 + 손글씨 + 채점 표시 */
+function pic(p){
+ if(p.url)return `<img src="${esc(p.url)}" alt="고른 사진">`;
+ let r=p.seed*7919+13;const R=()=>(r=(r*1103515245+12345)%2147483648)/2147483648;let o='',y=58;
+ for(let q=1;q<=3;q++){o+=`<text x="24" y="${y}" font-size="15" font-weight="700" fill="#222">${q+p.seed%3}.</text>`;
+  for(let l=0;l<4;l++){const w=l==3?90+R()*80:225+R()*20;o+=`<rect x="46" y="${y-9+l*15}" width="${w}" height="5" rx="2" fill="#9a9a9a"/>`;if(l==1)o+=`<path d="M${60+R()*40} ${y+13}q50 3 ${90+R()*50} 0" stroke="#2456b8" stroke-width="2" fill="none"/>`}
+  for(let l=0;l<2;l++){let x=50,d=`M50 ${y+62+l*17}`;while(x<200+R()*70){d+=`q${2+R()*3} ${-10+R()*4} ${5+R()*3} 0t${3+R()*4} ${R()*3-1.5}`;x+=11}o+=`<path d="${d}" stroke="#26365f" stroke-width="1.7" fill="none"/>`}
+  o+=R()>.3?`<circle cx="30" cy="${y-5}" r="17" stroke="#d33" stroke-width="2.4" fill="none"/>`:`<path d="M14 ${y+8}l32-28" stroke="#d33" stroke-width="2.8"/>`;y+=112}
+ return `<svg viewBox="0 0 300 400" role="img" aria-label="예시 숙제 사진"><rect width="300" height="400" fill="#fbfaf5"/><rect x="24" y="16" width="120" height="8" rx="2" fill="#55627c"/>${o}</svg>`}
+const logs=x=>x.tries.map((a,i)=>`<div class="log"><b>${i+1}번째 제출</b> ${esc(a.at)} ${a.res?pill(a.res):pill('wait')}${a.by?` <small>${esc(a.by)}</small>`:''}${a.msg?`<p>${esc(a.msg)}</p>`:''}<div class="shots">${a.photos.map(p=>`<div class="shot">${pic(p)}</div>`).join('')}</div></div>`).join('');
+
+function drawStu(){
+ const u=S.ui,k=S.tasks.find(k=>k.id===u.task);
+ if(k){const x=S.sub['0-'+k.id],z=st(0,k),can=z!=='ok'&&z!=='wait',last=x&&x.tries.at(-1);
+  $('stu').innerHTML=`<button class="back" data-a="home">‹ 목록으로</button>
+  <div class="box"><div>${pill(z)} ${x&&x.late?'<span class="late">지각 제출</span>':''}</div><h3 style="margin:7px 0 3px">${esc(k.name)}</h3><small>마감 ${due(k)}</small></div>
+  ${z==='fix'?`<div class="box" style="background:var(--orglt)"><h4>이렇게 보충하세요</h4><p>${esc(last.msg)}</p></div>`:''}
+  <div class="box"><h4>이렇게 해야 인정돼요</h4><p>${esc(k.how)}</p></div>
+  ${can?`<div class="box"><h4>${x?'다시 제출하기':'사진 올리기'}</h4><p>페이지 순서대로 여러 장을 고를 수 있어요.</p>
+   <div class="shots">${u.pick.map((p,i)=>`<div class="shot">${pic(p)}<button data-a="drop" data-v="${i}" aria-label="${i+1}번째 사진 빼기">✕</button></div>`).join('')}</div>
+   ${u.size?`<p style="font-size:13px;margin-top:6px">${esc(u.size)}</p>`:''}
+   <div class="pick"><label class="btn line">내 사진 고르기<input type="file" id="file" accept="image/*" multiple></label><button class="btn line" data-a="sample">예시 사진 넣기</button></div>
+   ${k.due<NOWK?'<p class="late" style="margin-top:10px;white-space:normal">마감이 지나 지각으로 기록돼요.</p>':''}
+   <button class="btn full" style="margin-top:10px" data-a="submit" ${u.pick.length?'':'disabled'}>${u.pick.length?u.pick.length+'장 제출하기':'사진을 먼저 골라 주세요'}</button></div>`:''}
+  ${z==='wait'?'<div class="box"><p>제출했어요. 선생님이 확인하면 여기에 결과가 나와요.</p></div>':''}
+  ${x?`<div class="box"><h4>제출 기록</h4>${logs(x)}</div>`:''}`;return}
+ const g={fix:[],old:[],today:[],next:[],wait:[],done:[]};
+ S.tasks.forEach(k=>{const z=st(0,k);g[z==='ok'?'done':z==='fix'?'fix':z==='wait'?'wait':z==='miss'?'old':k.due.slice(0,10)<=TODAY?'today':'next'].push(k)});
+ const row=k=>{const z=st(0,k),x=S.sub['0-'+k.id];return `<button class="task" data-a="open" data-v="${k.id}"><span class="r"><small>${esc(k.kind)}</small><span>${x&&x.late?'<span class="late">지각</span> ':''}${pill(z)}</span></span><b>${esc(k.name)}</b><small>마감 ${due(k)}</small>${z==='fix'?`<q>${esc(x.tries.at(-1).msg)}</q>`:''}</button>`};
+ const sec=(h,a)=>a.length?`<h3 class="sec">${h}</h3>${a.map(row).join('')}`:'', n=S.tasks.filter(k=>st(0,k)==='ok').length;
+ $('stu').innerHTML=`<div class="day"><small>고2 시범반 · 김하늘</small><h3>1월 6일 수요일</h3><div class="bar"><i style="width:${pct(0)}%"></i></div><div>이번 주 과제 <b>${S.tasks.length}개 중 ${n}개 승인</b> (${pct(0)}%)</div></div>`
+  +sec('보충해서 다시 내야 해요',g.fix)+sec('지난 과제, 아직 안 냈어요',g.old)+sec('오늘 마감',g.today)+sec('다음 과제',g.next)+sec('선생님이 확인하고 있어요',g.wait)+sec('끝낸 과제',g.done)}
+
+const queue=()=>Object.keys(S.sub).filter(q=>!S.sub[q].tries.at(-1).res).sort((a,b)=>S.sub[a].tries.at(-1).at<S.sub[b].tries.at(-1).at?-1:1);
+const split=q=>{const [s,i]=q.split('-');return [+s,S.tasks.find(k=>k.id===+i)]};
+function counts(){const c={ok:0,wait:0,fix:0,miss:0,none:0};S.stu.forEach((_,s)=>S.tasks.forEach(k=>c[st(s,k)]++));return c}
+function drawAdm(){
+ const u=S.ui,q=queue();
+ $('tabs').innerHTML=[['review',`검수하기 ${q.length}`],['board','반별 현황'],['add','과제 등록']].map(([v,l])=>`<button class="${u.tab===v?'on':''}" data-a="tab" data-v="${v}">${l}</button>`).join('');
+ (u.tab==='review'?drawRev:u.tab==='board'?drawBoard:drawForm)(q)}
+function drawRev(q){
+ const u=S.ui,c=counts(),re=q.filter(x=>S.sub[x].tries.length>1).length;
+ if(!q.includes(u.cur)){u.cur=q[0]||'';u.pg=0;u.zoom=false;u.txt='';u.why=[]}
+ let h=`<div class="nums"><span>새 제출<b>${q.length-re}</b></span><span>재제출<b>${re}</b></span><span>보충 요청 중<b>${c.fix}</b></span><span>미제출<b style="color:var(--red)">${c.miss}</b></span><span>승인 완료<b>${c.ok}</b></span></div>`;
+ if(!u.cur){$('adm').innerHTML=h+'<div class="empty"><b>검수할 과제가 없습니다</b>학생 화면에서 과제를 제출하면 여기에 나타납니다.</div>';return}
+ const [s,k]=split(u.cur),x=S.sub[u.cur],a=x.tries.at(-1),N=a.photos.length;
+ h+=`<div class="rev"><div class="q">${q.map(v=>{const [s,k]=split(v),x=S.sub[v];return `<button class="${v===u.cur?'on':''}" data-a="cur" data-v="${v}"><b>${esc(S.stu[s])}</b>${esc(k.kind)}${x.tries.length>1?' · 재제출':''}${x.late?' <span class="late">지각</span>':''}</button>`}).join('')}</div>
+ <div class="photo"><button class="big ${u.zoom?'zoom':''}" data-a="zoom" aria-label="사진 확대·축소">${pic(a.photos[u.pg])}</button><div class="nav"><button data-a="pg" data-v="-1" ${u.pg?'':'disabled'}>이전</button>${u.pg+1} / ${N}장<button data-a="pg" data-v="1" ${u.pg<N-1?'':'disabled'}>다음</button><button data-a="zoom">${u.zoom?'축소':'확대'}</button></div></div>
+ <div class="side"><h3>${esc(S.stu[s])}</h3><div>${esc(k.name)}</div><small style="font-size:13px;color:var(--gray)">${esc(a.at)} 제출 · ${x.tries.length}번째${x.late?' · <span class="late">지각</span>':''}</small>
+ <div class="crit"><b>인정 기준</b><br>${esc(k.how)}</div>
+ ${x.tries.length>1?`<div class="crit" style="background:var(--orglt)"><b>지난번 보충 요청</b><br>${esc(x.tries.at(-2).msg)}</div>`:''}
+ <button class="btn grn" data-a="ok">승인하고 다음으로</button>
+ <div style="margin-top:14px;font-weight:700;font-size:14px">부족한 점 (누르면 문구가 들어갑니다)</div>
+ <div class="chips">${Object.keys(WHY).map(w=>`<button class="${(u.why||[]).includes(w)?'on':''}" data-a="why" data-v="${w}">${w}</button>`).join('')}</div>
+ <textarea id="txt" aria-label="보충 요청 문구" placeholder="학생과 학부모에게 보이는 문구">${esc(u.txt)}</textarea>
+ <button class="btn org" id="fixbtn" data-a="fix" ${u.txt.trim()?'':'disabled'}>보충 요청하고 다음으로</button>
+ <label style="display:block;font-size:13.5px;margin-top:12px">검수한 사람<select id="by">${['조교 A','조교 B','선생님'].map(b=>`<option ${b===u.by?'selected':''}>${b}</option>`).join('')}</select></label></div></div>`;
+ $('adm').innerHTML=h}
+function drawBoard(){
+ $('adm').innerHTML=`<div class="nums"><b style="margin:0;font-size:18px">고2 시범반 · 1월 1주차</b><span>칸을 누르면 사진과 검수 기록이 열립니다</span></div>
+ <div class="scroll"><table><thead><tr><th class="name">학생</th>${S.tasks.map(k=>`<th><b>${esc(k.kind)}</b>${due(k)}</th>`).join('')}<th><b>과제%</b>승인 기준</th></tr></thead><tbody>${S.stu.map((n,s)=>`<tr><td class="name">${esc(n)}</td>${S.tasks.map(k=>{const z=st(s,k),x=S.sub[s+'-'+k.id];return `<td><button class="cell ${z}" data-a="cell" data-v="${s}-${k.id}">${LAB[z]}${x&&x.late?'<small>지각</small>':''}</button></td>`}).join('')}<td class="pct">${pct(s)}%</td></tr>`).join('')}</tbody></table></div>
+ <p class="note">과제%는 점수 입력 탭의 과제% 칸에 들어갈 값입니다. 승인만 완료로 세고, 지각은 승인되면 인정하되 표시는 남깁니다. 조교가 과제% 칸을 직접 고치면 그 값을 덮어쓰지 않습니다.</p>`}
+function drawForm(){
+ const f=S.ui.form||(S.ui.form={kind:'단어',name:'',how:'',d:'2027-01-07',h:'23:30'});
+ $('adm').innerHTML=`<form class="form" id="form"><div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><h3 style="flex:1">새 과제</h3><button type="button" class="btn line" data-a="copy">지난 과제 불러오기</button></div>
+ <div class="cls"><label><input type="checkbox" checked disabled> 고2 시범반</label><label><input type="checkbox" id="c2"> 고1 화·목반</label><label><input type="checkbox" id="c3"> 고3 토요반</label></div>
+ <label class="f h">종류<select id="f-kind">${['단어','어법','구문','독해','내신','오답노트','보강 영상'].map(v=>`<option ${v===f.kind?'selected':''}>${v}</option>`).join('')}</select></label>
+ <label class="f h">과제 이름과 범위<input type="text" id="f-name" value="${esc(f.name)}" placeholder="보카시퀀스 DAY 02 암기"></label>
+ <label class="f">인정 기준 (학생과 조교에게 함께 보입니다)<textarea id="f-how" placeholder="예: 채점하고 틀린 문제에 근거 쓰기">${esc(f.how)}</textarea></label>
+ <label class="f h">마감 날짜<input type="date" id="f-d" value="${f.d}"></label><label class="f h">마감 시각<input type="time" id="f-h" value="${f.h}"></label>
+ <div class="err" id="ferr"></div><button class="btn" type="submit">과제 등록</button></form><p class="note">등록하면 학생 화면과 반별 현황에 바로 나타납니다.</p>`}
+function draw(){$('stage').className='stage '+S.ui.side;document.querySelectorAll('.sw button').forEach(b=>b.classList.toggle('on',b.dataset.v===S.ui.side));drawStu();drawAdm()}
+function toast(m,un){clearTimeout(timer);$('toast').hidden=false;$('toast').innerHTML=`<span>${esc(m)}</span>${un?'<button data-a="undo">되돌리기</button>':''}`;timer=setTimeout(()=>$('toast').hidden=true,6000)}
+function judge(res){const u=S.ui;undo=JSON.stringify(S);const [s,k]=split(u.cur),a=S.sub[u.cur].tries.at(-1);a.res=res;a.by=u.by;a.msg=res==='fix'?u.txt.trim():'';
+ u.cur='';toast(`${S.stu[s]} · ${k.kind} ${res==='ok'?'승인했어요':'보충을 요청했어요'}`,true)}
+const act={
+ reset(){S=fresh();$('toast').hidden=true},side(v){S.ui.side=v},tab(v){S.ui.tab=v},
+ home(){S.ui.task=0;S.ui.pick=[];S.ui.size='';$('stu').scrollTop=0},open(v){S.ui.task=+v;S.ui.pick=[];S.ui.size='';$('stu').scrollTop=0},
+ sample(){S.ui.pick.push({seed:200+Math.floor(Math.random()*800)})},drop(v){S.ui.pick.splice(+v,1);S.ui.size=''},
+ submit(){const u=S.ui,k=S.tasks.find(k=>k.id===u.task),key='0-'+k.id,x=S.sub[key]||(S.sub[key]={late:k.due<NOWK?1:0,tries:[]});x.tries.push({at:NOW,photos:u.pick});u.pick=[];u.size='';u.task=0;u.tab='review';u.cur=key;u.pg=0;u.zoom=false;u.txt='';u.why=[];$('stu').scrollTop=0;toast('제출했어요. 관리자 화면의 검수 목록에 떴어요')},
+ cur(v){Object.assign(S.ui,{cur:v,pg:0,zoom:false,txt:'',why:[]})},pg(v){S.ui.pg+=+v},zoom(){S.ui.zoom=!S.ui.zoom},
+ why(v){const u=S.ui;u.why=u.why||[];if(u.why.includes(v)){u.why=u.why.filter(w=>w!==v);u.txt=u.txt.replace(WHY[v],'').replace(/\n{2,}/g,'\n').trim()}else{u.why.push(v);u.txt=(u.txt.trim()+'\n'+WHY[v]).trim()}},
+ ok(){judge('ok')},fix(){if(S.ui.txt.trim())judge('fix')},undo(){if(undo){S=JSON.parse(undo);undo=null;$('toast').hidden=true}},
+ cell(v){const [s,k]=split(v),x=S.sub[v];$('dlg').innerHTML=`<h3>${esc(S.stu[s])} · ${esc(k.name)}</h3><div style="margin-top:6px">${pill(st(s,k))} ${x&&x.late?'<span class="late">지각 제출</span>':''}</div>${x?logs(x):'<p style="margin-top:12px">아직 제출한 사진이 없습니다.</p>'}<div style="display:flex;gap:8px;margin-top:16px">${x&&!x.tries.at(-1).res?`<button class="btn" data-a="go" data-v="${v}">검수하러 가기</button>`:''}<button class="btn line" data-a="close">닫기</button></div>`;$('dlg').showModal()},
+ close(){$('dlg').close()},go(v){$('dlg').close();S.ui.tab='review';act.cur(v)},
+ copy(){Object.assign(S.ui.form,{kind:'단어',name:'보카시퀀스 DAY 02 암기',how:S.tasks[0].how})}};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;act[b.dataset.a](b.dataset.v);draw()});
+document.addEventListener('input',e=>{const i=e.target.id;if(i==='txt'){S.ui.txt=e.target.value;$('fixbtn').disabled=!e.target.value.trim()}else if(i==='by')S.ui.by=e.target.value;else if(i.startsWith('f-'))S.ui.form[i.slice(2)]=e.target.value});
+document.addEventListener('submit',e=>{e.preventDefault();const f=S.ui.form;if(!f.name.trim()||!f.how.trim()||!f.d||!f.h){$('ferr').textContent='과제 이름, 인정 기준, 마감을 모두 채워 주세요.';return}
+ S.tasks.push({id:Math.max(...S.tasks.map(k=>k.id))+1,kind:f.kind,name:f.name.trim(),how:f.how.trim(),due:f.d+'T'+f.h});S.ui.form=null;S.ui.tab='board';S.ui.task=0;toast('과제를 등록했어요');draw()});
+/* 실제 기능과 같은 방식으로 긴 쪽 1600px JPEG로 줄인다. 사진은 이 브라우저 밖으로 나가지 않는다 */
+document.addEventListener('change',async e=>{if(e.target.id!=='file')return;const u=S.ui,task=u.task;let a=0,b=0,bad=0;
+ for(const f of [...e.target.files]){try{const m=await createImageBitmap(f),r=Math.min(1,1600/Math.max(m.width,m.height)),c=document.createElement('canvas');c.width=m.width*r;c.height=m.height*r;c.getContext('2d').drawImage(m,0,0,c.width,c.height);const url=c.toDataURL('image/jpeg',.72);if(S.ui.task!==task)return;S.ui.pick.push({url});a+=f.size;b+=url.length*.75}catch{bad++}}
+ const mb=n=>(n/1048576).toFixed(2)+'MB';S.ui.size=(a?`사진 크기를 ${mb(a)}에서 ${mb(b)}로 줄였어요. `:'')+(bad?`${bad}장은 열 수 없는 형식이에요.`:'');draw()});
+const start=d=>{if(d&&d.S)S=d.S;draw()};
+window.claude?.hot?.snapshot(()=>({S}));
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
+}
+</script>
+</body>
+</html>

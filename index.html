@@ -769,6 +769,39 @@
         font-size: 11px;
         color: var(--gray);
       }
+      /* 오늘의 미션 (과제, 2026-12-26) */
+      .hm-banner { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 48px; margin-bottom: 14px; padding: 11px 16px; border: 1.5px solid var(--accent-ink); border-radius: 12px; background: var(--accent-light); color: var(--navy); font-size: 14px; font-family: "Noto Sans KR", sans-serif; cursor: pointer; }
+      .hm-day, .hm-box { background: var(--white); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; margin-bottom: 12px; color: var(--navy); font-size: 14.5px; line-height: 1.6; }
+      .hm-day h2, .hm-box h2 { font-size: 19px; line-height: 1.4; margin: 3px 0; overflow-wrap: anywhere; }
+      .hm-box h4 { font-size: 13.5px; margin-bottom: 3px; }
+      .hm-box p { white-space: pre-line; overflow-wrap: anywhere; }
+      .hm-box.fix { background: var(--orange-light); border-color: #f6d5b0; }
+      .hm-h { font-size: 14px; font-weight: 700; color: var(--navy); margin: 18px 4px 8px; }
+      .hm-task { display: block; width: 100%; text-align: left; background: var(--white); border: 1px solid var(--border); border-radius: 14px; padding: 13px 15px; margin-bottom: 9px; color: var(--navy); font-family: "Noto Sans KR", sans-serif; cursor: pointer; }
+      .hm-task b { display: block; font-size: 15.5px; margin: 4px 0 2px; overflow-wrap: anywhere; }
+      .hm-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+      .hm-sub { font-size: 13px; color: var(--gray); font-weight: 400; }
+      .hm-fix { display: block; margin-top: 8px; padding: 8px 10px; border-radius: 9px; background: var(--orange-light); color: #7a3f04; font-size: 13.5px; line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; }
+      .hm-pill { display: inline-block; white-space: nowrap; border-radius: 999px; padding: 3px 10px; font-size: 12.5px; font-weight: 700; }
+      .hm-pill.ok { background: var(--green-light); color: #17703c; }
+      .hm-pill.wait { background: var(--accent-light); color: #234c8c; }
+      .hm-pill.fix { background: #fde7cb; color: #8f4a05; }
+      .hm-pill.miss { background: var(--red-light); color: #a92c20; }
+      .hm-pill.none { background: #eceef1; color: #555; }
+      .hm-late { color: #a92c20; font-size: 13px; font-weight: 700; }
+      .hm-shots { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+      .hm-shot { position: relative; width: 78px; height: 104px; }
+      .hm-shot img { width: 100%; height: 100%; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); display: block; }
+      .hm-shot span { position: absolute; left: 4px; bottom: 4px; background: var(--navy); color: var(--white); border-radius: 6px; padding: 0 6px; font-size: 12px; }
+      .hm-shot button { position: absolute; right: -8px; top: -8px; width: 32px; height: 32px; border-radius: 50%; border: 2px solid var(--white); background: var(--navy); color: var(--white); font-size: 13px; cursor: pointer; }
+      .hm-link { border: none; background: none; color: var(--accent-ink); font-size: 14px; font-weight: 700; font-family: "Noto Sans KR", sans-serif; padding: 10px 2px; cursor: pointer; }
+      .hm-try { border-top: 1px solid var(--border); padding: 10px 0 6px; margin-top: 8px; }
+      .rt-btn2 input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+      .rt-btn2:focus-within { outline: 3px solid var(--accent-ink); outline-offset: 2px; }
+      .hm-off { opacity: 0.5; }
+      .hm-ref { text-decoration: none; margin: 0 0 12px; background: var(--white); }
+      .hm-bar { height: 10px; border-radius: 999px; background: #e6e9ef; overflow: hidden; margin: 5px 0 9px; }
+      .hm-bar div { height: 100%; border-radius: 999px; background: #1b7a43; }
     </style>
   </head>
   <body>
@@ -776,6 +809,7 @@
       <h1>김종찬 <span>영어 연구소</span></h1>
       <div class="tab-nav" id="tab-nav">
         <button class="tab-btn active" data-tab="scores" onclick="switchTab('scores')">점수 확인</button>
+        <button class="tab-btn" data-tab="homework" onclick="switchTab('homework')" style="display: none">오늘의 미션</button>
         <button class="tab-btn" data-tab="retest" onclick="switchTab('retest')" style="display: none">재시험</button>
         <button class="tab-btn" data-tab="vocab" onclick="switchTab('vocab')">단어 공부</button>
         <button class="tab-btn" data-tab="passage" onclick="switchTab('passage')">지문 공부</button>
@@ -832,6 +866,9 @@
           <div class="student-name" id="result-name"></div>
           <div class="student-class" id="result-class"></div>
         </div>
+
+        <!-- 낼 과제가 있을 때만 (2026-12-26) -->
+        <button type="button" class="hm-banner" id="hm-banner" style="display: none" onclick="switchTab('homework')"></button>
 
         <!-- 클리닉 신청 (2026-11): 선생님이 정해 둔 시간 중에서 고른다. 변경·취소는 학부모·선생님께 문자(신청은 문자 없음) -->
         <div class="card" id="clinic-book-card" style="display: none">
@@ -890,6 +927,11 @@
       <!-- 재시험 탭 (온라인 클리닉, 2026-12): 승인된 학생이 입장 → 대기실 → 조교가 연 과목 시험 → 결과 · 오답 정리. 내용은 rtRender가 그린다 -->
       <div id="retest-section" style="display: none">
         <div id="rt-body"></div>
+      </div>
+
+      <!-- 오늘의 미션 탭 (과제, 2026-12-26): 과제 목록 → 사진 제출 → 검수 결과. 내용은 hmRender가 그린다 -->
+      <div id="homework-section" style="display: none">
+        <div id="hm-body"></div>
       </div>
     </div>
 
@@ -1156,6 +1198,8 @@
 
         renderPeriodSelector();
         loadClinicBooking();
+        hmStop();
+        hmFetch(); // 과제(오늘의 미션) — 있으면 탭과 안내 줄이 나타난다
         rtInit(); // 온라인 클리닉(재시험) 상태 — 클리닉 카드의 온라인 고르기와 재시험 탭이 같은 응답을 쓴다
       }
 
@@ -3620,6 +3664,312 @@
         if (_rtA && _rtA.dirty && !_rtA.submitting) rtSaveNow(true);
       });
 
+      // ── 오늘의 미션 · 과제 제출 (2026-12-26, hm 접두사) ──
+      // 같은 도메인의 /api/homework (vercel.json rewrite → Supabase 함수 homework). 로그인 세션 쿠키로 학생을 확인한다.
+      // 상태·지각은 서버가 계산한다. 사진은 이 기기에서 긴 쪽 1600px JPEG로 줄여 비공개 보관함에 바로 올리고(PUT), 그 경로로 제출한다.
+      // 서버가 없거나 과제가 없으면 탭·안내 줄이 안 보이고 나머지 화면은 그대로다.
+      const HOMEWORK_URL = "/api/homework";
+      const HM_STATE = { ok: "승인 완료", wait: "검수 대기", fix: "보충 필요", miss: "미제출", none: "제출 전" };
+      const HM_MAX = 20;
+      let _hmData = null; // { now, tasks }
+      let _hmGen = 0; // 로그아웃하면 올려서 늦게 온 응답을 버린다
+      let _hmOpen = 0; // 열어 둔 과제 id (0 = 목록)
+      let _hmPicks = []; // 고른 사진 [{ blob, url }]
+      let _hmTabOn = false;
+      let _hmBusy = "";
+      let _hmMsg = null; // { text, ok }
+      let _hmPhotos = {}; // 제출 id → 사진 주소들 | 'loading' | 'error'
+
+      function hmAttr(s) {
+        return escapeHtml(s).replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+      }
+      async function hmCall(body) {
+        const gen = _hmGen;
+        try {
+          const res = await fetch(HOMEWORK_URL, {
+            method: body ? "POST" : "GET",
+            credentials: "same-origin",
+            cache: "no-store",
+            headers: body ? { "Content-Type": "application/json" } : {},
+            body: body ? JSON.stringify(body) : undefined,
+          });
+          const data = await res.json().catch(() => null);
+          return { ok: res.ok && !!data, data, stale: gen !== _hmGen, msg: (data && data.message) || "연결이 안 돼요. 잠시 후 다시 해 주세요." };
+        } catch (e) {
+          return { ok: false, data: null, stale: gen !== _hmGen, msg: "연결이 안 돼요. 잠시 후 다시 해 주세요." };
+        }
+      }
+      function hmStop() {
+        _hmGen++;
+        hmClearPicks();
+        _hmData = null;
+        _hmOpen = 0;
+        _hmTabOn = false;
+        _hmBusy = "";
+        _hmMsg = null;
+        _hmPhotos = {};
+        document.getElementById("homework-section").style.display = "none";
+        document.getElementById("hm-body").innerHTML = "";
+        hmSyncTab();
+      }
+      function hmClearPicks() {
+        _hmPicks.forEach((p) => URL.revokeObjectURL(p.url));
+        _hmPicks = [];
+      }
+      async function hmFetch() {
+        if (!currentStudent || _hmBusy) return;
+        const r = await hmCall(null);
+        if (r.stale || _hmBusy) return;
+        if (r.ok && Array.isArray(r.data.tasks)) hmApply(r.data);
+        else if (_hmData && _hmTabOn) {
+          _hmMsg = { text: r.msg, ok: false };
+          hmRender();
+        }
+      }
+      function hmApply(data) {
+        _hmData = data;
+        if (_hmOpen && !data.tasks.some((t) => t.id === _hmOpen)) {
+          _hmOpen = 0;
+          hmClearPicks();
+        }
+        hmSyncTab();
+        hmRender();
+      }
+      const hmTodo = () => (_hmData ? _hmData.tasks.filter((t) => t.state === "fix" || t.state === "miss" || t.state === "none") : []);
+      // 탭 버튼과 성적 화면 위 안내 줄
+      function hmSyncTab() {
+        const btn = document.querySelector('#tab-nav .tab-btn[data-tab="homework"]');
+        const on = !!(currentStudent && _hmData && _hmData.tasks.length);
+        const todo = on ? hmTodo() : [];
+        btn.style.display = on ? "" : "none";
+        btn.classList.toggle("rt-dot", todo.some((t) => t.state !== "none"));
+        const bar = document.getElementById("hm-banner");
+        bar.style.display = todo.length ? "flex" : "none";
+        const fix = todo.filter((t) => t.state === "fix").length;
+        bar.innerHTML = `<span><b>낼 과제 ${todo.length}개</b>${fix ? ` · 보충 ${fix}개` : ""}</span><span>오늘의 미션 ›</span>`;
+        if (!on && _hmTabOn) switchTab("scores");
+      }
+      function hmShowTab(on) {
+        if (!currentStudent) return;
+        _hmTabOn = on;
+        document.getElementById("homework-section").style.display = on ? "block" : "none";
+        if (!on) return;
+        document.getElementById("result-section").style.display = "none";
+        hmRender();
+        hmFetch();
+      }
+      // 시각 표시는 기기 시간대와 상관없이 한국 시간으로
+      function hmTime(iso) {
+        const d = new Date(Date.parse(iso) + 9 * 3600000);
+        return `${d.getUTCMonth() + 1}/${d.getUTCDate()}(${"일월화수목금토"[d.getUTCDay()]}) ${d.toISOString().slice(11, 16)}`;
+      }
+      const hmDay = (iso) => new Date(Date.parse(iso) + 9 * 3600000).toISOString().slice(0, 10);
+      const hmPill = (t) => `${t.late ? '<span class="hm-late">지각</span> ' : ""}<span class="hm-pill ${t.state}">${HM_STATE[t.state] || ""}</span>`;
+
+      function hmRender() {
+        const box = document.getElementById("hm-body");
+        if (!_hmData) {
+          box.innerHTML = "";
+          return;
+        }
+        const t = _hmData.tasks.find((x) => x.id === _hmOpen);
+        box.innerHTML = t ? hmTaskHtml(t) : hmListHtml();
+      }
+      function hmMsgHtml() {
+        return _hmMsg ? `<div class="cb-msg ${_hmMsg.ok ? "ok" : "err"}" role="status" style="margin-bottom:10px">${escapeHtml(_hmMsg.text)}</div>` : "";
+      }
+      // 이번 주(월~일, 한국 시간) 마감 과제 중 승인된 수
+      function hmProgressHtml() {
+        const day = hmDay(_hmData.now), at = Date.parse(day + "T00:00:00Z");
+        const from = new Date(at - ((new Date(at).getUTCDay() + 6) % 7) * 86400000);
+        const a = from.toISOString().slice(0, 10), b = new Date(from.getTime() + 6 * 86400000).toISOString().slice(0, 10);
+        const week = _hmData.tasks.filter((t) => hmDay(t.due) >= a && hmDay(t.due) <= b);
+        if (!week.length) return "";
+        const ok = week.filter((t) => t.state === "ok").length, pct = Math.round((ok / week.length) * 100);
+        return `<div class="hm-row" style="margin-top:8px"><span>이번 주 과제 진행률</span><b>${ok}/${week.length} (${pct}%)</b></div><div class="hm-bar"><div style="width:${pct}%"></div></div>`;
+      }
+      // 보충 기한이 지나도 낼 수 있다. 표시만 한다
+      function hmRedoHtml(t) {
+        const last = t.tries[t.tries.length - 1];
+        if (t.state !== "fix" || !last || !last.redo_due) return "";
+        const over = Date.parse(last.redo_due) < Date.parse(_hmData.now);
+        return `<span class="${over ? "hm-late" : "hm-sub"}">보충 기한 ${hmTime(last.redo_due)}${over ? " 지남" : "까지"}</span>`;
+      }
+      function hmListHtml() {
+        const today = hmDay(_hmData.now);
+        const g = { fix: [], old: [], today: [], next: [], wait: [], done: [] };
+        _hmData.tasks.forEach((t) => {
+          const k = t.state === "ok" ? "done" : t.state === "fix" ? "fix" : t.state === "wait" ? "wait" : t.state === "miss" ? "old" : hmDay(t.due) <= today ? "today" : "next";
+          g[k].push(t);
+        });
+        g.done.reverse();
+        const row = (t) => {
+          const last = t.tries[t.tries.length - 1];
+          return `<button type="button" class="hm-task" onclick="hmOpenTask(${t.id})">
+            <span class="hm-row"><span class="hm-sub">${escapeHtml(t.kind)}</span><span>${hmPill(t)}</span></span>
+            <b>${escapeHtml(t.name)}</b><span class="hm-sub">마감 ${hmTime(t.due)}</span>
+            ${t.state === "fix" && last ? `<span class="hm-fix">${escapeHtml(last.msg)}</span>${hmRedoHtml(t)}` : ""}</button>`;
+        };
+        const sec = (title, a) => (a.length ? `<h3 class="hm-h">${title}</h3>${a.map(row).join("")}` : "");
+        const d = new Date(Date.parse(_hmData.now) + 9 * 3600000);
+        const todo = hmTodo().length;
+        return `${hmMsgHtml()}<div class="hm-day"><span class="hm-sub">${escapeHtml(currentStudent.name)}</span><h2>${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 ${"일월화수목금토"[d.getUTCDay()]}요일</h2>
+          ${hmProgressHtml()}<p>${todo ? `낼 과제가 <b>${todo}개</b> 있어요.` : "지금 낼 과제가 없어요. 수고했어요!"}</p></div>
+          ${sec("보충해서 다시 내야 해요", g.fix)}${sec("지난 과제, 아직 안 냈어요", g.old)}${sec("오늘 마감", g.today)}${sec("다음 과제", g.next)}${sec("선생님이 확인하고 있어요", g.wait)}${sec("끝낸 과제", g.done)}`;
+      }
+      function hmTaskHtml(t) {
+        const last = t.tries[t.tries.length - 1];
+        const can = t.state === "fix" || t.state === "miss" || t.state === "none";
+        const tries = t.tries.map((s, i) => {
+          const u = _hmPhotos[s.id];
+          let ph = "";
+          if (s.onsite) ph = '<div class="hm-sub">선생님이 직접 확인했어요</div>';
+          else if (s.deleted) ph = `<div class="hm-sub">사진 ${s.n}장 (보관 기간이 지나 정리됐어요)</div>`;
+          else if (Array.isArray(u)) ph = `<div class="hm-shots">${u.map((x, k) => (x ? `<a class="hm-shot" href="${hmAttr(x)}" target="_blank" rel="noopener"><img src="${hmAttr(x)}" alt="낸 사진 ${k + 1}"></a>` : "")).join("")}</div>`;
+          else ph = `<button type="button" class="hm-link" onclick="hmLoadPhotos(${s.id})" ${u === "loading" ? "disabled" : ""}>${u === "loading" ? "불러오는 중..." : u === "error" ? "사진을 못 불러왔어요. 다시 보기" : `낸 사진 ${s.n}장 보기`}</button>`;
+          return `<div class="hm-try"><div class="hm-row"><span><b>${i + 1}번째</b> <span class="hm-sub">${hmTime(s.at)}</span></span><span class="hm-pill ${s.result || "wait"}">${HM_STATE[s.result || "wait"]}</span></div>${s.msg ? `<p>${escapeHtml(s.msg)}</p>` : ""}${ph}</div>`;
+        }).reverse().join("");
+        return `<button type="button" class="hm-link" onclick="hmBack()" ${_hmBusy ? "disabled" : ""}>‹ 목록으로</button>${hmMsgHtml()}
+          <div class="hm-box"><div>${hmPill(t)}</div><h2>${escapeHtml(t.name)}</h2><span class="hm-sub">${escapeHtml(t.kind)} · 마감 ${hmTime(t.due)}</span></div>
+          ${t.state === "fix" && last ? `<div class="hm-box fix"><h4>이렇게 보충하세요</h4><p>${escapeHtml(last.msg)}</p>${hmRedoHtml(t)}</div>` : ""}
+          ${t.how ? `<div class="hm-box"><h4>이렇게 해야 인정돼요</h4><p>${escapeHtml(t.how)}</p></div>` : ""}
+          ${/^https?:\/\//i.test(t.link || "") ? `<a class="rt-btn2 hm-ref" href="${hmAttr(t.link)}" target="_blank" rel="noopener noreferrer">참고 자료 열기 ↗</a>` : ""}
+          ${can ? `<div class="hm-box"><h4>${t.tries.length ? "다시 제출하기" : "사진 올리기"}</h4><p>페이지 순서대로 골라 주세요. 한 번에 ${HM_MAX}장까지 낼 수 있어요.</p>
+            <div class="hm-shots">${_hmPicks.map((p, i) => `<div class="hm-shot"><img src="${p.url}" alt="고른 사진 ${i + 1}"><span>${i + 1}</span><button type="button" onclick="hmDrop(${i})" aria-label="${i + 1}번째 사진 빼기" ${_hmBusy ? "disabled" : ""}>✕</button></div>`).join("")}</div>
+            <label class="rt-btn2 ${_hmBusy ? "hm-off" : ""}">${_hmPicks.length ? "사진 더 고르기" : "사진 고르기"}<input type="file" id="hm-file" accept="image/*" multiple onchange="hmPick(this)" ${_hmBusy ? "disabled" : ""}></label>
+            ${t.state === "miss" ? '<p class="hm-late" style="margin-top:10px">마감이 지나 지각으로 기록돼요.</p>' : ""}
+            <button type="button" class="btn btn-primary" style="margin-top:10px" onclick="hmSubmit()" ${_hmPicks.length && !_hmBusy ? "" : "disabled"}>${_hmBusy ? escapeHtml(_hmBusy) : _hmPicks.length ? `${_hmPicks.length}장 제출하기` : "사진을 먼저 골라 주세요"}</button></div>` : ""}
+          ${t.state === "wait" ? '<div class="hm-box"><p>제출했어요. 선생님이 확인하면 여기에 결과가 나와요.</p></div>' : ""}
+          ${tries ? `<div class="hm-box"><h4>제출 기록</h4>${tries}</div>` : ""}`;
+      }
+      function hmOpenTask(id) {
+        hmClearPicks();
+        _hmMsg = null;
+        _hmOpen = id;
+        hmRender();
+        document.getElementById("homework-section").scrollIntoView({ block: "start" });
+      }
+      function hmBack() {
+        if (_hmBusy) return;
+        if (_hmPicks.length && !confirm("고른 사진을 아직 제출하지 않았어요. 목록으로 갈까요?")) return;
+        hmOpenTask(0);
+      }
+      function hmDrop(i) {
+        if (_hmBusy) return;
+        const [p] = _hmPicks.splice(i, 1);
+        if (p) URL.revokeObjectURL(p.url);
+        hmRender();
+      }
+      // <img>로 읽어야 휴대폰 사진의 방향(EXIF)이 맞고, 아이폰 HEIC도 사파리에서 읽힌다
+      async function hmShrink(file) {
+        const src = URL.createObjectURL(file);
+        try {
+          const img = new Image();
+          img.src = src;
+          await img.decode();
+          const r = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+          const c = document.createElement("canvas");
+          c.width = Math.max(1, Math.round(img.naturalWidth * r));
+          c.height = Math.max(1, Math.round(img.naturalHeight * r));
+          const x = c.getContext("2d");
+          x.fillStyle = "#fff";
+          x.fillRect(0, 0, c.width, c.height);
+          x.drawImage(img, 0, 0, c.width, c.height);
+          const blob = await new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.72));
+          c.width = c.height = 0; // 사파리는 캔버스 메모리를 늦게 돌려준다
+          if (!blob) throw new Error("toBlob");
+          return blob;
+        } finally {
+          URL.revokeObjectURL(src);
+        }
+      }
+      async function hmPick(input) {
+        const files = [...input.files];
+        const task = _hmOpen, gen = _hmGen;
+        if (!files.length || _hmBusy) return;
+        const room = HM_MAX - _hmPicks.length;
+        let bad = 0;
+        _hmMsg = null;
+        for (const [i, f] of files.slice(0, room).entries()) {
+          _hmBusy = `사진 준비 중 ${i + 1}/${Math.min(files.length, room)}`;
+          hmRender();
+          try {
+            const blob = await hmShrink(f);
+            if (gen !== _hmGen || task !== _hmOpen) return;
+            _hmPicks.push({ blob, url: URL.createObjectURL(blob) });
+          } catch (e) {
+            bad++;
+          }
+          if (gen !== _hmGen) return;
+        }
+        _hmBusy = "";
+        const over = files.length > room ? `한 번에 ${HM_MAX}장까지라 ${files.length - room}장은 넣지 않았어요. ` : "";
+        if (bad || over) _hmMsg = { text: over + (bad ? `${bad}장은 열 수 없는 사진이에요.` : ""), ok: false };
+        hmRender();
+      }
+      async function hmPut(url, blob) {
+        for (let i = 0; i < 3; i++) {
+          try {
+            const res = await fetch(url, { method: "PUT", headers: { "Content-Type": "image/jpeg" }, body: blob });
+            if (res.ok) return true;
+            // 앞 시도가 실제로는 올라갔는데 응답만 끊긴 경우
+            if (i && /duplicate|already exists/i.test(await res.text())) return true;
+          } catch (e) {}
+          await new Promise((ok) => setTimeout(ok, 800 * (i + 1)));
+        }
+        return false;
+      }
+      async function hmSubmit() {
+        if (_hmBusy || !_hmPicks.length) return;
+        const gen = _hmGen, task = _hmOpen, picks = _hmPicks.slice();
+        const say = (s) => {
+          _hmBusy = s;
+          hmRender();
+        };
+        const fail = (text) => {
+          _hmBusy = "";
+          _hmMsg = { text, ok: false };
+          hmRender();
+        };
+        _hmMsg = null;
+        say("올리는 중...");
+        const up = await hmCall({ op: "upload", task_id: task, n: picks.length });
+        if (up.stale) return;
+        if (!up.ok) return fail(up.msg);
+        for (let i = 0; i < picks.length; i++) {
+          say(`올리는 중 ${i + 1}/${picks.length}`);
+          const ok = await hmPut(up.data.files[i].url, picks[i].blob);
+          if (gen !== _hmGen) return;
+          if (!ok) return fail(`${i + 1}번째 사진을 올리지 못했어요. 인터넷을 확인하고 다시 눌러 주세요. 고른 사진은 그대로 있어요.`);
+        }
+        say("제출하는 중...");
+        const r = await hmCall({ op: "submit", task_id: task, photos: up.data.files.map((f) => f.path) });
+        if (r.stale) return;
+        if (!r.ok) return fail(r.msg);
+        _hmBusy = "";
+        hmClearPicks();
+        _hmOpen = 0;
+        _hmMsg = { text: "제출했어요. 선생님이 확인하면 결과가 나와요.", ok: true };
+        hmApply(r.data);
+        document.getElementById("homework-section").scrollIntoView({ block: "start" });
+      }
+      async function hmLoadPhotos(id) {
+        _hmPhotos[id] = "loading";
+        hmRender();
+        const r = await hmCall({ op: "photos", sub_id: id });
+        if (r.stale) return;
+        _hmPhotos[id] = r.ok ? r.data.urls : "error";
+        // 읽기 주소는 10분짜리 — 그 전에 버려 다시 받게 한다
+        if (r.ok) setTimeout(() => delete _hmPhotos[id], 9 * 60000);
+        hmRender();
+      }
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden && _hmTabOn && !_hmPicks.length) hmFetch();
+      });
+      window.addEventListener("beforeunload", (e) => {
+        if (_hmPicks.length) e.preventDefault();
+      });
+
       function switchTab(tabName) {
         const tabNav = document.getElementById("tab-nav");
         const buttons = tabNav.querySelectorAll(".tab-btn");
@@ -3629,7 +3979,11 @@
         });
 
         // 점수 확인 ↔ 재시험(온라인 클리닉)은 같은 페이지 안에서 바꾼다
-        if (tabName === "scores" || tabName === "retest") rtShowTab(tabName === "retest");
+        // 오늘의 미션(과제)도 같은 방식 — rtShowTab(false)가 성적 화면을 켠 뒤 hmShowTab(true)가 다시 숨긴다
+        if (tabName === "scores" || tabName === "retest" || tabName === "homework") {
+          rtShowTab(tabName === "retest");
+          hmShowTab(tabName === "homework");
+        }
 
         if (tabName === "vocab" || tabName === "passage" || tabName === "grammar" || tabName === "leveltest") {
           // 단어·지문·어법·레벨 테스트는 같은 도메인의 단어 사이트(독립 페이지)로 연다. 세션 쿠키가 있어서 다시 로그인하지 않는다
@@ -3659,6 +4013,7 @@
         document.getElementById("mock-score-section").innerHTML = "";
         document.getElementById("clinic-book-card").style.display = "none";
         clinicState = null;
+        hmStop();
         rtStop(); // 재시험 탭 폴링·시계·자동 저장을 멈추고 비운다 (온라인 클리닉, 2026-12)
         document.getElementById("input-name").value = "";
         document.getElementById("input-pin").value = "";

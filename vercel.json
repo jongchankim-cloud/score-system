@@ -9,6 +9,7 @@
     { "source": "/api/parent-login", "destination": "https://rcpzinsdocmpnfxkfbil.supabase.co/functions/v1/parent-login" },
     { "source": "/api/clinic-book", "destination": "https://rcpzinsdocmpnfxkfbil.supabase.co/functions/v1/clinic-book" },
     { "source": "/api/clinic-retest", "destination": "https://rcpzinsdocmpnfxkfbil.supabase.co/functions/v1/clinic-retest" },
+    { "source": "/api/homework", "destination": "https://rcpzinsdocmpnfxkfbil.supabase.co/functions/v1/homework" },
     { "source": "/vocab-study/", "destination": "https://jongchankim-cloud.github.io/vocab-study/" },
     { "source": "/vocab-study/:path*", "destination": "https://jongchankim-cloud.github.io/vocab-study/:path*" }
   ]

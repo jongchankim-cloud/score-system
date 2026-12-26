@@ -625,6 +625,74 @@
   .group-avg-info strong { color:var(--navy); }
   .group-avg-info .warn { color:var(--red); }
   .mini-loading { text-align:center; padding:20px; color:var(--gray); font-size:13px; }
+  /* 과제 탭 (2026-12-26) */
+  #tab-homework { max-width:1240px; }
+  .hw-tabs { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:14px; }
+  .hw-tabs button { padding:10px 16px; border:1.5px solid var(--border); border-radius:20px; background:var(--white); color:var(--navy); font-size:13px; font-weight:600; font-family:'Noto Sans KR',sans-serif; cursor:pointer; }
+  .hw-tabs button.active { background:var(--navy); border-color:var(--navy); color:var(--white); }
+  .hw-muted { font-size:13px; color:#6b6b6b; line-height:1.65; }
+  .hw-warn { border-radius:10px; padding:11px 14px; margin-bottom:12px; font-size:13.5px; line-height:1.6; display:flex; gap:12px; flex-wrap:wrap; align-items:center; justify-content:space-between; background:var(--orange-light); color:#8a4a08; }
+  .hw-warn.red { background:var(--red-light); color:var(--red); font-weight:700; }
+  .hw-row { display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; margin-bottom:12px; font-size:13.5px; color:var(--navy); }
+  .hw-row select, .hw-in { padding:9px 11px; border:1.5px solid var(--border); border-radius:8px; font-size:14px; font-family:'Noto Sans KR',sans-serif; color:var(--navy); background:var(--white); }
+  .hw-rev { display:grid; grid-template-columns:190px minmax(0,1fr) 290px; gap:14px; align-items:start; }
+  .hw-q { display:flex; flex-direction:column; gap:6px; max-height:640px; overflow:auto; }
+  .hw-q button { text-align:left; border:1.5px solid var(--border); border-radius:10px; background:var(--white); color:var(--navy); padding:8px 11px; font-size:12.5px; line-height:1.5; font-family:'Noto Sans KR',sans-serif; cursor:pointer; flex:none; }
+  .hw-q b { font-size:14px; }
+  .hw-q button.active { background:var(--navy); border-color:var(--navy); color:var(--white); }
+  .hw-photo { background:#34363b; color:var(--white); border-radius:12px; padding:12px; min-height:420px; display:flex; flex-direction:column; justify-content:center; text-align:center; font-size:13.5px; }
+  .hw-view { overflow:auto; max-height:640px; }
+  .hw-view img { display:block; margin:auto; max-width:100%; max-height:600px; background:var(--white); cursor:zoom-in; }
+  .hw-view.zoom img { max-width:none; max-height:none; width:190%; cursor:zoom-out; }
+  .hw-nav { display:flex; justify-content:center; flex-wrap:wrap; align-items:center; gap:8px; margin-top:10px; }
+  .hw-nav button { min-height:38px; padding:0 13px; border:1px solid #8b8e96; border-radius:8px; background:none; color:var(--white); font-size:13px; font-family:'Noto Sans KR',sans-serif; cursor:pointer; }
+  .hw-nav button:disabled { opacity:.35; cursor:default; }
+  .hw-side { font-size:13.5px; color:var(--navy); line-height:1.6; }
+  .hw-side h3 { font-size:17px; }
+  .hw-note { background:var(--white); border:1px solid var(--border); border-radius:10px; padding:9px 12px; margin-top:9px; white-space:pre-line; overflow-wrap:anywhere; }
+  .hw-note.fix { background:var(--orange-light); }
+  .hw-chips { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0 8px; }
+  .hw-chips button { border:1.5px solid var(--border); border-radius:20px; background:var(--white); color:var(--navy); padding:7px 11px; font-size:12.5px; font-family:'Noto Sans KR',sans-serif; cursor:pointer; }
+  .hw-chips button.active { background:var(--orange-light); border-color:var(--orange); font-weight:700; }
+  .hw-side textarea, .hw-form textarea { width:100%; min-height:92px; padding:9px 11px; border:1.5px solid var(--border); border-radius:8px; font-size:14px; line-height:1.55; font-family:'Noto Sans KR',sans-serif; color:var(--navy); background:var(--white); resize:vertical; }
+  .hw-side .btn { width:100%; margin-top:8px; }
+  #tab-homework .btn:disabled { opacity:.5; cursor:default; }
+  .btn.hw-ok { background:#1b7a43; color:var(--white); }
+  .btn.hw-fixbtn { background:#a85a08; color:var(--white); }
+  .hw-late { color:var(--red); font-weight:700; font-size:12px; }
+  .hw-q .active .hw-late { color:#ffb9b0; }
+  .hw-scroll { overflow-x:auto; }
+  .hw-table th, .hw-table td { text-align:center !important; padding:5px !important; }
+  .hw-table th:first-child, .hw-table td:first-child { text-align:left !important; padding-left:10px !important; position:sticky; left:0; background:var(--white); white-space:nowrap; font-weight:700; z-index:1; }
+  .hw-th { width:100%; border:none; background:none; color:var(--navy); font-family:'Noto Sans KR',sans-serif; font-size:12px; line-height:1.45; padding:6px; border-radius:8px; cursor:pointer; min-width:92px; }
+  .hw-th:hover { background:var(--cream); text-decoration:underline; }
+  .hw-th b { display:block; font-size:13px; }
+  .hw-cell { width:100%; min-width:86px; min-height:42px; border:none; border-radius:8px; font-size:12.5px; font-weight:700; line-height:1.35; font-family:'Noto Sans KR',sans-serif; cursor:pointer; }
+  .hw-cell:hover { box-shadow:inset 0 0 0 2px currentColor; }
+  .hw-st-ok { background:var(--green-light); color:#17703c; } .hw-st-wait { background:#dbe7f7; color:#234c8c; } .hw-st-fix { background:#fde7cb; color:#8f4a05; }
+  .hw-st-miss { background:var(--red-light); color:var(--red); } .hw-st-none { background:#eceef1; color:#555; }
+  .hw-pill { display:inline-block; border-radius:20px; padding:2px 10px; font-size:12px; font-weight:700; }
+  .hw-form { max-width:720px; }
+  .hw-cls { display:flex; flex-wrap:wrap; gap:7px; }
+  .hw-cls label { display:flex; align-items:center; gap:6px; margin:0; border:1.5px solid var(--border); border-radius:8px; padding:9px 12px; font-size:13px; color:var(--navy); cursor:pointer; background:var(--white); }
+  .hw-form .hw-cls input { width:auto; }
+  .hw-modal { position:fixed; inset:0; z-index:500; background:rgba(15,31,61,.55); display:none; align-items:center; justify-content:center; padding:16px; }
+  .hw-modal.show { display:flex; }
+  .hw-modal-box { background:var(--white); border-radius:14px; padding:20px; width:100%; max-width:640px; max-height:88vh; overflow:auto; color:var(--navy); font-size:13.5px; line-height:1.6; }
+  .hw-try { border-top:1px solid var(--border); margin-top:10px; padding-top:10px; }
+  .hw-shots { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
+  .hw-shots img { width:92px; height:122px; object-fit:cover; border:1px solid var(--border); border-radius:7px; display:block; }
+  .hw-count { border:1.5px solid var(--border); border-radius:10px; background:var(--white); color:var(--navy); padding:8px 13px; font-size:13px; font-family:'Noto Sans KR',sans-serif; }
+  button.hw-count { cursor:pointer; text-decoration:underline; text-underline-offset:3px; }
+  button.hw-count.active { background:var(--navy); border-color:var(--navy); color:var(--white); }
+  .hw-follow { max-height:340px; overflow:auto; }
+  .hw-more { border:1px solid var(--border); border-radius:10px; padding:12px 14px; margin:12px 0 16px; }
+  .hw-more summary { cursor:pointer; font-size:13.5px; font-weight:600; color:var(--navy); }
+  .hw-form p.hw-muted { margin:6px 0; }
+  .hw-kind { display:flex; gap:8px; margin-bottom:8px; align-items:center; }
+  .hw-kind input { flex:1; max-width:320px; }
+  @media (max-width:1080px) { .hw-rev { grid-template-columns:minmax(0,1fr) 270px; } .hw-q { grid-column:1/-1; flex-direction:row; } }
+  @media (max-width:700px) { .hw-rev { grid-template-columns:minmax(0,1fr); } .hw-photo { min-height:260px; } }
   .memo-author-btn { padding:8px 16px; border:1.5px solid var(--border); border-radius:20px; font-size:13px; font-weight:500; font-family:'Noto Sans KR',sans-serif; color:var(--gray); background:var(--white); cursor:pointer; transition:all 0.15s; }
   .memo-author-btn:hover { border-color:var(--gold); color:var(--navy); }
   .memo-author-btn.active { background:var(--navy); border-color:var(--navy); color:var(--white); font-weight:700; }
@@ -663,6 +731,7 @@
   </div>
   <div class="tab-bar">
     <button class="tab-btn active" onclick="switchTab('tab-score')">점수 입력</button>
+    <button class="tab-btn" onclick="switchTab('tab-homework')">과제</button>
     <button class="tab-btn" onclick="switchTab('tab-score-sms')">성적 문자 발송</button>
     <button class="tab-btn" onclick="switchTab('tab-clinic-schedule')">클리닉 배정표</button>
     <button class="tab-btn" onclick="switchTab('tab-online-clinic')">온라인 클리닉</button>
@@ -1099,6 +1168,13 @@
 
 </div>
 
+  <!-- 과제 (2026-12-26): 검수하기 · 반별 현황 · 과제 등록 · 사진 정리. 내용은 hw 접두사 함수가 그린다 -->
+  <div id="tab-homework" class="tab-content">
+    <div id="hw-usage-note"></div>
+    <div class="hw-tabs" id="hw-tabs"></div>
+    <div id="hw-body"><p class="hw-muted">탭을 열면 불러와요.</p></div>
+  </div>
+
   <!-- 탭10: 조교 메모 -->
   <div id="tab-leveltest" class="tab-content">
     <div class="lt-frame-bar">
@@ -1529,6 +1605,7 @@
   </div>
 </div>
 
+<div id="hw-modal" class="hw-modal" role="dialog" aria-modal="true" onclick="if(event.target===this&&!document.querySelector('.hw-modal .hw-form'))hwCloseModal()"><div class="hw-modal-box" id="hw-modal-box"></div></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -1699,6 +1776,7 @@ function switchTab(tabId) {
   event.target.classList.add('active');
   if (tabId === 'tab-class') { loadClassList(); loadStorageUsage(); }
   if (tabId === 'tab-memo') loadMemos();
+  if (tabId === 'tab-homework') hwOnTabOpen();
   if (tabId === 'tab-leveltest') { const f = document.getElementById('lt-frame'); if (!f.src) f.src = f.dataset.src; }
   if (tabId === 'tab-clinic-schedule') loadClinicSchedule(false);
   if (tabId === 'tab-student') { refreshWithdrawnCard(); refreshProspectCard(); }
@@ -14278,6 +14356,540 @@ async function deleteMemo(id) {
   showToast('🗑 메모가 삭제됐어요.');
   loadMemos();
 }
+
+// ── 과제 탭 (2026-12-26, hw 접두사) ─────────────────────────
+// 과제 등록 → 학생이 '오늘의 미션'에서 사진 제출 → 여기서 승인하거나 보충 요청 → 재제출. 계획: docs/homework-plan.md
+// 읽고 쓰기는 모두 함수 homework(관리자 비밀번호). 과제 종류만 app_settings 'homework.v1' = { kinds:[{id, name}] } (admin-api).
+// 서버(supabase/homework.sql · 함수 homework)가 아직이면 '서버 준비 전' 안내만 띄운다 — 다른 탭은 그대로.
+// 과제% (scores.homework_rate)는 '점수표에 넣기'를 누를 때만, 이미 있는 점수 줄의 빈 칸에만 넣는다:
+//   줄을 새로 만들면 단어·해석 점수가 DB 기본값 0점으로 들어가고, 과제 90%는 클리닉 자동 취소 기준이라 저절로 넣지 않는다.
+const HOMEWORK_URL = 'https://rcpzinsdocmpnfxkfbil.supabase.co/functions/v1/homework';
+const HW_SETTINGS_KEY = 'homework.v1';
+const HW_DEFAULT_KINDS = [{ id: 'k1', name: '과제 1' }, { id: 'k2', name: '과제 2' }, { id: 'k3', name: '과제 3' }];
+const HW_STATE = { ok: '승인 완료', wait: '검수 대기', fix: '보충 필요', miss: '미제출', none: '제출 전' };
+// 누르면 보충 문구 칸에 들어간다 — 학생·학부모에게 보이는 문구
+const HW_WHY = [
+  ['페이지 누락', '빠진 페이지가 있습니다. 전체 페이지를 다시 찍어 제출하세요.'],
+  ['오답 정리 미흡', '틀린 문제의 오답 근거를 적어 다시 제출하세요.'],
+  ['필기 미흡', '지시한 밑줄과 필기를 채워 다시 제출하세요.'],
+  ['채점 미완료', '채점을 마친 뒤 다시 제출하세요.'],
+  ['사진 식별 불가', '사진이 흐려 글씨가 보이지 않습니다. 밝은 곳에서 다시 찍어 주세요.']
+];
+let _hwTab = 'review', _hwKinds = null, _hwQ = null, _hwCur = 0, _hwPg = 0, _hwZoom = false, _hwRot = 0;
+let _hwOwner = '', _hwFollow = '', _hwRecent = null, _hwStudents = null;
+let _hwTxt = {}, _hwPhotos = {}, _hwBusy = false, _hwFilter = '', _hwLast = 0, _hwSeq = 0;
+let _hwBoard = null, _hwClass = '', _hwWeek = '', _hwWeeks = [], _hwForm = null, _hwStore = null, _hwSel = new Set(), _hwModalFor = null;
+
+async function hwCall(op, body = {}) {
+  let res;
+  try {
+    res = await fetch(HOMEWORK_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${ANON_KEY}` },
+      body: JSON.stringify({ ...body, password: adminPassword, op })
+    });
+  } catch (e) {
+    // 함수가 배포되기 전이면 사전 확인(OPTIONS)이 404라 브라우저가 인터넷 끊김과 똑같이 막는다.
+    // 응답 내용을 안 읽는 요청(no-cors)이 닿으면 인터넷은 정상 → 서버 쪽 문제로 안내한다
+    const reach = await fetch(HOMEWORK_URL, { mode: 'no-cors' }).then(() => true, () => false);
+    return reach ? { ok: false, status: 404, data: null, msg: '과제 서버가 아직 준비되지 않았거나 잠시 응답하지 않아요.' }
+      : { ok: false, status: 0, data: null, msg: '연결하지 못했어요. 인터넷을 확인해 주세요.' };
+  }
+  if (res.status === 401) handleAuthError();
+  const data = await res.json().catch(() => null);
+  return { ok: res.ok && !!data, status: res.status, data, msg: (data && data.message) || `서버 오류 (${res.status})` };
+}
+function hwFailHtml(r) {
+  if (r.status === 404 && !(r.data && r.data.error)) return '<div class="hw-warn"><span>서버 준비 전 — 과제 서버를 운영에 반영한 뒤 쓸 수 있어요. 인터넷 문제가 아니에요.<br>이미 반영했다면 잠시 뒤 다시 불러와 주세요.</span> <button class="btn btn-light btn-sm" onclick="hwOnTabOpen()">다시 불러오기</button></div>';
+  return `<div class="hw-warn red">❌ ${escapeHtml(r.msg)} <button class="btn btn-light btn-sm" onclick="hwOnTabOpen()">다시 불러오기</button></div>`;
+}
+// 한국 시간 기준 날짜. 화면을 보는 컴퓨터의 시간대와 상관없이 같다
+const hwKst = v => new Date((typeof v === 'number' ? v : Date.parse(v)) + 9 * 3600000).toISOString();
+function hwTime(v) {
+  const s = hwKst(v), d = new Date(s);
+  return `${d.getUTCMonth() + 1}/${d.getUTCDate()}(${'일월화수목금토'[d.getUTCDay()]}) ${s.slice(11, 16)}`;
+}
+function hwAddDays(day, n) { return new Date(Date.parse(day + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10); }
+function hwMonday(day) { return hwAddDays(day, -((new Date(day + 'T00:00:00Z').getUTCDay() + 6) % 7)); }
+const hwPill = st => `<span class="hw-pill hw-st-${st}">${HW_STATE[st]}</span>`;
+const hwLate = on => on ? ' <span class="hw-late">지각</span>' : '';
+
+async function hwOnTabOpen() {
+  hwTabs();
+  if (!_hwKinds) await hwLoadKinds();
+  hwGo(_hwTab);
+}
+async function hwLoadKinds() {
+  const r = await apiReqRetry(`app_settings?key=eq.${HW_SETTINGS_KEY}&select=value`);
+  if (!r.ok) return false;   // 못 읽었는데 기본 이름을 저장된 것처럼 보여 덮어쓰지 않게 null로 둔다
+  const k = r.data && r.data[0] && r.data[0].value && r.data[0].value.kinds;
+  _hwKinds = Array.isArray(k) && k.length ? k.map(x => ({ id: String(x.id), name: String(x.name) })) : HW_DEFAULT_KINDS.map(x => ({ ...x }));
+  return true;
+}
+function hwTabs() {
+  const n = _hwQ ? ` ${_hwQ.items.length}` : '';
+  document.getElementById('hw-tabs').innerHTML = [['review', '검수하기' + n], ['board', '반별 현황'], ['add', '과제 등록 · 종류'], ['store', '사진 정리']]
+    .map(([k, l]) => `<button class="${_hwTab === k ? 'active' : ''}" onclick="hwGo('${k}')">${l}</button>`).join('');
+}
+function hwGo(tab) {
+  _hwTab = tab;
+  hwTabs();
+  if (tab === 'review') return hwLoadQueue();
+  if (tab === 'board') return hwLoadBoard();
+  if (tab === 'add') return hwRenderForm();
+  return hwLoadStore();
+}
+function hwLoading() { document.getElementById('hw-body').innerHTML = '<div class="mini-loading"><span class="spinner-sm"></span>불러오는 중...</div>'; }
+
+// 보관함 70%부터 안내, 90%부터 빨간 경고 — 자동으로 지우지 않고 조교가 '사진 정리'에서 지운다(운영자 2026-12-26)
+function hwUsageNote(used, limit) {
+  const pct = Math.round(used / limit * 100), el = document.getElementById('hw-usage-note');
+  el.innerHTML = pct < 70 ? '' : `<div class="hw-warn ${pct >= 90 ? 'red' : ''}"><span>${pct >= 90 ? `사진 보관함이 ${pct}% 찼어요. 지금 정리하지 않으면 학생이 사진을 못 올릴 수 있어요.` : `사진 보관함이 ${pct}% 찼어요. 오래된 과제 사진을 정리해 주세요.`}</span><button class="btn btn-light btn-sm" onclick="hwGo('store')">사진 정리하기</button></div>`;
+}
+
+// ── 검수하기 ──
+async function hwLoadQueue() {
+  const seq = ++_hwSeq;
+  if (!_hwQ) hwLoading();
+  const r = await hwCall('queue');
+  if (seq !== _hwSeq || _hwTab !== 'review') return;
+  if (!r.ok) { document.getElementById('hw-body').innerHTML = hwFailHtml(r); return; }
+  _hwQ = r.data;
+  hwUsageNote(r.data.used, r.data.limit);
+  hwTabs();
+  hwRenderReview();
+}
+function hwList() { return _hwQ ? _hwQ.items.filter(hwMatch) : []; }
+function hwMatch(x) { return (!_hwFilter || String(x.class_id) === _hwFilter) && (!_hwOwner || x.owner === _hwOwner); }
+// 검수 화면 위 숫자. 미제출·보충 요청 중은 누르면 명단이 펼쳐진다 (마감이 최근 7일 안이거나 앞으로인 과제)
+function hwCountsHtml(list) {
+  const f = _hwQ.follow.filter(hwMatch), n = s => f.filter(x => x.state === s).length, re = list.filter(x => x.tries.length > 1).length;
+  const btn = (s, l) => `<button class="hw-count ${_hwFollow === s ? 'active' : ''}" aria-expanded="${_hwFollow === s}" onclick="_hwFollow=_hwFollow==='${s}'?'':'${s}';hwRenderReview()">${l} <b>${n(s)}</b></button>`;
+  const rows = f.filter(x => x.state === _hwFollow);
+  return `<div class="hw-row"><span class="hw-count">새 제출 <b>${list.length - re}</b></span><span class="hw-count">재제출 <b>${re}</b></span>${btn('miss', '미제출')}${btn('fix', '보충 요청 중')}<span class="hw-count">승인 완료 <b>${n('ok')}</b></span><span class="hw-muted">미제출·보충·승인은 최근 7일 안에 마감했거나 앞으로 마감인 과제</span></div>
+    ${_hwFollow ? `<div class="section-card"><div class="section-body hw-follow">${rows.length ? `<table class="data-table"><thead><tr><th>학생</th><th>반</th><th>과제</th><th>${_hwFollow === 'fix' ? '보충 기한' : '마감'}</th></tr></thead><tbody>${rows.map(x => {
+      const over = x.redo_due && Date.parse(x.redo_due) < Date.now();
+      return `<tr><td><b>${escapeHtml(x.student)}</b></td><td>${escapeHtml(x.class)}</td><td>${escapeHtml(x.kind)} · ${escapeHtml(x.name)}</td><td style="white-space:nowrap">${_hwFollow === 'fix' ? (x.redo_due ? hwTime(x.redo_due) + (over ? ' <span class="hw-late">지남</span>' : '') : '안 정함') : hwTime(x.due)}</td></tr>`;
+    }).join('')}</tbody></table>` : '<p class="hw-muted">해당하는 학생이 없어요.</p>'}</div></div>` : ''}`;
+}
+function hwPickSub(id) { _hwCur = id; _hwPg = 0; _hwZoom = false; _hwRot = 0; hwRenderReview(); }
+function hwRenderReview() {
+  const list = hwList(), el = document.getElementById('hw-body');
+  if (!list.some(x => x.id === _hwCur)) { _hwCur = list.length ? list[0].id : 0; _hwPg = 0; _hwZoom = false; _hwRot = 0; }
+  const owners = [...new Set([..._hwQ.items, ..._hwQ.follow].map(x => x.owner).filter(Boolean))].sort();
+  if (_hwOwner && !owners.includes(_hwOwner)) owners.push(_hwOwner);
+  const cls = [...new Map([..._hwQ.items, ..._hwQ.follow].map(x => [x.class_id, x.class])).entries()];
+  if (_hwFilter && !cls.some(c => String(c[0]) === _hwFilter)) cls.push([_hwFilter, (classes.find(c => String(c.id) === _hwFilter) || {}).name || '']);
+  const head = `<div class="hw-row"><select aria-label="반" onchange="_hwFilter=this.value;hwRenderReview()"><option value="">모든 반</option>${cls.map(([id, n]) => `<option value="${id}" ${String(id) === _hwFilter ? 'selected' : ''}>${escapeHtml(n)}</option>`).join('')}</select>
+    ${owners.length ? `<select aria-label="담당 조교" onchange="_hwOwner=this.value;hwRenderReview()"><option value="">모든 담당</option>${owners.map(o => `<option ${o === _hwOwner ? 'selected' : ''}>${escapeHtml(o)}</option>`).join('')}</select>` : ''}
+    <button class="btn btn-light btn-sm" onclick="hwLoadQueue()">새로고침</button>${_hwLast ? '<button class="btn btn-light btn-sm" onclick="hwUndo()">방금 검수 되돌리기</button>' : ''}</div>` + hwCountsHtml(list);
+  const x = list.find(v => v.id === _hwCur);
+  if (!x) { el.innerHTML = head + '<div class="section-card"><div class="section-body" style="text-align:center;padding:70px 16px"><strong>검수할 과제가 없어요</strong><p class="hw-muted">학생이 사진을 제출하면 여기에 나타나요.</p></div></div>'; return; }
+  const now = x.tries[x.tries.length - 1], prev = x.tries[x.tries.length - 2];
+  const txt = _hwTxt[x.id] || '';
+  el.innerHTML = head + `<div class="hw-rev">
+    <div class="hw-q">${list.map(v => `<button class="${v.id === x.id ? 'active' : ''}" onclick="hwPickSub(${v.id})"><b>${escapeHtml(v.student)}</b>${hwLate(v.late)}<br>${escapeHtml(v.kind)} · ${escapeHtml(v.class)}${v.tries.length > 1 ? ' · 재제출' : ''}</button>`).join('')}</div>
+    <div class="hw-photo" id="hw-photo"></div>
+    <div class="hw-side"><h3>${escapeHtml(x.student)}</h3><div>${escapeHtml(x.name)}</div>
+      <div class="hw-muted">${escapeHtml(x.class)} · ${hwTime(now.at)} 제출 · ${x.tries.length}번째${hwLate(x.late)}${now.redo_late ? ' <span class="hw-late">보충 기한 지남</span>' : ''}</div>${x.owner ? `<div class="hw-muted">담당 ${escapeHtml(x.owner)}</div>` : ''}
+      ${x.how ? `<div class="hw-note"><b>인정 기준</b>\n${escapeHtml(x.how)}</div>` : ''}
+      ${prev && prev.msg ? `<div class="hw-note fix"><b>지난번 보충 요청</b>\n${escapeHtml(prev.msg)}</div>` : ''}
+      <button class="btn hw-ok" onclick="hwJudge('ok')" ${_hwBusy ? 'disabled' : ''}>승인하고 다음으로</button>
+      <div style="margin-top:14px;font-weight:700">부족한 점 (누르면 문구가 들어가요)</div>
+      <div class="hw-chips">${HW_WHY.map(([l, t], i) => `<button class="${txt.includes(t) ? 'active' : ''}" onclick="hwWhy(${i})">${l}</button>`).join('')}</div>
+      <textarea id="hw-txt" aria-label="보충 요청 문구" maxlength="1000" placeholder="학생과 학부모에게 보이는 문구" oninput="hwTyping(this)">${escapeHtml(txt)}</textarea>
+      <button class="btn hw-fixbtn" id="hw-fixbtn" onclick="hwJudge('fix')" ${_hwBusy || !txt.trim() ? 'disabled' : ''}>보충 요청하고 다음으로</button>
+      <label class="hw-muted" style="display:block;margin-top:12px">검수한 사람 ${hwByHtml()}</label></div></div>`;
+  hwRenderPhoto();
+}
+// 검수한 사람 — 조교 메모 탭의 작성자 목록을 함께 쓰고, 이 컴퓨터에 마지막 선택을 기억한다
+function hwBy() { try { return localStorage.getItem('hwBy') || ''; } catch (e) { return ''; } }
+function hwSetBy(v) { try { localStorage.setItem('hwBy', v); } catch (e) {} }
+function hwNameOptions(sel, none) {
+  const names = [...document.querySelectorAll('#memo-author-btns .memo-author-btn')].map(b => b.dataset.author);
+  if (sel && !names.includes(sel)) names.push(sel);
+  return `<option value="">${none}</option>${names.map(n => `<option ${n === sel ? 'selected' : ''}>${escapeHtml(n)}</option>`).join('')}`;
+}
+function hwRedoOptions(v) { return [['', '안 정함'], [0, '그날까지'], [1, '1일 뒤까지'], [2, '2일 뒤까지'], [3, '3일 뒤까지'], [5, '5일 뒤까지'], [7, '7일 뒤까지']].map(([k, l]) => `<option value="${k}" ${String(v ?? '') === String(k) ? 'selected' : ''}>${l}</option>`).join(''); }
+function hwByHtml() {
+  return `<select class="hw-in" onchange="hwSetBy(this.value)">${hwNameOptions(hwBy(), '안 적음')}</select>`;
+}
+async function hwGetPhotos(id) {
+  const c = _hwPhotos[id];
+  if (c && c.at > Date.now() - 8 * 60000) return c.p;   // 읽기 주소는 10분짜리
+  const p = hwCall('photos', { sub_id: id }).then(r => { if (!r.ok) { delete _hwPhotos[id]; return null; } return r.data.urls; });
+  _hwPhotos[id] = { at: Date.now(), p };
+  return p;
+}
+async function hwRenderPhoto() {
+  const id = _hwCur, box = document.getElementById('hw-photo');
+  if (!box) return;
+  box.innerHTML = '사진 불러오는 중...';
+  const urls = await hwGetPhotos(id);
+  if (id !== _hwCur || !box.isConnected) return;
+  if (!urls) { box.innerHTML = '<div>사진을 불러오지 못했어요.<div class="hw-nav"><button onclick="hwRenderPhoto()">다시 시도</button></div></div>'; return; }
+  _hwPg = Math.max(0, Math.min(_hwPg, urls.length - 1));
+  const u = urls[_hwPg];
+  box.innerHTML = `<div class="hw-view ${_hwZoom ? 'zoom' : ''}" id="hw-view">${u ? `<img src="${escapeAttr(u)}" alt="제출한 사진 ${_hwPg + 1}" onclick="hwPhotoOp('zoom')" style="${_hwRot ? `transform:rotate(${_hwRot}deg)` : ''}">` : '파일이 없어요.'}</div>
+    <div class="hw-nav"><button onclick="hwPhotoOp('prev')" ${_hwPg ? '' : 'disabled'}>이전</button><span>${_hwPg + 1} / ${urls.length}장</span><button onclick="hwPhotoOp('next')" ${_hwPg < urls.length - 1 ? '' : 'disabled'}>다음</button><button onclick="hwPhotoOp('zoom')">${_hwZoom ? '축소' : '확대'}</button><button onclick="hwPhotoOp('rot')">돌리기</button></div>`;
+  // 다음 학생 사진 주소를 미리 받아 둔다
+  const list = hwList(), n = list[list.findIndex(v => v.id === id) + 1];
+  if (n) hwGetPhotos(n.id);
+}
+function hwPhotoOp(op) {
+  if (op === 'prev') _hwPg--;
+  if (op === 'next') _hwPg++;
+  if (op === 'prev' || op === 'next') { _hwZoom = false; _hwRot = 0; }
+  if (op === 'zoom') _hwZoom = !_hwZoom;
+  if (op === 'rot') _hwRot = (_hwRot + 90) % 360;
+  hwRenderPhoto();
+}
+function hwTyping(el) {
+  _hwTxt[_hwCur] = el.value;
+  document.getElementById('hw-fixbtn').disabled = _hwBusy || !el.value.trim();
+}
+function hwWhy(i) {
+  const t = HW_WHY[i][1], el = document.getElementById('hw-txt'), cur = el.value;
+  el.value = cur.includes(t) ? cur.replace(t, '').replace(/\n{2,}/g, '\n').trim() : (cur.trim() ? cur.trim() + '\n' + t : t);
+  hwTyping(el);
+  document.querySelectorAll('.hw-chips button').forEach((b, k) => b.classList.toggle('active', el.value.includes(HW_WHY[k][1])));
+}
+async function hwJudge(result) {
+  if (_hwBusy) return;
+  const id = _hwCur, list = hwList(), at = list.findIndex(v => v.id === id);
+  if (at < 0) return;
+  const x = list[at], next = list[at + 1] || list[at - 1];
+  _hwBusy = true;
+  document.querySelectorAll('.hw-side .btn').forEach(b => { b.disabled = true; });
+  const r = await hwCall('judge', { sub_id: id, result, msg: _hwTxt[id] || '', by: hwBy() });
+  _hwBusy = false;
+  if (!r.ok) {
+    showToast('❌ ' + r.msg, 4000);
+    if (r.status === 409) hwLoadQueue(); else if (_hwTab === 'review') hwRenderReview();
+    return;
+  }
+  _hwQ.items = _hwQ.items.filter(v => v.id !== id);
+  _hwQ.follow.push({ state: result, student: x.student, class_id: x.class_id, class: x.class, kind: x.kind, name: x.name, owner: x.owner, due: x.due, redo_due: null });   // 숫자만 먼저 맞춘다(보충 기한은 새로고침 때)
+  _hwLast = id;
+  if (_hwCur === id) { _hwCur = next ? next.id : 0; _hwPg = 0; _hwZoom = false; _hwRot = 0; }
+  showToast(`✅ ${x.student} · ${x.kind} ${result === 'ok' ? '승인했어요!' : '보충을 요청했어요!'}`);
+  hwTabs();
+  if (_hwTab === 'review') hwRenderReview();
+}
+async function hwUndo() {
+  if (_hwBusy || !_hwLast) return;
+  const id = _hwLast;
+  _hwBusy = true;
+  const r = await hwCall('undo', { sub_id: id });
+  _hwBusy = false;
+  _hwLast = 0;
+  if (r.ok) _hwCur = id;
+  showToast(r.ok ? '✅ 되돌렸어요!' : '❌ ' + r.msg, 3500);
+  hwLoadQueue();
+}
+
+// ── 반별 현황 ──
+async function hwLoadBoard() {
+  if (!_hwClass || !classes.some(c => String(c.id) === _hwClass)) _hwClass = classes.length ? String(classes[0].id) : '';
+  if (!_hwWeek) _hwWeek = hwMonday(hwKst(Date.now()).slice(0, 10));
+  if (!_hwClass) { document.getElementById('hw-body').innerHTML = '<p class="hw-muted">반 관리에서 반을 먼저 만들어 주세요.</p>'; return; }
+  const seq = ++_hwSeq;
+  hwLoading();
+  const [r, w] = await Promise.all([
+    hwCall('board', { class_id: +_hwClass, from: _hwWeek + 'T00:00:00+09:00', to: hwAddDays(_hwWeek, 7) + 'T00:00:00+09:00' }),
+    apiReqRetry(`weeks?class_id=eq.${_hwClass}&select=id,label,test_date,created_at&order=id.desc&limit=12`)
+  ]);
+  if (seq !== _hwSeq || _hwTab !== 'board') return;
+  if (!r.ok) { document.getElementById('hw-body').innerHTML = hwFailHtml(r); return; }
+  _hwBoard = r.data;
+  _hwWeeks = (w.ok && w.data) || [];
+  hwRenderBoard();
+}
+function hwMoveWeek(n) { _hwWeek = n ? hwAddDays(_hwWeek, n * 7) : hwMonday(hwKst(Date.now()).slice(0, 10)); hwLoadBoard(); }
+// 승인한 과제 ÷ 그 학생 과제. 보충 필요·미제출·검수 대기는 0으로 센다. 과제가 없으면 null
+function hwPct(sid) {
+  const st = _hwBoard.tasks.map(t => _hwBoard.cells[`${sid}:${t.id}`].state).filter(s => s !== 'na');
+  return st.length ? Math.round(st.filter(s => s === 'ok').length / st.length * 100) : null;
+}
+function hwRenderBoard() {
+  const b = _hwBoard, end = hwAddDays(_hwWeek, 6), md = d => `${+d.slice(5, 7)}/${+d.slice(8)}`;
+  const head = `<div class="hw-row"><select aria-label="반" onchange="_hwClass=this.value;hwLoadBoard()">${classes.map(c => `<option value="${c.id}" ${String(c.id) === _hwClass ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}</select>
+    <button class="btn btn-light btn-sm" onclick="hwMoveWeek(-1)">◀ 지난주</button><b>${md(_hwWeek)}(월) ~ ${md(end)}(일) 마감</b><button class="btn btn-light btn-sm" onclick="hwMoveWeek(1)">다음 주 ▶</button><button class="btn btn-light btn-sm" onclick="hwMoveWeek(0)">이번 주</button></div>`;
+  if (!b.tasks.length) { document.getElementById('hw-body').innerHTML = head + `<div class="section-card"><div class="section-body"><p class="hw-muted">이 주에 마감인 과제가 없어요.</p><button class="btn btn-primary btn-sm" onclick="hwGo('add')">과제 등록하기</button></div></div>`; return; }
+  const rows = b.students.map(s => `<tr><td>${escapeHtml(s.name)}</td>${b.tasks.map(t => {
+    const c = b.cells[`${s.id}:${t.id}`];
+    return c.state === 'na' ? '<td><span class="hw-muted" title="이 학생의 과제가 아님 (특정 학생만 고른 과제 또는 등록 전에 마감된 과제)">–</span></td>' : `<td><button class="hw-cell hw-st-${c.state}" onclick="hwOpenCell(${s.id},${t.id})">${HW_STATE[c.state]}${c.late ? '<br><span class="hw-late">지각</span>' : ''}</button></td>`;
+  }).join('')}<td><b>${hwPct(s.id) === null ? '–' : hwPct(s.id) + '%'}</b></td></tr>`).join('');
+  document.getElementById('hw-body').innerHTML = head + `<div class="section-card"><div class="hw-scroll"><table class="data-table hw-table"><thead><tr><th>학생</th>${b.tasks.map(t => `<th><button class="hw-th" onclick="hwOpenTask(${t.id})" title="고치기·지우기"><b>${escapeHtml(t.kind)}</b>${escapeHtml(t.name)}<br>${hwTime(t.due)}${t.student_ids ? `<br>${t.student_ids.length}명만` : ''}${t.starts && Date.parse(t.starts) > Date.now() ? `<br>${hwTime(t.starts)}부터 보임` : ''}</button></th>`).join('')}<th>과제%</th></tr></thead><tbody>${rows}</tbody></table></div></div>
+    <p class="hw-muted">칸을 누르면 사진과 검수 기록이, 과제 이름을 누르면 고치기·지우기가 열려요. 과제%는 AI 판독이 아니라 <b>승인한 과제 수 ÷ 전체 과제 수</b>예요. 지각도 승인되면 인정해요.</p>
+    <div class="hw-row" style="margin-top:12px"><b>과제%를 점수표에 넣기</b><select id="hw-fill-week" aria-label="넣을 주차"><option value="">주차를 고르세요</option>${_hwWeeks.map(w => `<option value="${w.id}">${escapeHtml(w.label || w.test_date)}</option>`).join('')}</select><button class="btn btn-primary btn-sm" onclick="hwFillRates()">빈 칸에 넣기</button></div>
+    <p class="hw-muted">점수표에 이미 적힌 과제%는 바꾸지 않아요. 넣은 값은 학부모 화면과 클리닉 자동 취소 기준에도 쓰여요.</p>`;
+}
+async function hwFillRates() {
+  if (_hwBusy) return;
+  const wid = parseInt(document.getElementById('hw-fill-week').value), b = _hwBoard;
+  if (!wid) { showToast('어느 주차에 넣을지 골라 주세요.'); return; }
+  if (b.tasks.some(t => Date.parse(t.due) > Date.now())) { showToast('❌ 아직 마감 전인 과제가 있어요. 마감 뒤에 넣어 주세요.', 4000); return; }
+  _hwBusy = true;
+  try {
+    const cur = await apiReqRetry(`scores?week_id=eq.${wid}&select=id,student_id,homework_rate,no_homework`);
+    if (!cur.ok) { showToast('❌ 점수표를 읽지 못했어요. 다시 눌러 주세요.', 4000); return; }
+    const put = [], skip = { 검수대기: [], '이미 적힘': [], '점수 줄 없음': [], '과제 없는 주차': [] };
+    b.students.forEach(s => {
+      const pct = hwPct(s.id);
+      if (pct === null) return;
+      const row = (cur.data || []).find(x => x.student_id === s.id);
+      if (b.tasks.some(t => b.cells[`${s.id}:${t.id}`].state === 'wait')) skip.검수대기.push(s.name);
+      else if (!row) skip['점수 줄 없음'].push(s.name);
+      else if (row.no_homework) skip['과제 없는 주차'].push(s.name);
+      else if (row.homework_rate !== null) skip['이미 적힘'].push(s.name);
+      else put.push({ id: row.id, name: s.name, pct });
+    });
+    const why = Object.entries(skip).filter(([, a]) => a.length).map(([k, a]) => `· ${k}: ${a.join(', ')}`).join('\n');
+    if (!put.length) { alert(`넣을 빈 칸이 없어요.\n\n${why}`); return; }
+    const w = _hwWeeks.find(x => x.id === wid);
+    if (!confirm(`'${w ? w.label || w.test_date : ''}' 주차의 빈 과제% 칸에 넣을까요?\n\n${put.map(p => `${p.name} ${p.pct}%`).join(', ')}${why ? `\n\n건너뛰는 학생\n${why}` : ''}`)) return;
+    let done = 0;
+    for (const p of put) {
+      // 그사이 누가 적었으면(빈 칸이 아니면) 건드리지 않는다
+      const r = await apiReqRetry(`scores?id=eq.${p.id}&homework_rate=is.null&no_homework=is.false`, 'PATCH', { homework_rate: p.pct }, 'return=representation');
+      if (r.ok && r.data && r.data.length) done++;
+    }
+    showToast(done === put.length ? `✅ ${done}명의 과제%를 넣었어요!` : `❌ ${put.length}명 중 ${done}명만 넣었어요. 점수표를 확인해 주세요.`, 4500);
+    // 점수 입력 탭에 그 주차가 열려 있으면 새 값으로 다시 그린다
+    if (done && !scoreDirty && document.getElementById('score-week').value === String(wid)) loadScoreInputs();
+  } finally { _hwBusy = false; }
+}
+
+// ── 창: 학생 × 과제 기록, 과제 고치기 ──
+function hwCloseModal() { _hwModalFor = null; document.getElementById('hw-modal').classList.remove('show'); }
+function hwShowModal(html) { document.getElementById('hw-modal-box').innerHTML = html; document.getElementById('hw-modal').classList.add('show'); }
+async function hwOpenCell(sid, tid) {
+  const key = `${sid}:${tid}`, c = _hwBoard.cells[key], t = _hwBoard.tasks.find(x => x.id === tid), s = _hwBoard.students.find(x => x.id === sid);
+  _hwModalFor = key;
+  const last = c.tries[c.tries.length - 1];
+  const tries = c.tries.map((v, i) => `<div class="hw-try"><b>${i + 1}번째</b> ${hwTime(v.at)} ${hwPill(v.result || 'wait')}${v.by ? ` <span class="hw-muted">${escapeHtml(v.by)}</span>` : ''}${v.redo_late ? ' <span class="hw-late">보충 기한 지남</span>' : ''}${v.redo_due ? ` <span class="hw-muted">보충 기한 ${hwTime(v.redo_due)}</span>` : ''}${v.msg ? `<div style="white-space:pre-line">${escapeHtml(v.msg)}</div>` : ''}
+    <div class="hw-shots" id="hw-shots-${v.id}">${v.onsite ? '사진 없이 현장에서 확인' : v.deleted ? `사진 ${v.n}장 (정리됨)` : '사진 불러오는 중...'}</div></div>`).reverse().join('');
+  hwShowModal(`<h3 style="font-size:16px">${escapeHtml(s.name)} · ${escapeHtml(t.name)}</h3><div style="margin-top:6px">${hwPill(c.state)}${hwLate(c.late)} <span class="hw-muted">마감 ${hwTime(t.due)}</span></div>
+    ${tries || '<p class="hw-muted" style="margin-top:10px">아직 제출한 사진이 없어요.</p>'}
+    <div class="hw-row" style="margin:16px 0 0">${c.state === 'wait' ? `<button class="btn btn-primary btn-sm" onclick="hwCloseModal();_hwFilter='';_hwCur=${last.id};hwGo('review')">검수하러 가기</button>` : ''}
+      ${['none', 'miss', 'fix'].includes(c.state) ? `<button class="btn btn-gold btn-sm" onclick="hwCellOp('onsite',${sid},${tid})">사진 없이 승인 (현장 확인)</button>` : ''}
+      ${last && last.result ? `<button class="btn btn-light btn-sm" onclick="hwCellOp('undo',${last.id})">마지막 검수 되돌리기</button>` : ''}
+      <button class="btn btn-light btn-sm" onclick="hwCloseModal()">닫기</button></div>`);
+  for (const v of c.tries) {
+    if (v.onsite || v.deleted) continue;
+    const urls = await hwGetPhotos(v.id), el = document.getElementById('hw-shots-' + v.id);
+    if (_hwModalFor !== key || !el) return;
+    el.innerHTML = urls ? urls.map((u, i) => u ? `<a href="${escapeAttr(u)}" target="_blank" rel="noopener"><img src="${escapeAttr(u)}" alt="사진 ${i + 1}"></a>` : '').join('') : '사진을 불러오지 못했어요.';
+  }
+}
+async function hwCellOp(op, a, b) {
+  if (_hwBusy) return;
+  _hwBusy = true;
+  const r = await hwCall(op, op === 'onsite' ? { student_id: a, task_id: b, by: hwBy() } : { sub_id: a });
+  _hwBusy = false;
+  showToast(r.ok ? (op === 'onsite' ? '✅ 승인했어요!' : '✅ 되돌렸어요!') : '❌ ' + r.msg, 3500);
+  if (r.ok || r.status === 409) { hwCloseModal(); hwLoadBoard(); }
+}
+function hwKindOptions(sel, name) {
+  const list = _hwKinds.some(k => k.id === sel) || !sel ? _hwKinds : [..._hwKinds, { id: sel, name: name || sel }];   // 지운 종류로 등록된 과제
+  return list.map(k => `<option value="${escapeAttr(k.id)}" ${k.id === sel ? 'selected' : ''}>${escapeHtml(k.name)}</option>`).join('');
+}
+function hwOpenTask(id) {
+  const t = _hwBoard.tasks.find(x => x.id === id);
+  if (!_hwKinds) { showToast('❌ 과제 종류를 읽지 못했어요. 새로고침해 주세요.'); return; }
+  _hwModalFor = 'task';
+  const due = hwKst(t.due), st = t.starts ? hwKst(t.starts) : '';
+  hwShowModal(`<h3 style="font-size:16px;margin-bottom:12px">과제 고치기</h3><div class="hw-form">
+    <div class="form-row"><div class="form-group"><label>종류</label><select id="hw-e-kind">${hwKindOptions(t.kind_id, t.kind)}</select></div><div class="form-group"><label>과제 이름과 범위</label><input id="hw-e-name" maxlength="120" value="${escapeAttr(t.name)}"></div></div>
+    <div class="form-group"><label>인정 기준 (학생·학부모에게도 보여요)</label><textarea id="hw-e-how" maxlength="1000">${escapeHtml(t.how)}</textarea></div>
+    <div class="form-row" style="margin-top:10px"><div class="form-group"><label>마감 날짜</label><input type="date" id="hw-e-d" value="${due.slice(0, 10)}"></div><div class="form-group"><label>마감 시각</label><input type="time" id="hw-e-h" value="${due.slice(11, 16)}"></div></div>
+    <div class="form-row"><div class="form-group"><label>시작 날짜 (비우면 바로 보임)</label><input type="date" id="hw-e-sd" value="${st.slice(0, 10)}"></div><div class="form-group"><label>시작 시각</label><input type="time" id="hw-e-sh" value="${st.slice(11, 16) || '00:00'}"></div></div>
+    <div class="form-row"><div class="form-group"><label>보충 기한 (요청한 날부터)</label><select id="hw-e-redo">${hwRedoOptions(t.redo_days)}</select></div><div class="form-group"><label>담당 조교</label><select id="hw-e-owner">${hwNameOptions(t.owner, '안 정함')}</select></div></div>
+    <div class="form-group"><label>참고 링크</label><input id="hw-e-link" maxlength="500" value="${escapeAttr(t.link || '')}" placeholder="https://"></div>
+    ${t.student_ids ? '<p class="hw-muted">대상 학생을 바꾸려면 과제를 새로 등록해 주세요.</p>' : ''}
+    ${t.classes > 1 ? `<div class="hw-cls"><label><input type="checkbox" id="hw-e-all"> 함께 등록한 ${t.classes}개 반 모두에 적용</label></div>` : ''}</div>
+    <div class="hw-row" style="margin:16px 0 0"><button class="btn btn-primary btn-sm" onclick="hwTaskOp('update',${id})">저장</button><button class="btn btn-danger btn-sm" onclick="hwTaskOp('delete',${id})">과제 지우기</button><button class="btn btn-light btn-sm" onclick="hwCloseModal()">닫기</button></div>`);
+}
+async function hwTaskOp(op, id) {
+  if (_hwBusy) return;
+  const v = k => document.getElementById('hw-e-' + k), t = _hwBoard.tasks.find(x => x.id === id), all = !!(v('all') && v('all').checked);
+  const kind = v('kind');
+  const body = { id, all, kind_id: kind.value, kind: kind.selectedOptions[0].textContent, name: v('name').value, how: v('how').value, due: `${v('d').value}T${v('h').value}`,
+    starts: v('sd').value ? `${v('sd').value}T${v('sh').value || '00:00'}` : '', redo_days: v('redo').value, owner: v('owner').value, link: v('link').value };
+  if (op === 'delete' && !confirm(`'${t.name}' 과제를 ${all ? `${t.classes}개 반에서 모두 ` : ''}지울까요?\n학생이 낸 사진과 승인·보충 기록도 함께 지워지고, 사진은 되돌릴 수 없어요.`)) return;
+  _hwBusy = true;
+  const r = await hwCall(op, body);
+  _hwBusy = false;
+  if (!r.ok) { showToast('❌ ' + r.msg, 4000); return; }
+  showToast(op === 'delete' ? '🗑 과제를 지웠어요!' : '✅ 저장됐어요!');
+  hwCloseModal();
+  hwLoadBoard();
+}
+
+// ── 과제 등록 · 종류 ──
+async function hwRenderForm() {
+  const seq = ++_hwSeq, el = document.getElementById('hw-body');
+  if (!_hwKinds) {
+    hwLoading();
+    const ok = await hwLoadKinds();
+    if (seq !== _hwSeq) return;
+    if (!ok) { el.innerHTML = hwFailHtml({ status: 0, msg: '과제 종류를 읽지 못했어요.' }); return; }
+  }
+  if (!_hwForm) _hwForm = { off: [], kind: _hwKinds[0].id, name: '', how: '', d: hwAddDays(hwKst(Date.now()).slice(0, 10), 1), h: '23:30', sd: '', sh: '00:00', redo: '', owner: '', link: '', who: null, more: false };
+  const f = _hwForm;
+  if (!_hwKinds.some(k => k.id === f.kind)) f.kind = _hwKinds[0].id;
+  el.innerHTML = `<div class="section-card"><div class="section-head"><h3>새 과제 등록</h3></div><div class="section-body hw-form">
+      <div class="form-group"><label>지난 과제 불러오기</label><select id="hw-recent" onchange="hwUseRecent(this.value)"><option value="">새로 쓰기</option></select></div>
+      <div class="form-group" style="margin-top:10px"><label>반 (처음엔 모든 반이 골라져 있어요)</label><div class="hw-cls"><label><input type="checkbox" id="hw-all" ${f.off.length ? '' : 'checked'} onchange="hwAllClasses(this.checked)"> <b>전체 반</b></label>${classes.map(c => `<label><input type="checkbox" class="hw-c" value="${c.id}" ${f.off.includes(c.id) ? '' : 'checked'} onchange="hwPickClasses()"> ${escapeHtml(c.name)}</label>`).join('')}</div></div>
+      <div class="form-row" style="margin-top:12px"><div class="form-group"><label>종류</label><select onchange="_hwForm.kind=this.value">${hwKindOptions(f.kind)}</select></div><div class="form-group" style="flex:2"><label>과제 이름과 범위</label><input maxlength="120" value="${escapeAttr(f.name)}" oninput="_hwForm.name=this.value" placeholder="예: 구문 교재 p.12~15"></div></div>
+      <div class="form-group"><label>인정 기준 (학생·학부모에게도 보여요)</label><textarea maxlength="1000" oninput="_hwForm.how=this.value" placeholder="예: 채점하고 틀린 문제에 근거 쓰기">${escapeHtml(f.how)}</textarea></div>
+      <div class="form-row" style="margin-top:10px"><div class="form-group"><label>마감 날짜</label><input type="date" value="${f.d}" oninput="_hwForm.d=this.value"></div><div class="form-group"><label>마감 시각</label><input type="time" value="${f.h}" oninput="_hwForm.h=this.value"></div></div>
+      <details class="hw-more" ${f.more ? 'open' : ''} ontoggle="_hwForm.more=this.open"><summary>더 정하기 — 특정 학생 · 시작일 · 보충 기한 · 담당 조교 · 참고 링크</summary>
+        <div class="hw-cls" style="margin:12px 0"><label><input type="checkbox" id="hw-some" ${f.who ? 'checked' : ''} onchange="hwSome(this.checked)"> 특정 학생만</label></div><div id="hw-who"></div>
+        <div class="form-row"><div class="form-group"><label>시작 날짜 (비우면 바로 보임)</label><input type="date" value="${f.sd}" oninput="_hwForm.sd=this.value"></div><div class="form-group"><label>시작 시각</label><input type="time" value="${f.sh}" oninput="_hwForm.sh=this.value"></div></div>
+        <div class="form-row"><div class="form-group"><label>보충 기한 (요청한 날부터)</label><select onchange="_hwForm.redo=this.value">${hwRedoOptions(f.redo)}</select></div><div class="form-group"><label>담당 조교</label><select onchange="_hwForm.owner=this.value">${hwNameOptions(f.owner, '안 정함')}</select></div></div>
+        <div class="form-group"><label>참고 링크 (강의·자료 주소)</label><input maxlength="500" value="${escapeAttr(f.link)}" oninput="_hwForm.link=this.value" placeholder="https://"></div></details>
+      <button class="btn btn-primary" onclick="hwCreate()">과제 등록</button> <span class="hw-muted">등록하면 학생 화면에 바로 보여요. 문자는 가지 않아요.</span></div></div>
+    <div class="section-card"><div class="section-head"><h3>과제 종류</h3></div><div class="section-body"><div id="hw-kinds"></div>
+      <button class="btn btn-light btn-sm" onclick="hwKindAdd()">+ 종류 추가</button> <button class="btn btn-primary btn-sm" onclick="hwKindSave()">종류 저장</button>
+      <p class="hw-muted" style="margin-top:10px">이름을 바꾸면 이미 등록한 과제에도 새 이름으로 보여요. 종류를 지워도 등록한 과제는 남아요.</p></div></div>`;
+  hwRenderKinds(_hwKinds);
+  if (f.who) hwRenderWho();
+  hwLoadRecent(seq);
+}
+async function hwLoadRecent(seq) {
+  const r = await hwCall('recent'), el = document.getElementById('hw-recent');
+  if (seq !== _hwSeq || !el) return;
+  _hwRecent = r.ok ? r.data.items : [];
+  el.innerHTML = `<option value="">${r.ok ? (_hwRecent.length ? '새로 쓰기' : '최근 8주에 등록한 과제가 없어요') : '지금은 불러올 수 없어요'}</option>${_hwRecent.map(t => `<option value="${t.id}">${escapeHtml(`${hwTime(t.due)} 마감 · ${t.kind} · ${t.name}`)}</option>`).join('')}`;
+}
+// 반·종류·이름·인정 기준 등을 그대로 채운다. 마감·시작과 특정 학생은 새로 정한다
+function hwUseRecent(id) {
+  const t = (_hwRecent || []).find(x => String(x.id) === id), f = _hwForm;
+  if (!t) return;
+  Object.assign(f, { off: classes.filter(c => !t.class_ids.includes(c.id)).map(c => c.id), kind: t.kind_id, name: t.name, how: t.how, redo: t.redo_days ?? '', owner: t.owner, link: t.link, who: null, sd: '', sh: '00:00' });
+  hwRenderForm();
+  showToast(t.some ? '불러왔어요. 특정 학생만 낸 과제였어요 — 학생을 다시 골라 주세요.' : '불러왔어요. 마감을 확인해 주세요.', 3500);
+}
+async function hwSome(on) {
+  _hwForm.who = on ? [] : null;
+  if (!on) { document.getElementById('hw-who').innerHTML = ''; return; }
+  hwRenderWho();
+}
+async function hwRenderWho() {
+  if (!_hwStudents) {
+    document.getElementById('hw-who').innerHTML = '<p class="hw-muted">학생 명단을 불러오는 중...</p>';
+    const r = await apiReqRetry('students?is_active=eq.true&select=id,name,class_id&order=name.asc');
+    if (!r.ok) { const e = document.getElementById('hw-who'); if (e) e.innerHTML = '<p class="hw-late">학생 명단을 읽지 못했어요. 체크를 껐다 켜 주세요.</p>'; return; }
+    _hwStudents = r.data || [];
+  }
+  const el = document.getElementById('hw-who'), f = _hwForm;
+  if (!el || !f.who) return;
+  const on = classes.filter(c => !f.off.includes(c.id));
+  f.who = f.who.filter(id => _hwStudents.some(s => s.id === id && on.some(c => c.id === s.class_id)));   // 반을 빼면 그 반 학생도 빠진다
+  el.innerHTML = on.map(c => `<div style="margin-bottom:12px"><b style="font-size:13px">${escapeHtml(c.name)}</b><div class="hw-cls" style="margin-top:5px">${_hwStudents.filter(s => s.class_id === c.id).map(s => `<label><input type="checkbox" ${f.who.includes(s.id) ? 'checked' : ''} onchange="hwWho(${s.id},this.checked)"> ${escapeHtml(s.name)}</label>`).join('') || '<span class="hw-muted">학생이 없어요</span>'}</div></div>`).join('') || '<p class="hw-muted">반을 먼저 골라 주세요.</p>';
+}
+function hwWho(id, on) { _hwForm.who = _hwForm.who.filter(x => x !== id).concat(on ? [id] : []); }
+function hwPickClasses() {
+  _hwForm.off = [...document.querySelectorAll('.hw-c')].filter(c => !c.checked).map(c => +c.value);
+  document.getElementById('hw-all').checked = !_hwForm.off.length;
+  if (_hwForm.who) hwRenderWho();
+}
+function hwAllClasses(on) { document.querySelectorAll('.hw-c').forEach(c => { c.checked = on; }); hwPickClasses(); }
+async function hwCreate() {
+  if (_hwBusy) return;
+  const f = _hwForm, ids = classes.filter(c => !f.off.includes(c.id)).map(c => c.id), kind = _hwKinds.find(k => k.id === f.kind);
+  if (!ids.length) { showToast('반을 하나 이상 골라 주세요.'); return; }
+  if (!f.name.trim()) { showToast('과제 이름을 적어 주세요.'); return; }
+  if (!f.d || !f.h) { showToast('마감 날짜와 시각을 정해 주세요.'); return; }
+  if (f.who && !f.who.length) { showToast('과제를 받을 학생을 골라 주세요.'); return; }
+  const due = Date.parse(`${f.d}T${f.h}:00+09:00`), starts = f.sd ? `${f.sd}T${f.sh || '00:00'}` : '';
+  const who = f.who ? _hwStudents.filter(s => f.who.includes(s.id)).map(s => s.name).join(', ') : '';
+  if (!confirm(`${f.who ? `학생 ${f.who.length}명에게` : `${ids.length}개 반에`} 과제를 등록할까요?\n\n${who || classes.filter(c => ids.includes(c.id)).map(c => c.name).join(', ')}\n[${kind.name}] ${f.name.trim()}\n${starts ? `시작 ${hwTime(starts + ':00+09:00')}\n` : ''}마감 ${hwTime(due)}${due < Date.now() ? '\n\n⚠ 마감이 이미 지난 시각이에요.' : ''}`)) return;
+  _hwBusy = true;
+  const r = await hwCall('create', { class_ids: ids, kind_id: kind.id, kind: kind.name, name: f.name, how: f.how, due: `${f.d}T${f.h}`, starts, redo_days: f.redo, owner: f.owner, link: f.link, ...(f.who ? { student_ids: f.who } : {}) });
+  _hwBusy = false;
+  if (!r.ok) { showToast('❌ ' + (r.status === 404 ? '서버 준비 전이에요.' : r.msg), 4000); return; }
+  showToast(f.who ? `✅ 학생 ${f.who.length}명에게 등록했어요!` : `✅ ${r.data.n}개 반에 등록했어요!`);
+  f.name = '';
+  f.who = null;   // 인정 기준·마감·반은 남겨 이어서 등록하기 쉽게
+  if (_hwTab === 'add') hwRenderForm();
+}
+function hwRenderKinds(list) {
+  document.getElementById('hw-kinds').innerHTML = list.map(k => `<div class="hw-kind"><input class="hw-in" data-id="${escapeAttr(k.id)}" maxlength="40" aria-label="과제 종류 이름" value="${escapeAttr(k.name)}"><button class="btn btn-danger btn-sm" onclick="hwKindDel(this)">삭제</button></div>`).join('');
+}
+function hwKindsOnScreen() { return [...document.querySelectorAll('#hw-kinds input')].map(i => ({ id: i.dataset.id, name: i.value.trim() })); }
+function hwKindAdd() {
+  hwRenderKinds([...hwKindsOnScreen(), { id: 'k' + Date.now().toString(36), name: '' }]);
+  document.querySelector('#hw-kinds .hw-kind:last-child input').focus();
+}
+function hwKindDel(btn) {
+  if (document.querySelectorAll('#hw-kinds input').length < 2) { showToast('종류는 하나 이상 있어야 해요.'); return; }
+  btn.parentElement.remove();
+}
+async function hwKindSave() {
+  if (_hwBusy) return;
+  const list = hwKindsOnScreen();
+  if (list.some(k => !k.name)) { showToast('이름이 빈 종류가 있어요.'); return; }
+  if (new Set(list.map(k => k.name)).size !== list.length) { showToast('같은 이름의 종류가 있어요.'); return; }
+  _hwBusy = true;
+  const r = await apiReqRetry('app_settings?on_conflict=key', 'POST', { key: HW_SETTINGS_KEY, value: { kinds: list }, updated_at: new Date().toISOString() }, 'resolution=merge-duplicates,return=minimal');
+  _hwBusy = false;
+  if (!r.ok) { showToast('❌ 종류를 저장하지 못했어요. 다시 눌러 주세요.', 4000); return; }
+  _hwKinds = list;
+  _hwQ = null;
+  showToast('✅ 저장됐어요!');
+  if (_hwTab === 'add') hwRenderForm();
+}
+
+// ── 사진 정리 ──
+async function hwLoadStore() {
+  const seq = ++_hwSeq;
+  hwLoading();
+  const r = await hwCall('usage');
+  if (seq !== _hwSeq || _hwTab !== 'store') return;
+  if (!r.ok) { document.getElementById('hw-body').innerHTML = hwFailHtml(r); return; }
+  _hwStore = r.data;
+  _hwSel = new Set([..._hwSel].filter(id => r.data.rows.some(x => x.id === id && !x.busy)));
+  hwUsageNote(r.data.used, r.data.limit);
+  hwRenderStore();
+}
+function hwRenderStore() {
+  const s = _hwStore, pct = Math.min(100, Math.round(s.used / s.limit * 1000) / 10), sel = s.rows.filter(r => _hwSel.has(r.id));
+  document.getElementById('hw-body').innerHTML = `<div class="section-card"><div class="section-head"><h3>사진 정리</h3></div><div class="section-body">
+    <div style="font-size:13px">보관함 전체 <b>${mrepSize(s.used)}</b> / 1GB (${pct}%)</div><div class="stg-bar"><div style="width:${pct}%;background:${pct >= 90 ? 'var(--red)' : pct >= 70 ? 'var(--orange)' : 'var(--green)'}"></div></div>
+    <p class="hw-muted">사진만 지워지고 승인·지각·보충 기록은 남아요. 마감 전이거나 검수가 안 끝난 과제는 고를 수 없어요. 70%부터 안내, 90%부터 빨간 경고가 떠요.</p>
+    ${s.rows.length ? `<div class="hw-row" style="margin-top:10px"><button class="btn btn-light btn-sm" onclick="hwSelOld()">마감 4주 지난 과제 고르기</button><button class="btn btn-light btn-sm" onclick="_hwSel.clear();hwRenderStore()">선택 해제</button></div>
+    <div class="hw-scroll"><table class="data-table"><thead><tr><th></th><th>과제</th><th>반</th><th>마감</th><th>사진</th><th>크기</th></tr></thead><tbody>${s.rows.map(r => `<tr><td><input type="checkbox" aria-label="고르기" ${r.busy ? 'disabled' : ''} ${_hwSel.has(r.id) ? 'checked' : ''} onchange="hwSelRow(${r.id},this.checked)"></td><td>${r.gone ? '<span class="hw-muted">(지워진 과제의 남은 사진)</span>' : `${escapeHtml(r.kind)} · ${escapeHtml(r.name)}`}${r.busy ? ' <span class="hw-muted">진행 중</span>' : ''}</td><td>${escapeHtml(r.class)}</td><td style="white-space:nowrap">${r.due ? hwTime(r.due) : '–'}</td><td>${r.files}장</td><td style="white-space:nowrap">${mrepSize(r.bytes)}</td></tr>`).join('')}</tbody></table></div>
+    <div class="hw-row" style="margin-top:14px"><button class="btn btn-danger btn-sm" onclick="hwCleanup()" ${sel.length && !_hwBusy ? '' : 'disabled'}>고른 사진 삭제</button><span id="hw-clean-note">${sel.length ? `과제 ${sel.length}개 · ${mrepSize(sel.reduce((a, r) => a + r.bytes, 0))}` : '지울 과제를 고르세요'}</span></div>` : '<p class="hw-muted" style="margin-top:10px">올라온 과제 사진이 없어요.</p>'}</div></div>`;
+}
+function hwSelRow(id, on) { if (on) _hwSel.add(id); else _hwSel.delete(id); hwRenderStore(); }
+function hwSelOld() {
+  const cut = Date.now() - 28 * 86400000, old = _hwStore.rows.filter(r => !r.busy && (r.gone || Date.parse(r.due) < cut));
+  old.forEach(r => _hwSel.add(r.id));
+  hwRenderStore();
+  if (!old.length) showToast('마감이 4주 지난 과제 사진이 없어요.');
+}
+async function hwCleanup() {
+  if (_hwBusy) return;
+  const rows = _hwStore.rows.filter(r => _hwSel.has(r.id));
+  if (!rows.length || !confirm(`과제 ${rows.length}개의 사진 ${rows.reduce((a, r) => a + r.files, 0)}장을 지울까요?\n승인·지각·보충 기록은 남지만, 지운 사진은 되돌릴 수 없어요.`)) return;
+  _hwBusy = true;
+  hwRenderStore();
+  let err = '';
+  for (let i = 0; i < rows.length && !err; i += 5) {   // 한 번에 몰아 지우면 함수 제한 시간을 넘길 수 있다
+    const note = document.getElementById('hw-clean-note');
+    if (note) note.textContent = `지우는 중 ${i}/${rows.length}...`;
+    const r = await hwCall('cleanup', { ids: rows.slice(i, i + 5).map(x => x.id) });
+    if (!r.ok) err = r.msg;
+  }
+  _hwBusy = false;
+  _hwPhotos = {};
+  showToast(err ? '❌ ' + err : '🗑 사진을 정리했어요!', 4000);
+  if (_hwTab === 'store') hwLoadStore();
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && _hwModalFor) hwCloseModal(); });
 </script>
 </body>
 </html>
