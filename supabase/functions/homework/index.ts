@@ -6,6 +6,8 @@
 //  학생   GET                         → { now, tasks:[…] }
 //  학생   POST upload { task_id, n }   → { files:[{ path, url }] } 사진 올릴 주소(그 주소로 JPEG를 PUT)
 //  학생   POST submit { task_id, photos:[path] } → 상태 전체 · photos { sub_id } → { urls } (10분짜리)
+//         검수 전에 고치기: upload · submit에 sub_id(검수 대기 중인 제출)를 함께 보내면 그 제출의 사진을 photos로 통째로 바꾼다
+//         (남길 사진 경로 + 새로 올린 경로, 뺀 사진은 보관함에서도 지움, 낸 시각은 고친 시각으로)
 //  관리자 queue · board · recent · photos · judge · undo · onsite · create · update · delete · usage · cleanup
 //
 // 상태와 지각은 저장하지 않고 여기서 서버 시각·마감으로 계산한다(stateOf · isLate).
@@ -165,7 +167,7 @@ async function photoUrls(sub: any): Promise<(string | null)[]> {
 
 // ── 과제 상태 ──
 const TASK_COLS = "id,batch,class_id,kind_id,kind,name,how,due,starts,student_ids,redo_days,owner,link,created_at";
-const SUB_COLS = "id,task_id,student_id,try_no,submitted_at,photos,photos_deleted_at,onsite,result,msg,checked_by,checked_at";
+const SUB_COLS = "id,task_id,student_id,try_no,submitted_at,photos,photos_deleted_at,onsite,result,msg,checked_by,checked_at,updated_at";
 const ms = (v: unknown) => Date.parse(String(v));
 function stateOf(task: any, tries: any[], now: number): string {
   const last = tries[tries.length - 1];
@@ -196,7 +198,7 @@ function views(task: any, tries: any[], admin: boolean) {
 }
 function tryView(s: any, admin: boolean) {
   const v: any = { id: s.id, at: s.submitted_at, result: s.result, msg: s.msg, n: Array.isArray(s.photos) ? s.photos.length : 0, deleted: !!s.photos_deleted_at, onsite: s.onsite };
-  if (admin) { v.by = s.checked_by; v.checked_at = s.checked_at; }
+  if (admin) { v.by = s.checked_by; v.checked_at = s.checked_at; v.ver = s.updated_at; }
   return v;
 }
 function groupTries(subs: any[]): Map<string, any[]> {
@@ -248,21 +250,25 @@ async function studentState(sid: number) {
     }),
   };
 }
-// 이 학생이 지금 낼 수 있는 과제인지 확인하고 지난 시도를 준다
-async function openTask(sid: number, taskId: number): Promise<{ task: any; tries: any[] }> {
+// 이 학생이 지금 낼 수 있는 과제인지 확인하고 지난 시도를 준다. editId = 검수 전에 고치려는 제출
+const CHECKED = "선생님이 방금 확인해서 더 고칠 수 없어요.";
+async function openTask(sid: number, taskId: number, editId = 0): Promise<{ task: any; tries: any[] }> {
   const st = await activeStudent(sid);
   const [task] = await getRows(`homework_tasks?id=eq.${taskId}&select=${TASK_COLS}`);
   if (!task || task.class_id !== st.class_id || !isMine(task, st) || !started(task, Date.now())) throw new Fail(404, "no_task", "없어진 과제예요. 새로고침해 주세요.");
   const tries = await getRows(`homework_submissions?student_id=eq.${sid}&task_id=eq.${taskId}&select=${SUB_COLS}&order=try_no.asc`);
   const last = tries[tries.length - 1];
-  if (last && last.result !== "fix") throw new Fail(409, "already", last.result === "ok" ? "이미 승인된 과제예요." : "이미 냈어요. 선생님이 확인하고 있어요.");
+  if (editId) {
+    if (!last || last.id !== editId || last.result || last.onsite) throw new Fail(409, "checked", CHECKED);
+  } else if (last && last.result !== "fix") throw new Fail(409, "already", last.result === "ok" ? "이미 승인된 과제예요." : "이미 냈어요. 선생님이 확인하고 있어요.");
   return { task, tries };
 }
 async function studentOp(sid: number, b: any) {
+  const editId = (b.op === "upload" || b.op === "submit") && b.sub_id !== undefined ? toId(b.sub_id) : 0;
   if (b.op === "upload") {
     const taskId = toId(b.task_id), n = Number(b.n);
     if (!Number.isInteger(n) || n < 1 || n > MAX_PHOTOS) throw new Fail(400, "bad_count", `사진은 한 번에 ${MAX_PHOTOS}장까지 낼 수 있어요.`);
-    await openTask(sid, taskId);
+    await openTask(sid, taskId, editId);
     const mine = (await filesOf(taskId)).filter((p) => p.startsWith(`${taskId}/${sid}-`));
     if (mine.length + n > MAX_FILES) throw new Fail(409, "too_many", "이 과제에 올린 사진이 너무 많아요. 선생님께 알려 주세요.");
     const files = await Promise.all(Array.from({ length: n }, async () => {
@@ -277,10 +283,19 @@ async function studentOp(sid: number, b: any) {
     const taskId = toId(b.task_id);
     const photos: string[] = Array.isArray(b.photos) ? b.photos.map(String) : [];
     if (!photos.length || photos.length > MAX_PHOTOS || new Set(photos).size !== photos.length || photos.some((p) => !p.startsWith(`${taskId}/${sid}-`))) throw new Fail(400, "bad_photos", "사진을 다시 골라 주세요.");
-    const { tries } = await openTask(sid, taskId);
+    const { tries } = await openTask(sid, taskId, editId);
     const have = new Set(await filesOf(taskId));
-    const used = new Set(tries.flatMap((t) => t.photos || []));
+    const used = new Set(tries.filter((t) => t.id !== editId).flatMap((t) => t.photos || []));
     if (photos.some((p) => !have.has(p) || used.has(p))) throw new Fail(409, "missing_photo", "올라오지 않은 사진이 있어요. 다시 제출해 주세요.");
+    if (editId) {
+      const old: string[] = tries[tries.length - 1].photos || [];
+      const rows = await patchRows(`homework_submissions?id=eq.${editId}&student_id=eq.${sid}&result=is.null`, { photos, submitted_at: iso(Date.now()), photos_deleted_at: null });
+      // 바뀌었으면 뺀 사진을, 그사이 검수가 끝났으면 방금 올린 사진을 지운다. 못 지워도 용량만 남으니 넘어간다
+      const drop = rows.length ? old.filter((p) => !photos.includes(p)) : photos.filter((p) => !old.includes(p));
+      if (drop.length) await storage(`object/${BUCKET}`, "DELETE", { prefixes: drop }).catch(() => {});
+      if (!rows.length) throw new Fail(409, "checked", CHECKED);
+      return await studentState(sid);
+    }
     const r = await insertRow("homework_submissions", { task_id: taskId, student_id: sid, try_no: (tries[tries.length - 1]?.try_no || 0) + 1, photos });
     if (r.status === 409) throw new Fail(409, "already", "이미 냈어요. 새로고침해 주세요.");
     if (!r.row) throw new Fail(502, "save_failed", "제출하지 못했어요. 잠시 후 다시 해 주세요.");
@@ -289,7 +304,7 @@ async function studentOp(sid: number, b: any) {
   if (b.op === "photos") {
     const [sub] = await getRows(`homework_submissions?id=eq.${toId(b.sub_id)}&student_id=eq.${sid}&select=${SUB_COLS}`);
     if (!sub) throw new Fail(404, "no_sub", "제출한 사진을 찾지 못했어요.");
-    return { urls: await photoUrls(sub) };
+    return { urls: await photoUrls(sub), paths: sub.photos_deleted_at ? [] : sub.photos };
   }
   throw new Fail(400, "unknown_op", "요청이 잘못됐어요.");
 }
@@ -383,8 +398,10 @@ async function adminOp(b: any) {
   if (b.op === "judge") {
     if (b.result !== "ok" && b.result !== "fix") throw new Fail(400, "bad_result", "요청이 잘못됐어요.");
     const msg = b.result === "fix" ? text(b.msg, 1000, "보충할 내용을 적어 주세요.") : "";
-    const rows = await patchRows(`homework_submissions?id=eq.${toId(b.sub_id)}&result=is.null`, { result: b.result, msg, checked_by: text(b.by, 40), checked_at: iso(now) });
-    if (!rows.length) throw new Fail(409, "changed", "다른 곳에서 먼저 검수했어요. 목록을 새로 불러올게요.");
+    // ver: 조교가 본 뒤 학생이 사진을 고쳤으면(updated_at이 달라짐) 옛 사진으로 검수하지 않게 막는다
+    const same = b.ver ? `&updated_at=eq.${qv(String(b.ver))}` : "";
+    const rows = await patchRows(`homework_submissions?id=eq.${toId(b.sub_id)}&result=is.null${same}`, { result: b.result, msg, checked_by: text(b.by, 40), checked_at: iso(now) });
+    if (!rows.length) throw new Fail(409, "changed", "학생이 방금 사진을 고쳤거나 다른 곳에서 먼저 검수했어요. 새로 불러올게요.");
     return { ok: true };
   }
   if (b.op === "undo") {

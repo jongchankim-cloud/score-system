@@ -3674,7 +3674,8 @@
       let _hmData = null; // { now, tasks }
       let _hmGen = 0; // 로그아웃하면 올려서 늦게 온 응답을 버린다
       let _hmOpen = 0; // 열어 둔 과제 id (0 = 목록)
-      let _hmPicks = []; // 고른 사진 [{ blob, url }]
+      let _hmPicks = []; // 고른 사진 [{ blob, url }]. 고치는 중이면 이미 낸 사진은 { path, url }
+      let _hmEdit = 0; // 검수 전에 고치는 중인 제출 id
       let _hmTabOn = false;
       let _hmBusy = "";
       let _hmMsg = null; // { text, ok }
@@ -3713,8 +3714,9 @@
         hmSyncTab();
       }
       function hmClearPicks() {
-        _hmPicks.forEach((p) => URL.revokeObjectURL(p.url));
+        _hmPicks.forEach((p) => p.blob && URL.revokeObjectURL(p.url));
         _hmPicks = [];
+        _hmEdit = 0;
       }
       async function hmFetch() {
         if (!currentStudent || _hmBusy) return;
@@ -3731,6 +3733,11 @@
         if (_hmOpen && !data.tasks.some((t) => t.id === _hmOpen)) {
           _hmOpen = 0;
           hmClearPicks();
+        }
+        // 고치는 사이에 선생님이 확인했으면 고치기를 닫는다
+        if (_hmEdit && !data.tasks.some((t) => t.state === "wait" && t.tries.some((s) => s.id === _hmEdit && !s.result))) {
+          hmClearPicks();
+          _hmMsg = { text: "선생님이 방금 확인했어요. 결과를 봐 주세요.", ok: false };
         }
         hmSyncTab();
         hmRender();
@@ -3819,7 +3826,8 @@
       }
       function hmTaskHtml(t) {
         const last = t.tries[t.tries.length - 1];
-        const can = t.state === "fix" || t.state === "miss" || t.state === "none";
+        const edit = !!_hmEdit && t.state === "wait";
+        const can = edit || t.state === "fix" || t.state === "miss" || t.state === "none";
         const tries = t.tries.map((s, i) => {
           const u = _hmPhotos[s.id];
           let ph = "";
@@ -3834,12 +3842,12 @@
           ${t.state === "fix" && last ? `<div class="hm-box fix"><h4>이렇게 보충하세요</h4><p>${escapeHtml(last.msg)}</p>${hmRedoHtml(t)}</div>` : ""}
           ${t.how ? `<div class="hm-box"><h4>이렇게 해야 인정돼요</h4><p>${escapeHtml(t.how)}</p></div>` : ""}
           ${/^https?:\/\//i.test(t.link || "") ? `<a class="rt-btn2 hm-ref" href="${hmAttr(t.link)}" target="_blank" rel="noopener noreferrer">참고 자료 열기 ↗</a>` : ""}
-          ${can ? `<div class="hm-box"><h4>${t.tries.length ? "다시 제출하기" : "사진 올리기"}</h4><p>페이지 순서대로 골라 주세요. 한 번에 ${HM_MAX}장까지 낼 수 있어요.</p>
+          ${can ? `<div class="hm-box"><h4>${edit ? "낸 사진 고치기" : t.tries.length ? "다시 제출하기" : "사진 올리기"}</h4><p>${edit ? "빼고 싶은 사진은 ✕를 누르고, 더할 사진은 아래에서 골라 주세요. 저장해야 바뀌어요.\n" : ""}페이지 순서대로 골라 주세요. 한 번에 ${HM_MAX}장까지 낼 수 있어요.</p>
             <div class="hm-shots">${_hmPicks.map((p, i) => `<div class="hm-shot"><img src="${p.url}" alt="고른 사진 ${i + 1}"><span>${i + 1}</span><button type="button" onclick="hmDrop(${i})" aria-label="${i + 1}번째 사진 빼기" ${_hmBusy ? "disabled" : ""}>✕</button></div>`).join("")}</div>
             <label class="rt-btn2 ${_hmBusy ? "hm-off" : ""}">${_hmPicks.length ? "사진 더 고르기" : "사진 고르기"}<input type="file" id="hm-file" accept="image/*" multiple onchange="hmPick(this)" ${_hmBusy ? "disabled" : ""}></label>
-            ${t.state === "miss" ? '<p class="hm-late" style="margin-top:10px">마감이 지나 지각으로 기록돼요.</p>' : ""}
-            <button type="button" class="btn btn-primary" style="margin-top:10px" onclick="hmSubmit()" ${_hmPicks.length && !_hmBusy ? "" : "disabled"}>${_hmBusy ? escapeHtml(_hmBusy) : _hmPicks.length ? `${_hmPicks.length}장 제출하기` : "사진을 먼저 골라 주세요"}</button></div>` : ""}
-          ${t.state === "wait" ? '<div class="hm-box"><p>제출했어요. 선생님이 확인하면 여기에 결과가 나와요.</p></div>' : ""}
+            ${t.state === "miss" || (edit && t.tries.length === 1 && !t.late && Date.parse(t.due) < Date.parse(_hmData.now)) ? `<p class="hm-late" style="margin-top:10px">마감이 지나 ${edit ? "지금 고치면 " : ""}지각으로 기록돼요.</p>` : ""}
+            <button type="button" class="btn btn-primary" style="margin-top:10px" onclick="hmSubmit()" ${_hmPicks.length && !_hmBusy ? "" : "disabled"}>${_hmBusy ? escapeHtml(_hmBusy) : _hmPicks.length ? (edit ? `${_hmPicks.length}장으로 저장하기` : `${_hmPicks.length}장 제출하기`) : "사진을 먼저 골라 주세요"}</button>${edit ? `<button type="button" class="hm-link" onclick="hmEditCancel()" ${_hmBusy ? "disabled" : ""}>고치지 않고 닫기</button>` : ""}</div>` : ""}
+          ${t.state === "wait" && !edit ? `<div class="hm-box"><p>제출했어요. 선생님이 확인하면 여기에 결과가 나와요. 확인하기 전까지는 사진을 고칠 수 있어요.</p><button type="button" class="rt-btn2" style="margin-top:10px" onclick="hmEditStart()" ${_hmBusy ? "disabled" : ""}>${_hmBusy ? escapeHtml(_hmBusy) : "낸 사진 고치기"}</button></div>` : ""}
           ${tries ? `<div class="hm-box"><h4>제출 기록</h4>${tries}</div>` : ""}`;
       }
       function hmOpenTask(id) {
@@ -3851,13 +3859,39 @@
       }
       function hmBack() {
         if (_hmBusy) return;
-        if (_hmPicks.length && !confirm("고른 사진을 아직 제출하지 않았어요. 목록으로 갈까요?")) return;
+        if (_hmPicks.length && !confirm(_hmEdit ? "고친 내용을 저장하지 않고 목록으로 갈까요? 처음 낸 사진은 그대로 있어요." : "고른 사진을 아직 제출하지 않았어요. 목록으로 갈까요?")) return;
         hmOpenTask(0);
+      }
+      // 검수 전에는 낸 사진을 더하거나 뺄 수 있다 (2026-12-26 운영 요청). 저장하기 전까지 서버의 제출은 그대로다
+      async function hmEditStart() {
+        const t = _hmData && _hmData.tasks.find((x) => x.id === _hmOpen);
+        const last = t && t.tries[t.tries.length - 1];
+        if (_hmBusy || !last || t.state !== "wait") return;
+        _hmMsg = null;
+        _hmBusy = "낸 사진 불러오는 중...";
+        hmRender();
+        const r = await hmCall({ op: "photos", sub_id: last.id });
+        if (r.stale) return;
+        _hmBusy = "";
+        if (_hmOpen !== t.id) return hmRender();
+        if (!r.ok || !Array.isArray(r.data.paths)) _hmMsg = { text: r.ok ? "지금은 고칠 수 없어요. 새로고침해 주세요." : r.msg, ok: false };
+        else {
+          hmClearPicks();
+          _hmEdit = last.id;
+          r.data.paths.forEach((path, i) => r.data.urls[i] && _hmPicks.push({ path, url: r.data.urls[i] }));
+        }
+        hmRender();
+      }
+      function hmEditCancel() {
+        if (_hmBusy) return;
+        hmClearPicks();
+        _hmMsg = null;
+        hmRender();
       }
       function hmDrop(i) {
         if (_hmBusy) return;
         const [p] = _hmPicks.splice(i, 1);
-        if (p) URL.revokeObjectURL(p.url);
+        if (p && p.blob) URL.revokeObjectURL(p.url);
         hmRender();
       }
       // <img>로 읽어야 휴대폰 사진의 방향(EXIF)이 맞고, 아이폰 HEIC도 사파리에서 읽힌다
@@ -3921,7 +3955,8 @@
       }
       async function hmSubmit() {
         if (_hmBusy || !_hmPicks.length) return;
-        const gen = _hmGen, task = _hmOpen, picks = _hmPicks.slice();
+        const gen = _hmGen, task = _hmOpen, picks = _hmPicks.slice(), edit = _hmEdit;
+        const fresh = picks.filter((p) => p.blob), sub = edit ? { sub_id: edit } : {};
         const say = (s) => {
           _hmBusy = s;
           hmRender();
@@ -3932,24 +3967,31 @@
           hmRender();
         };
         _hmMsg = null;
+        // 고치는 사이에 선생님이 확인했으면 결과를 바로 보여 준다
+        const refuse = (r) => {
+          fail(r.msg);
+          if (r.data && r.data.error === "checked") hmFetch();
+        };
         say("올리는 중...");
-        const up = await hmCall({ op: "upload", task_id: task, n: picks.length });
+        const up = fresh.length ? await hmCall({ op: "upload", task_id: task, n: fresh.length, ...sub }) : { ok: true, data: { files: [] } };
         if (up.stale) return;
-        if (!up.ok) return fail(up.msg);
-        for (let i = 0; i < picks.length; i++) {
-          say(`올리는 중 ${i + 1}/${picks.length}`);
-          const ok = await hmPut(up.data.files[i].url, picks[i].blob);
+        if (!up.ok) return refuse(up);
+        for (let i = 0; i < fresh.length; i++) {
+          say(`올리는 중 ${i + 1}/${fresh.length}`);
+          const ok = await hmPut(up.data.files[i].url, fresh[i].blob);
           if (gen !== _hmGen) return;
           if (!ok) return fail(`${i + 1}번째 사진을 올리지 못했어요. 인터넷을 확인하고 다시 눌러 주세요. 고른 사진은 그대로 있어요.`);
         }
-        say("제출하는 중...");
-        const r = await hmCall({ op: "submit", task_id: task, photos: up.data.files.map((f) => f.path) });
+        say(edit ? "저장하는 중..." : "제출하는 중...");
+        let k = 0;
+        const r = await hmCall({ op: "submit", task_id: task, photos: picks.map((p) => p.path || up.data.files[k++].path), ...sub });
         if (r.stale) return;
-        if (!r.ok) return fail(r.msg);
+        if (!r.ok) return refuse(r);
+        if (edit) delete _hmPhotos[edit];
         _hmBusy = "";
         hmClearPicks();
         _hmOpen = 0;
-        _hmMsg = { text: "제출했어요. 선생님이 확인하면 결과가 나와요.", ok: true };
+        _hmMsg = { text: edit ? "사진을 고쳤어요. 선생님이 확인하면 결과가 나와요." : "제출했어요. 선생님이 확인하면 결과가 나와요. 그 전까지는 사진을 고칠 수 있어요.", ok: true };
         hmApply(r.data);
         document.getElementById("homework-section").scrollIntoView({ block: "start" });
       }

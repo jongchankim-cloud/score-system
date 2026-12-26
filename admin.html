@@ -14451,6 +14451,7 @@ function hwUsageNote(used, limit) {
 async function hwLoadQueue() {
   const seq = ++_hwSeq;
   if (!_hwQ) hwLoading();
+  _hwPhotos = {};   // 학생이 검수 전에 사진을 고칠 수 있어 목록을 새로 받을 때마다 사진도 새로 받는다
   const r = await hwCall('queue');
   if (seq !== _hwSeq || _hwTab !== 'review') return;
   if (!r.ok) { document.getElementById('hw-body').innerHTML = hwFailHtml(r); return; }
@@ -14561,7 +14562,7 @@ async function hwJudge(result) {
   const x = list[at], next = list[at + 1] || list[at - 1];
   _hwBusy = true;
   document.querySelectorAll('.hw-side .btn').forEach(b => { b.disabled = true; });
-  const r = await hwCall('judge', { sub_id: id, result, msg: _hwTxt[id] || '', by: hwBy() });
+  const r = await hwCall('judge', { sub_id: id, result, msg: _hwTxt[id] || '', by: hwBy(), ver: x.tries[x.tries.length - 1].ver });
   _hwBusy = false;
   if (!r.ok) {
     showToast('❌ ' + r.msg, 4000);
@@ -14602,6 +14603,7 @@ async function hwLoadBoard() {
   if (seq !== _hwSeq || _hwTab !== 'board') return;
   if (!r.ok) { document.getElementById('hw-body').innerHTML = hwFailHtml(r); return; }
   _hwBoard = r.data;
+  _hwPhotos = {};
   _hwWeeks = (w.ok && w.data) || [];
   hwRenderBoard();
 }
