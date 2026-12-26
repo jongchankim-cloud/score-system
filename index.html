@@ -769,7 +769,7 @@
         font-size: 11px;
         color: var(--gray);
       }
-      /* 오늘의 미션 (과제, 2026-12-26) */
+      /* 과제 (2026-12-26) */
       .hm-banner { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 48px; margin-bottom: 14px; padding: 11px 16px; border: 1.5px solid var(--accent-ink); border-radius: 12px; background: var(--accent-light); color: var(--navy); font-size: 14px; font-family: "Noto Sans KR", sans-serif; cursor: pointer; }
       .hm-day, .hm-box { background: var(--white); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; margin-bottom: 12px; color: var(--navy); font-size: 14.5px; line-height: 1.6; }
       .hm-day h2, .hm-box h2 { font-size: 19px; line-height: 1.4; margin: 3px 0; overflow-wrap: anywhere; }
@@ -844,7 +844,7 @@
       <div class="tab-nav" id="tab-nav">
         <button class="tab-btn active" data-tab="scores" onclick="switchTab('scores')">점수 확인</button>
         <button class="tab-btn" data-tab="report" onclick="switchTab('report')" style="display: none">주간 리포트</button>
-        <button class="tab-btn" data-tab="homework" onclick="switchTab('homework')" style="display: none">오늘의 미션</button>
+        <button class="tab-btn" data-tab="homework" onclick="switchTab('homework')" style="display: none">과제</button>
         <button class="tab-btn" data-tab="retest" onclick="switchTab('retest')" style="display: none">재시험</button>
         <button class="tab-btn" data-tab="vocab" onclick="switchTab('vocab')">단어 공부</button>
         <button class="tab-btn" data-tab="passage" onclick="switchTab('passage')">지문 공부</button>
@@ -964,7 +964,7 @@
         <div id="rt-body"></div>
       </div>
 
-      <!-- 오늘의 미션 탭 (과제, 2026-12-26): 과제 목록 → 사진 제출 → 검수 결과. 내용은 hmRender가 그린다 -->
+      <!-- 과제 탭 (2026-12-26): 과제 목록 → 사진 제출 → 검수 결과. 내용은 hmRender가 그린다 -->
       <div id="report-section" style="display: none"><div id="rp-body"></div></div>
       <div id="homework-section" style="display: none">
         <div id="hm-body"></div>
@@ -1235,7 +1235,7 @@
         renderPeriodSelector();
         loadClinicBooking();
         hmStop();
-        hmFetch(); // 과제(오늘의 미션) — 있으면 탭과 안내 줄이 나타난다
+        hmFetch(); // 과제 — 있으면 탭과 안내 줄이 나타난다
         rtInit(); // 온라인 클리닉(재시험) 상태 — 클리닉 카드의 온라인 고르기와 재시험 탭이 같은 응답을 쓴다
       }
 
@@ -3700,7 +3700,7 @@
         if (_rtA && _rtA.dirty && !_rtA.submitting) rtSaveNow(true);
       });
 
-      // ── 오늘의 미션 · 과제 제출 (2026-12-26, hm 접두사) ──
+      // ── 과제 제출 (2026-12-26, hm 접두사) ──
       // 같은 도메인의 /api/homework (vercel.json rewrite → Supabase 함수 homework). 로그인 세션 쿠키로 학생을 확인한다.
       // 상태·지각은 서버가 계산한다. 사진은 이 기기에서 긴 쪽 1600px JPEG로 줄여 비공개 보관함에 바로 올리고(PUT), 그 경로로 제출한다.
       // 서버가 없거나 과제가 없으면 탭·안내 줄이 안 보이고 나머지 화면은 그대로다.
@@ -3797,7 +3797,7 @@
         const bar = document.getElementById("hm-banner");
         bar.style.display = todo.length ? "flex" : "none";
         const fix = todo.filter((t) => t.state === "fix").length;
-        bar.innerHTML = `<span><b>낼 과제 ${todo.length}개</b>${fix ? ` · 보충 ${fix}개` : ""}</span><span>오늘의 미션 ›</span>`;
+        bar.innerHTML = `<span><b>낼 과제 ${todo.length}개</b>${fix ? ` · 보충 ${fix}개` : ""}</span><span>과제 보기 ›</span>`;
         if (!on && _hmTabOn) switchTab("scores");
       }
       function hmShowTab(on) {
@@ -3894,6 +3894,7 @@
         document.getElementById("rp-body").innerHTML = `
           ${list.length > 1 ? `<select class="rp-sel" aria-label="리포트 주" onchange="rpPick(this.value)">${list.map((x) => `<option value="${x.week}" ${x === r ? "selected" : ""}>${rpMd(x.week)} ~ ${rpMd(rpAdd(x.week, 6))}</option>`).join("")}</select>` : `<h2 class="hm-h" style="font-size:19px;margin-top:4px">${rpMd(week)} ~ ${rpMd(end)}</h2>`}
           ${r.msg.trim() ? `<div class="rp-say"><b>선생님 피드백</b><p>${escapeHtml(r.msg)}</p></div>` : ""}
+          ${r.warn && (r.warn.reason !== null || r.warn.n) ? `<div class="hm-box${r.warn.reason !== null ? " fix" : ""}" style="margin:12px 0 0">${r.warn.reason !== null ? `<b>이 주 과제 경고 1회</b> · ${escapeHtml(r.warn.reason)}<br>` : ""}누적 경고 <b>${r.warn.n}회</b></div>` : ""}
           <div class="rp-two">
             ${cell("주간 테스트", !last || last.total === null ? "–" : `${rpNum(last.total)}<i>/${last.max}점</i>`, !last ? "<small>이번 주 시험 없음</small>" : last.total === null ? `<small>${last.row && isAbsentWeek(last.row) ? "결석으로 보지 않음" : "점수가 아직 없어요"}</small>` : diff)}
             ${cell("과제 완료율", hw ? big(hw[0]) : "–", `<small>${hw ? sub(hw[0]) : "이번 주 과제 없음"}</small>`)}
@@ -4182,7 +4183,7 @@
         });
 
         // 점수 확인 ↔ 재시험(온라인 클리닉)은 같은 페이지 안에서 바꾼다
-        // 오늘의 미션(과제)도 같은 방식 — rtShowTab(false)가 성적 화면을 켠 뒤 hmShowTab(true)가 다시 숨긴다
+        // 과제도 같은 방식 — rtShowTab(false)가 성적 화면을 켠 뒤 hmShowTab(true)가 다시 숨긴다
         if (tabName === "scores" || tabName === "retest" || tabName === "homework" || tabName === "report") {
           rtShowTab(tabName === "retest");
           hmShowTab(tabName === "homework");
