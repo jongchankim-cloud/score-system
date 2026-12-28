@@ -296,8 +296,10 @@ async function studentOp(sid: number, b: any) {
     const taskId = toId(b.task_id), n = Number(b.n);
     if (!Number.isInteger(n) || n < 1 || n > MAX_PHOTOS) throw new Fail(400, "bad_count", `사진은 한 번에 ${MAX_PHOTOS}장까지 낼 수 있어요.`);
     await openTask(sid, taskId, editId);
-    if (!Array.isArray(b.sizes) || b.sizes.length !== n || b.sizes.some((v:number) => !Number.isSafeInteger(v) || v < 1 || v > 3145728))
-      throw new Fail(400, "bad_size", "새로고침 후 장당 3MB 이하 사진을 선택해 주세요.");
+    if (!Array.isArray(b.sizes) || b.sizes.length !== n)
+      throw new Fail(400, "bad_size", "사진 크기 정보가 누락됐어요. 페이지를 새로고침하고 사진을 다시 골라 주세요.");
+    if (b.sizes.some((v:number) => !Number.isSafeInteger(v) || v < 1 || v > 3145728))
+      throw new Fail(400, "bad_size", "사진을 자동으로 줄이지 못했어요. JPG나 PNG로 다시 골라 주세요.");
     const mine = await filesOf(taskId, sid);
     if (mine.length + n > MAX_FILES) throw new Fail(409, "too_many", "이 과제에 올린 사진이 너무 많아요. 선생님께 알려 주세요.");
     const files = await Promise.all(Array.from({ length: n }, async (_, i) => {

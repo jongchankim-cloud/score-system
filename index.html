@@ -796,8 +796,9 @@
       .hm-shot button { position: absolute; right: -8px; top: -8px; width: 32px; height: 32px; border-radius: 50%; border: 2px solid var(--white); background: var(--navy); color: var(--white); font-size: 13px; cursor: pointer; }
       .hm-link { border: none; background: none; color: var(--accent-ink); font-size: 14px; font-weight: 700; font-family: "Noto Sans KR", sans-serif; padding: 10px 2px; cursor: pointer; }
       .hm-try { border-top: 1px solid var(--border); padding: 10px 0 6px; margin-top: 8px; }
-      .rt-btn2 input { position: absolute; width: 1px; height: 1px; opacity: 0; }
-      .rt-btn2:focus-within { outline: 3px solid var(--accent-ink); outline-offset: 2px; }
+      .rt-btn2 input, .hm-browse input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+      .hm-browse { cursor: pointer; text-decoration: underline; }
+      .rt-btn2:focus-within, .hm-browse:focus-within { outline: 3px solid var(--accent-ink); outline-offset: 2px; }
       .hm-off { opacity: 0.5; }
       .hm-ref { text-decoration: none; margin: 0 0 12px; background: var(--white); }
       .hm-week summary { cursor: pointer; font-size: 15px; font-weight: 700; min-height: 28px; }
@@ -3707,6 +3708,7 @@
       const HOMEWORK_URL = "/api/homework";
       const HM_STATE = { ok: "승인 완료", wait: "검수 대기", fix: "보충 필요", miss: "미제출", none: "제출 전" };
       const HM_MAX = 20;
+      const HM_UPLOAD_BYTES = 3 * 1024 * 1024; // 전송할 JPEG 기준. 원본 파일에는 적용하지 않는다.
       let _hmData = null; // { now, tasks }
       let _hmGen = 0; // 로그아웃하면 올려서 늦게 온 응답을 버린다
       let _hmOpen = 0; // 열어 둔 과제 id (0 = 목록)
@@ -4004,9 +4006,14 @@
           ${t.state === "fix" && last ? `<div class="hm-box fix"><h4>이렇게 보충하세요</h4><p>${escapeHtml(last.msg)}</p>${hmRedoHtml(t)}</div>` : ""}
           ${t.how ? `<div class="hm-box"><h4>이렇게 해야 인정돼요</h4><p>${escapeHtml(t.how)}</p></div>` : ""}
           ${/^https?:\/\//i.test(t.link || "") ? `<a class="rt-btn2 hm-ref" href="${hmAttr(t.link)}" target="_blank" rel="noopener noreferrer">참고 자료 열기 ↗</a>` : ""}
-          ${can ? `<div class="hm-box"><h4>${edit ? "낸 사진 고치기" : t.tries.length ? "다시 제출하기" : "사진 올리기"}</h4><p>${edit ? "빼고 싶은 사진은 ✕를 누르고, 더할 사진은 아래에서 골라 주세요. 저장해야 바뀌어요.\n" : ""}페이지 순서대로 골라 주세요. 한 번에 ${HM_MAX}장까지 낼 수 있어요.</p>
+          ${can ? `<div class="hm-box"><h4>${edit ? "낸 사진 고치기" : t.tries.length ? "다시 제출하기" : "사진 올리기"}</h4><p>${edit ? "빼고 싶은 사진은 ✕를 누르고, 더할 사진은 아래에서 골라 주세요. 저장해야 바뀌어요.\n" : ""}앨범에서 페이지 순서대로 여러 장을 선택하세요. 3MB가 넘는 사진도 그대로 고르면 자동으로 줄여서 올려요.</p>
             <div class="hm-shots">${_hmPicks.map((p, i) => `<div class="hm-shot"><img src="${p.url}" alt="고른 사진 ${i + 1}"><span>${i + 1}</span><button type="button" onclick="hmDrop(${i})" aria-label="${i + 1}번째 사진 빼기" ${_hmBusy ? "disabled" : ""}>✕</button></div>`).join("")}</div>
-            <label class="rt-btn2 ${_hmBusy ? "hm-off" : ""}">${_hmPicks.length ? "사진 더 고르기" : "사진 고르기"}<input type="file" id="hm-file" accept="image/*" multiple onchange="hmPick(this)" ${_hmBusy ? "disabled" : ""}></label>
+            <div class="hm-row" style="margin-top:12px" aria-live="polite">
+              <b>선택한 사진 ${_hmPicks.length} / ${HM_MAX}장</b>
+              <span class="hm-sub">${_hmPicks.length === HM_MAX ? "최대 장수에 도달했어요" : (HM_MAX - _hmPicks.length) + "장 더 선택 가능"}</span>
+            </div>
+            ${_hmPicks.length < HM_MAX ? `<label class="rt-btn2 ${_hmBusy ? "hm-off" : ""}">${_hmPicks.length ? "사진 더 고르기" : "사진 여러 장 고르기"}<input type="file" id="hm-file" accept="image/*" multiple onchange="hmPick(this)" ${_hmBusy ? "disabled" : ""}></label>
+            <p class="hm-sub" style="margin-top:8px">한 장씩만 선택된다면 <label class="hm-link hm-browse">파일에서 여러 장 고르기<input type="file" id="hm-browse" accept=".jpg,.jpeg,.png,.webp,.heic,.heif,.avif" multiple onchange="hmPick(this)" ${_hmBusy ? "disabled" : ""}></label>를 이용하세요.</p>` : ""}
             ${t.state === "miss" || (edit && t.tries.length === 1 && !t.late && Date.parse(t.due) < Date.parse(_hmData.now)) ? `<p class="hm-late" style="margin-top:10px">마감이 지나 ${edit ? "지금 고치면 " : ""}지각으로 기록돼요.</p>` : ""}
             <button type="button" class="btn btn-primary" style="margin-top:10px" onclick="hmSubmit()" ${_hmPicks.length && !_hmBusy ? "" : "disabled"}>${_hmBusy ? escapeHtml(_hmBusy) : _hmPicks.length ? (edit ? `${_hmPicks.length}장으로 저장하기` : `${_hmPicks.length}장 제출하기`) : "사진을 먼저 골라 주세요"}</button>${edit ? `<button type="button" class="hm-link" onclick="hmEditCancel()" ${_hmBusy ? "disabled" : ""}>고치지 않고 닫기</button>` : ""}</div>` : ""}
           ${t.state === "wait" && !edit ? `<div class="hm-box"><p>제출했어요. 선생님이 확인하면 여기에 결과가 나와요. 확인하기 전까지는 사진을 고칠 수 있어요.</p><button type="button" class="rt-btn2" style="margin-top:10px" onclick="hmEditStart()" ${_hmBusy ? "disabled" : ""}>${_hmBusy ? escapeHtml(_hmBusy) : "낸 사진 고치기"}</button></div>` : ""}
@@ -4056,52 +4063,64 @@
         if (p && p.blob) URL.revokeObjectURL(p.url);
         hmRender();
       }
-      // <img>로 읽어야 휴대폰 사진의 방향(EXIF)이 맞고, 아이폰 HEIC도 사파리에서 읽힌다
+      // 원본은 기기에 남기고 전송할 사진만 한 장씩 변환한다.
       async function hmShrink(file) {
         const src = URL.createObjectURL(file);
+        const img = new Image(), c = document.createElement("canvas");
         try {
-          const img = new Image();
           img.src = src;
           await img.decode();
-          const r = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
-          const c = document.createElement("canvas");
-          c.width = Math.max(1, Math.round(img.naturalWidth * r));
-          c.height = Math.max(1, Math.round(img.naturalHeight * r));
-          const x = c.getContext("2d");
-          x.fillStyle = "#fff";
-          x.fillRect(0, 0, c.width, c.height);
-          x.drawImage(img, 0, 0, c.width, c.height);
-          const blob = await new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.72));
-          c.width = c.height = 0; // 사파리는 캔버스 메모리를 늦게 돌려준다
-          if (!blob) throw new Error("toBlob");
-          return blob;
+          const side = Math.max(img.naturalWidth, img.naturalHeight);
+          if (!side || !img.naturalWidth || !img.naturalHeight) throw new Error("empty");
+          for (const [maxSide, quality] of [[1600, 0.72], [1400, 0.68], [1200, 0.64]]) {
+            const r = Math.min(1, maxSide / side);
+            c.width = Math.max(1, Math.round(img.naturalWidth * r));
+            c.height = Math.max(1, Math.round(img.naturalHeight * r));
+            const x = c.getContext("2d");
+            if (!x) throw new Error("canvas");
+            x.fillStyle = "#fff";
+            x.fillRect(0, 0, c.width, c.height);
+            x.drawImage(img, 0, 0, c.width, c.height);
+            const blob = await new Promise(ok => c.toBlob(ok, "image/jpeg", quality));
+            if (blob && blob.type === "image/jpeg" && blob.size > 0 && blob.size <= HM_UPLOAD_BYTES) return blob;
+          }
+          throw new Error("encode");
         } finally {
+          c.width = c.height = 0;
+          img.removeAttribute("src");
           URL.revokeObjectURL(src);
         }
       }
       async function hmPick(input) {
-        const files = [...input.files];
+        const files = Array.from(input.files || []);
+        input.value = "";
         const task = _hmOpen, gen = _hmGen;
         if (!files.length || _hmBusy) return;
         const room = HM_MAX - _hmPicks.length;
-        let bad = 0;
+        const bad = [];
         _hmMsg = null;
-        for (const [i, f] of files.slice(0, room).entries()) {
-          _hmBusy = `사진 준비 중 ${i + 1}/${Math.min(files.length, room)}`;
-          hmRender();
-          try {
-            const blob = await hmShrink(f);
+        const count = Math.min(room, files.length);
+        try {
+          for (let i = 0; i < count; i++) {
+            _hmBusy = `사진 준비 중 ${i + 1}/${count}`;
+            hmRender();
+            try {
+              const blob = await hmShrink(files[i]);
+              if (gen !== _hmGen || task !== _hmOpen) return;
+              _hmPicks.push({ blob, url: URL.createObjectURL(blob) });
+            } catch {
+              bad.push(i + 1);
+            }
             if (gen !== _hmGen || task !== _hmOpen) return;
-            _hmPicks.push({ blob, url: URL.createObjectURL(blob) });
-          } catch (e) {
-            bad++;
           }
-          if (gen !== _hmGen) return;
+          const over = files.length > room ? `최대 ${HM_MAX}장까지라 마지막 ${files.length - room}장은 추가하지 않았어요. ` : "";
+          if (bad.length || over) _hmMsg = { text: over + (bad.length ? `이번에 고른 사진 중 ${bad.join(", ")}번째를 열 수 없어요. JPG나 PNG로 다시 추가해 주세요.` : ""), ok: false };
+        } finally {
+          if (gen === _hmGen) {
+            _hmBusy = "";
+            hmRender();
+          }
         }
-        _hmBusy = "";
-        const over = files.length > room ? `한 번에 ${HM_MAX}장까지라 ${files.length - room}장은 넣지 않았어요. ` : "";
-        if (bad || over) _hmMsg = { text: over + (bad ? `${bad}장은 열 수 없는 사진이에요.` : ""), ok: false };
-        hmRender();
       }
       async function hmPut(url, blob) {
         for (let i = 0; i < 3; i++) {
@@ -4168,7 +4187,8 @@
         hmRender();
       }
       document.addEventListener("visibilitychange", () => {
-        if (!document.hidden && _hmTabOn && !_hmPicks.length) hmFetch();
+        // 휴대폰 앨범에서 돌아올 때 선택 결과가 오기 전에 파일 입력을 교체하지 않는다.
+        if (!document.hidden && _hmTabOn && !_hmPicks.length && !document.getElementById("hm-file")) hmFetch();
       });
       window.addEventListener("beforeunload", (e) => {
         if (_hmPicks.length) e.preventDefault();
