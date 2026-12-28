@@ -8,15 +8,15 @@
 // 두 번 가지 않게: 보내기 전에 homework_reminders(날짜 + 학생 + 받는 사람)에 먼저 적고, 새로 적힌 줄만 보낸다. 실패해도 다시 보내지 않는다(기록에 '실패').
 // 아무나 불러도 해가 없게: 비밀번호 없는 요청은 시각·요일·켜짐을 서버가 확인하고 받는 사람마다 하루 한 번만 간다. 대상 명단은 돌려주지 않는다.
 // 설정: app_settings 'homeworkRemind.v1' = { on, time:'19:00', days:[0(일)~6(토)], to:['student','parent'], template }. 없으면 꺼짐.
+// 알림톡이 켜져 있으면(app_settings alimtalk.v1 — hw) 알림톡으로, 아니면 위 template 문자로 (_shared/message.ts)
 // 필요한 환경변수(프로젝트 공용): SB_URL, SB_SERVICE_ROLE, ADMIN_PASSWORD, COOLSMS_API_KEY, COOLSMS_API_SECRET, SENDER_PHONE
 // 배포: JWT 확인 끔(--no-verify-jwt)
+
+import { kakaoOf, send } from "../_shared/message.ts";
 
 const SUPABASE_URL = Deno.env.get("SB_URL")!;
 const SERVICE_ROLE = Deno.env.get("SB_SERVICE_ROLE")!;
 const ADMIN_PASSWORD = Deno.env.get("ADMIN_PASSWORD") ?? "";
-const COOLSMS_API_KEY = Deno.env.get("COOLSMS_API_KEY") ?? "";
-const COOLSMS_API_SECRET = Deno.env.get("COOLSMS_API_SECRET") ?? "";
-const SENDER_PHONE = Deno.env.get("SENDER_PHONE") ?? "";
 
 const SETTING_KEY = "homeworkRemind.v1";
 const KST = 9 * 3600 * 1000;
@@ -66,35 +66,6 @@ function safeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
-// ── 문자 ── ★ clinic-remind와 같은 CoolSMS 호출
-const enc = new TextEncoder();
-async function smsSignature(date: string, salt: string): Promise<string> {
-  const key = await crypto.subtle.importKey("raw", enc.encode(COOLSMS_API_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const sig = await crypto.subtle.sign("HMAC", key, enc.encode(date + salt));
-  return Array.from(new Uint8Array(sig)).map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-async function sendSms(to: string, text: string): Promise<boolean> {
-  if (!to || !COOLSMS_API_KEY || !COOLSMS_API_SECRET || !SENDER_PHONE) return false;
-  try {
-    const date = new Date().toISOString();
-    const salt = crypto.randomUUID();
-    const res = await fetch("https://api.coolsms.co.kr/messages/v4/send", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `HMAC-SHA256 apiKey=${COOLSMS_API_KEY}, date=${date}, salt=${salt}, signature=${await smsSignature(date, salt)}`,
-      },
-      body: JSON.stringify({ message: { to, from: SENDER_PHONE, text } }),
-    });
-    const body = await res.json().catch(() => ({}));
-    if (!body.groupId) console.log("문자 실패 | 상태:", res.status, "| 코드:", body.errorCode ?? "-", "| 메시지:", body.errorMessage ?? "-");
-    return !!body.groupId;
-  } catch (e) {
-    console.log("문자 오류:", String(e));
-    return false;
-  }
-}
-
 // ── 설정 · 대상 ──
 const minutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 async function readSetting() {
@@ -127,9 +98,12 @@ async function findTargets(now: number) {
     tasks: tasks.filter((t) => t.class_id === s.class_id && !sent.has(`${s.id}:${t.id}`) && (!Array.isArray(t.student_ids) || t.student_ids.includes(s.id)) && (!s.created_at || Date.parse(t.due) >= Date.parse(s.created_at))),
   })).filter((s) => s.tasks.length);
 }
+const dueText = (s: any) => { const k = new Date(Date.parse(s.tasks[0].due) + KST).toISOString().slice(11, 16); return k === "00:00" ? "밤 12시" : k; };   // 가장 이른 마감
+const taskNames = (s: any) => s.tasks.map((t: any) => t.name).join(", ");
+// 알림톡 '과제 마감 안내' 변수 ★ admin.html AT_LIST.hw
+const kakaoVars = (s: any) => ({ "이름": s.name || "", "개수": s.tasks.length, "과제": taskNames(s), "마감": `오늘 ${dueText(s)}` });
 function messageOf(tpl: string, s: any): string {
-  const k = new Date(Date.parse(s.tasks[0].due) + KST).toISOString().slice(11, 16);   // 가장 이른 마감
-  const vals: Record<string, string> = { "이름": s.name || "", "반": s.class, "개수": String(s.tasks.length), "과제": s.tasks.map((t: any) => t.name).join(", "), "마감": k === "00:00" ? "밤 12시" : k };
+  const vals: Record<string, string> = { "이름": s.name || "", "반": s.class, "개수": String(s.tasks.length), "과제": taskNames(s), "마감": dueText(s) };
   return tpl.replace(/\{(이름|반|개수|과제|마감)\}/g, (_m, key) => vals[key]);   // 한 번에 바꿔 과제 이름 속 {…}는 건드리지 않는다
 }
 
@@ -137,8 +111,8 @@ async function run(now: number) {
   const set = await readSetting(), day = today(now);
   if (!set.on) return { skipped: "off" };
   if (!set.days.includes(new Date(day * DAY_MS).getUTCDay())) return { skipped: "day" };
-  const at = Math.floor((now + KST) / 60000) - day * 1440 - minutes(set.time);
-  if (at < 0 || at >= WINDOW_MIN) return { skipped: "time" };
+  const mins = Math.floor((now + KST) / 60000) - day * 1440 - minutes(set.time);
+  if (mins < 0 || mins >= WINDOW_MIN) return { skipped: "time" };
   // 받는 사람마다 한 통. 학부모 번호가 학생 번호와 같으면 학생 쪽 한 통만
   const list = (await findTargets(now)).flatMap((s) => set.to
     .filter((w) => s.phones[w] && !(w === "parent" && set.to.includes("student") && s.phones.parent === s.phones.student))
@@ -151,9 +125,11 @@ async function run(now: number) {
     body: JSON.stringify(list.map((s) => ({ day: d, student_id: s.id, who: s.who, tasks: s.tasks.length }))),
   });
   const mine = new Set(claimed.map((r) => `${r.student_id}:${r.who}`)), todo = list.filter((s) => mine.has(`${s.id}:${s.who}`));
+  // 설정을 못 읽으면 문자로 보낸다
+  const at = (await rest("app_settings?key=eq.alimtalk.v1&select=value").catch(() => []))[0]?.value;
   const ok: any[] = [], bad: any[] = [];
   for (let i = 0; i < todo.length; i += 5) {
-    await Promise.all(todo.slice(i, i + 5).map(async (s) => { ((await sendSms(s.to, messageOf(set.template, s))) ? ok : bad).push(s); }));
+    await Promise.all(todo.slice(i, i + 5).map(async (s) => { ((await send(s.to, messageOf(set.template, s), kakaoOf(at, "hw", kakaoVars(s)))).ok ? ok : bad).push(s); }));
   }
   for (const [rows, result] of [[ok, "ok"], [bad, "fail"]] as [any[], string][]) for (const who of WHO) {
     const ids = rows.filter((s) => s.who === who).map((s) => s.id);
