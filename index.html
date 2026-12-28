@@ -4135,7 +4135,7 @@
           if (r.data && r.data.error === "checked") hmFetch();
         };
         say("올리는 중...");
-        const up = fresh.length ? await hmCall({ op: "upload", task_id: task, n: fresh.length, ...sub }) : { ok: true, data: { files: [] } };
+        const up = fresh.length ? await hmCall({ op: "upload", task_id: task, n: fresh.length, sizes: fresh.map(p => p.blob.size), ...sub }) : { ok: true, data: { files: [] } };
         if (up.stale) return;
         if (!up.ok) return refuse(up);
         for (let i = 0; i < fresh.length; i++) {

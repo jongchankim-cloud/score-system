@@ -1,3 +1,4 @@
+import * as ncp from "../_shared/ncp.ts";
 // admin-api / index.ts
 // 관리자 화면(admin.html)의 모든 데이터 접근을 대행한다: 비밀번호 검증 후 PostgREST를 service_role로 호출.
 // 이 파일은 Supabase Edge Function 배포본의 사본이다 (2026-09-06, v14). 배포는 Supabase에서 하고,
@@ -95,28 +96,10 @@ function jres(obj: unknown, status = 200): Response {
 }
 
 // ── 분석지 보관함 (v16) ──
-const storageHeaders = {
-  apikey: SERVICE_ROLE,
-  Authorization: `Bearer ${SERVICE_ROLE}`,
-  "Content-Type": "application/json",
-};
-
-async function storageFetch(sub: string, init: RequestInit): Promise<{ status: number; data: any }> {
-  const res = await fetch(`${SUPABASE_URL}/storage/v1/${sub}`, init);
-  const text = await res.text();
-  let data: any = null;
-  try { data = text ? JSON.parse(text) : null; } catch { data = text; }
-  if (res.status >= 400) console.log("storage 실패 |", sub, "| 상태:", res.status, "| 응답:", text.slice(0, 300));
-  return { status: res.status, data };
-}
-
 // folder: 모의고사는 '시험id', 주차 시험지는 'w주차id' (v19)
 async function listExamReports(folder: number | string) {
-  const r = await storageFetch(`object/list/${REPORT_BUCKET}`, {
-    method: "POST", headers: storageHeaders,
-    body: JSON.stringify({ prefix: String(folder), limit: 1000, offset: 0, sortBy: { column: "name", order: "asc" } }),
-  });
-  if (r.status >= 400 || !Array.isArray(r.data)) return r;
+  const objects = await ncp.listKeys(ncp.storeClient, REPORT_BUCKET + "/" + folder + "/");
+  const r = { data: objects.map((o) => ({name:o.key.split("/").pop(), updated_at:o.updated, metadata:{size:o.size}})) };
   const files = r.data
     .filter((o: any) => /^\d+\.pdf$/.test(o.name || ""))
     .map((o: any) => ({
@@ -154,24 +137,15 @@ async function handleStorage(s: any): Promise<Response> {
   // 업로드용 서명 주소 (같은 경로가 있으면 덮어쓴다)
   if (op === "sign_upload") {
     if (badPath(s.path)) return jres({ error: "bad_path" }, 400);
-    // 본문이 비면 Storage가 'Body cannot be empty when content-type is set to application/json'(400)으로 거절한다 (v20).
-    // supabase-js createSignedUploadUrl도 빈 객체 {}를 보낸다.
-    const r = await storageFetch(`object/upload/sign/${REPORT_BUCKET}/${s.path}`, {
-      method: "POST", headers: { ...storageHeaders, "x-upsert": "true" }, body: "{}",
-    });
-    if (r.status >= 400 || !r.data?.url) return jres({ error: "storage_error", detail: r.data }, r.status >= 400 ? r.status : 502);
-    return jres({ url: `${SUPABASE_URL}/storage/v1${r.data.url}` });
+    if (!Number.isSafeInteger(s.bytes) || s.bytes < 1 || s.bytes > 10485760) return jres({error:"bad_size"},400);
+    return jres({ url: await ncp.writeLink(REPORT_BUCKET, s.path, s.bytes) });
   }
 
   // 미리보기용 읽기 주소 (5분)
   if (op === "sign") {
     if (badPath(s.path)) return jres({ error: "bad_path" }, 400);
-    const r = await storageFetch(`object/sign/${REPORT_BUCKET}/${s.path}`, {
-      method: "POST", headers: storageHeaders, body: JSON.stringify({ expiresIn: REPORT_PREVIEW_SEC }),
-    });
-    const signed = r.data?.signedURL || r.data?.signedUrl;
-    if (r.status >= 400 || !signed) return jres({ error: "storage_error", detail: r.data }, r.status >= 400 ? r.status : 404);
-    return jres({ url: `${SUPABASE_URL}/storage/v1${signed}` });
+    const url = await ncp.readLink(REPORT_BUCKET, s.path, REPORT_PREVIEW_SEC, true);
+    return url ? jres({url}) : jres({error:"missing_pdf"},404);
   }
 
   // 파일 삭제 (paths 지정) 또는 시험(exam_id)·주차(week_id, v19) 하나의 파일 전부 삭제
@@ -193,11 +167,8 @@ async function handleStorage(s: any): Promise<Response> {
       paths = s.paths;
     }
     if (!paths.length) return jres({ removed: 0 });
-    const r = await storageFetch(`object/${REPORT_BUCKET}`, {
-      method: "DELETE", headers: storageHeaders, body: JSON.stringify({ prefixes: paths }),
-    });
-    if (r.status >= 400) return jres({ error: "storage_error", detail: r.data }, r.status);
-    return jres({ removed: Array.isArray(r.data) ? r.data.length : paths.length });
+    await ncp.removePaths(REPORT_BUCKET, paths);
+    return jres({removed:paths.length});
   }
 
   return jres({ error: "unknown_storage_op" }, 400);
@@ -232,9 +203,8 @@ Deno.serve(async (req) => {
   if (payload.storage) {
     try {
       return await handleStorage(payload.storage);
-    } catch (e) {
-      console.log("storage upstream_error:", String(e));
-      return jres({ error: "upstream_error", detail: String(e) }, 502);
+    } catch {
+      return jres({error:"storage_error"},502);
     }
   }
 
@@ -252,6 +222,10 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({ error: "rpc_not_allowed", fn }), {
         status: 403, headers: { ...CORS, "Content-Type": "application/json" },
       });
+    }
+    if (fn === "report_storage_usage") {
+      try { return jres(await ncp.usageNcp()); }
+      catch { return jres({error:"storage_error"},502); }
     }
   } else if (!ALLOWED_TABLES.has(table)) {
     return new Response(JSON.stringify({ error: "table_not_allowed", table }), {

@@ -1,10 +1,11 @@
+import * as ncp from "../_shared/ncp.ts";
 // homework / index.ts  (2026-12-26 작성·배포)
 // 과제 관리: 과제 등록 → 학생 사진 제출 → 조교 검수(승인·보충) → 재제출. 계획: docs/homework-plan.md · 표: supabase/homework.sql
 // 학생 화면(index.html '과제' 탭)은 /api/homework(vercel.json rewrite)로만 부른다. parent-login 세션 쿠키로 그 학생 것만 다룬다.
 // 관리자 화면(admin.html '과제' 탭)은 함수 주소로 직접 POST { password, op, ... }.
 //
 //  학생   GET                         → { now, tasks:[…], reports:[{ week, msg, tasks }] } reports = 선생님이 공개한 주만(경고를 보이기로 했으면 warn: { reason, n })
-//  학생   POST upload { task_id, n }   → { files:[{ path, url }] } 사진 올릴 주소(그 주소로 JPEG를 PUT)
+//  학생   POST upload { task_id, n, sizes }   → { files:[{ path, url }] } 사진 올릴 주소(그 주소로 JPEG를 PUT)
 //  학생   POST submit { task_id, photos:[path] } → 상태 전체 · photos { sub_id } → { urls } (10분짜리)
 //         검수 전에 고치기: upload · submit에 sub_id(검수 대기 중인 제출)를 함께 보내면 그 제출의 사진을 photos로 통째로 바꾼다
 //         (남길 사진 경로 + 새로 올린 경로, 뺀 사진은 보관함에서도 지움, 낸 시각은 고친 시각으로)
@@ -15,7 +16,7 @@
 //         repeat_tasks (반복 과제 탭: 등록된 과제를 반복별로 보기 — homework_tasks.repeat_id, supabase/homework-repeat-link.sql)
 //
 // 상태와 지각은 저장하지 않고 여기서 서버 시각·마감으로 계산한다(stateOf · isLate).
-// 사진은 한 번 올리면 덮어쓸 수 없고(x-upsert 안 씀), 제출할 때 실제로 올라온 파일인지 확인한다.
+// 사진마다 임의 경로와 3분짜리 업로드 링크를 발급하고 제출 시 학생별 목록과 대조한다.
 // 문자는 보내지 않는다. 과제%(scores.homework_rate)도 여기서 건드리지 않는다(관리자 화면이 확인 뒤 빈 칸에만 넣는다).
 // 환경변수(프로젝트 공용): SB_URL, SB_SERVICE_ROLE, SESSION_SECRET, ADMIN_PASSWORD
 // 배포: JWT 확인 끔(--no-verify-jwt)
@@ -28,7 +29,6 @@ const ADMIN_PASSWORD = Deno.env.get("ADMIN_PASSWORD") ?? "";
 const COOKIE_NAME = "parent_session";
 const SETTINGS_KEY = "homework.v1";
 const BUCKET = "homework-photos";
-const LIMIT_BYTES = 1024 * 1024 * 1024;  // 무료 플랜 1GB (보관함 전체 합)
 const LINK_SEC = 600;
 const MAX_PHOTOS = 20;                   // 한 번에 낼 수 있는 장수
 const MAX_FILES = 80;                    // 학생 × 과제에 쌓일 수 있는 파일 수(제출 안 한 것 포함)
@@ -135,38 +135,20 @@ async function sessionStudentId(req: Request): Promise<number | null> {
 }
 
 // ── 보관함 ──
-async function storage(sub: string, method: string, body: unknown): Promise<any> {
-  const res = await fetch(`${SUPABASE_URL}/storage/v1/${sub}`, {
-    method, headers: { apikey: SERVICE_ROLE, Authorization: `Bearer ${SERVICE_ROLE}`, "Content-Type": "application/json" }, body: JSON.stringify(body),
-  });
-  const t = await res.text();
-  let data: any = null;
-  try { data = t ? JSON.parse(t) : null; } catch { data = null; }
-  if (res.status >= 400) {
-    console.log("storage 실패 |", method, sub.split("/").slice(0, 3).join("/"), "| 상태:", res.status, "| 응답:", t.slice(0, 200));
-    throw new Fail(502, "storage_error", "사진 보관함에 문제가 있어요. 선생님께 알려 주세요.");
-  }
-  return data;
+async function filesOf(taskId:number, sid?:number): Promise<string[]> {
+  const prefix = BUCKET + "/" + taskId + "/" + (sid ? sid + "-" : "");
+  return (await ncp.listKeys(ncp.storeClient, prefix)).map(f => f.key.slice(BUCKET.length + 1));
 }
-async function filesOf(taskId: number): Promise<string[]> {
-  const out: string[] = [];
-  for (let offset = 0; ; offset += 1000) {
-    const rows = await storage(`object/list/${BUCKET}`, "POST", { prefix: String(taskId), limit: 1000, offset, sortBy: { column: "name", order: "asc" } });
-    for (const f of rows || []) if (f && f.id) out.push(`${taskId}/${f.name}`);
-    if (!rows || rows.length < 1000) return out;
-  }
-}
-async function removeFiles(taskId: number): Promise<number> {
+async function removeFiles(taskId:number) {
   const paths = await filesOf(taskId);
-  for (let i = 0; i < paths.length; i += 200) await storage(`object/${BUCKET}`, "DELETE", { prefixes: paths.slice(i, i + 200) });
+  await ncp.removePaths(BUCKET, paths);
   return paths.length;
 }
-// 제출한 사진들의 읽기 주소. 파일이 없으면 null
-async function photoUrls(sub: any): Promise<(string | null)[]> {
-  const paths = Array.isArray(sub.photos) ? sub.photos : [];
+async function photoUrls(sub:any) {
+  const paths:string[] = Array.isArray(sub.photos) ? sub.photos : [];
   if (!paths.length || sub.photos_deleted_at) return [];
-  const rows = await storage(`object/sign/${BUCKET}`, "POST", { expiresIn: LINK_SEC, paths });
-  return (rows || []).map((r: any) => { const u = r?.signedURL || r?.signedUrl; return u ? `${SUPABASE_URL}/storage/v1${u}` : null; });
+  return Promise.all(paths.map(p => p.startsWith(sub.task_id + "/" + sub.student_id + "-")
+    ? ncp.readLink(BUCKET, p, LINK_SEC, true) : null));
 }
 
 // ── 과제 상태 ──
@@ -314,13 +296,13 @@ async function studentOp(sid: number, b: any) {
     const taskId = toId(b.task_id), n = Number(b.n);
     if (!Number.isInteger(n) || n < 1 || n > MAX_PHOTOS) throw new Fail(400, "bad_count", `사진은 한 번에 ${MAX_PHOTOS}장까지 낼 수 있어요.`);
     await openTask(sid, taskId, editId);
-    const mine = (await filesOf(taskId)).filter((p) => p.startsWith(`${taskId}/${sid}-`));
+    if (!Array.isArray(b.sizes) || b.sizes.length !== n || b.sizes.some((v:number) => !Number.isSafeInteger(v) || v < 1 || v > 3145728))
+      throw new Fail(400, "bad_size", "새로고침 후 장당 3MB 이하 사진을 선택해 주세요.");
+    const mine = await filesOf(taskId, sid);
     if (mine.length + n > MAX_FILES) throw new Fail(409, "too_many", "이 과제에 올린 사진이 너무 많아요. 선생님께 알려 주세요.");
-    const files = await Promise.all(Array.from({ length: n }, async () => {
+    const files = await Promise.all(Array.from({ length: n }, async (_, i) => {
       const path = `${taskId}/${sid}-${crypto.randomUUID()}.jpg`;
-      const r = await storage(`object/upload/sign/${BUCKET}/${path}`, "POST", {});
-      if (!r?.url) throw new Fail(502, "storage_error", "사진을 올릴 수 없어요. 잠시 후 다시 해 주세요.");
-      return { path, url: `${SUPABASE_URL}/storage/v1${r.url}` };
+      return { path, url: await ncp.writeLink(BUCKET, path, b.sizes[i]) };
     }));
     return { files };
   }
@@ -329,7 +311,7 @@ async function studentOp(sid: number, b: any) {
     const photos: string[] = Array.isArray(b.photos) ? b.photos.map(String) : [];
     if (!photos.length || photos.length > MAX_PHOTOS || new Set(photos).size !== photos.length || photos.some((p) => !p.startsWith(`${taskId}/${sid}-`))) throw new Fail(400, "bad_photos", "사진을 다시 골라 주세요.");
     const { tries } = await openTask(sid, taskId, editId);
-    const have = new Set(await filesOf(taskId));
+    const have = new Set(await filesOf(taskId, sid));
     const used = new Set(tries.filter((t) => t.id !== editId).flatMap((t) => t.photos || []));
     if (photos.some((p) => !have.has(p) || used.has(p))) throw new Fail(409, "missing_photo", "올라오지 않은 사진이 있어요. 다시 제출해 주세요.");
     if (editId) {
@@ -337,7 +319,7 @@ async function studentOp(sid: number, b: any) {
       const rows = await patchRows(`homework_submissions?id=eq.${editId}&student_id=eq.${sid}&result=is.null`, { photos, submitted_at: iso(Date.now()), photos_deleted_at: null });
       // 바뀌었으면 뺀 사진을, 그사이 검수가 끝났으면 방금 올린 사진을 지운다. 못 지워도 용량만 남으니 넘어간다
       const drop = rows.length ? old.filter((p) => !photos.includes(p)) : photos.filter((p) => !old.includes(p));
-      if (drop.length) await storage(`object/${BUCKET}`, "DELETE", { prefixes: drop }).catch(() => {});
+      if (drop.length) await ncp.removePaths(BUCKET, drop).catch(() => {});
       if (!rows.length) throw new Fail(409, "checked", CHECKED);
       return await studentState(sid);
     }
@@ -355,10 +337,11 @@ async function studentOp(sid: number, b: any) {
 }
 
 // ── 관리자 ──
-async function usageRows(): Promise<any[]> {
-  const r = await rest("rpc/report_storage_usage", { method: "POST", body: "{}" });   // supabase/report-storage-cleanup.sql
-  if (r.status >= 400 || !Array.isArray(r.data)) throw new Fail(502, "read_failed", "보관함 용량을 읽지 못했어요.");
-  return r.data;
+async function backupStatus() {
+  try {
+    const r = await rest("rpc/jce_backup_status", { method:"POST", body:"{}" });
+    return r.status === 200 ? r.data : null;
+  } catch { return null; }
 }
 const sumBytes = (rows: any[]) => rows.reduce((a, r) => a + (Number(r.bytes) || 0), 0);
 async function taskFields(b: any) {
@@ -575,8 +558,8 @@ async function adminOp(b: any) {
   if (String(b.op).startsWith("repeat")) return await repeatOp(b, Date.now());
   const now = Date.now();
   if (b.op === "queue") {
-    const [subs, usage, names] = await Promise.all([
-      getAll(`homework_submissions?result=is.null&select=${SUB_COLS},homework_tasks(${TASK_COLS},classes(name)),students(name)&order=submitted_at.asc,id.asc`), usageRows(), kindNames(),
+    const [subs, backup, names] = await Promise.all([
+      getAll(`homework_submissions?result=is.null&select=${SUB_COLS},homework_tasks(${TASK_COLS},classes(name)),students(name)&order=submitted_at.asc,id.asc`), backupStatus(), kindNames(),
     ]);
     const tids = [...new Set(subs.map((s) => s.task_id))], sids = [...new Set(subs.map((s) => s.student_id))];
     // 지난 시도(보충 요청 문구·지각 판단)
@@ -584,7 +567,7 @@ async function adminOp(b: any) {
     const g = groupTries([...past, ...subs]);
     return {
       follow: await followUp(now, names),
-      now: iso(now), used: sumBytes(usage), limit: LIMIT_BYTES,
+      now: iso(now), backup,
       items: subs.map((s) => {
         const t = s.homework_tasks, tries = g.get(`${s.student_id}:${s.task_id}`) || [s];
         return { id: s.id, student: s.students?.name || "", class_id: t.class_id, class: t.classes?.name || "", kind: kindOf(t, names), name: t.name, how: t.how, link: t.link, owner: t.owner, due: t.due, late: isLate(t, tries), tries: views(t, tries, true) };
@@ -683,13 +666,13 @@ async function adminOp(b: any) {
     return { ok: true, n: await deleteTasks(ids) };
   }
   if (b.op === "usage") {
-    const usage = await usageRows();
+    const usage = await ncp.usageNcp();
     const rows = usage.filter((r) => r.bucket === BUCKET && /^\d+$/.test(r.folder));
     const tasks = rows.length ? await getAll(`homework_tasks?id=in.(${rows.map((r) => r.folder).join(",")})&select=${TASK_COLS},classes(name)&order=id.asc`) : [];
     const wait = new Set((await getAll("homework_submissions?result=is.null&select=id,task_id&order=id.asc")).map((s) => s.task_id));
     const names = await kindNames();
     return {
-      now: iso(now), used: sumBytes(usage), limit: LIMIT_BYTES,
+      now: iso(now), used: sumBytes(usage), backup: await backupStatus(),
       rows: rows.map((r) => {
         const t = tasks.find((x) => x.id === Number(r.folder));
         return { id: Number(r.folder), files: r.files, bytes: Number(r.bytes) || 0, gone: !t, name: t?.name || "", kind: t ? kindOf(t, names) : "", class: t?.classes?.name || "", due: t?.due || null, busy: !!t && (wait.has(t.id) || ms(t.due) >= now) };

@@ -12717,7 +12717,6 @@ function closeMockReportPreview() {
 
 // ── 학생별 파일 만들기 · 올리기
 // 쪽을 그대로 옮긴 파일과, 가로 1240px JPEG로 다시 그린 파일 중 작은 쪽을 올린다.
-// 지금 양식은 쪽마다 288dpi 사진(약 700KB)이라 다시 그리면 크게 준다 — Supabase 무료 저장 용량(1GB) 절약.
 // 글자 위주 PDF라면 원본 쪽이 더 작으므로 원본이 그대로 올라간다.
 async function buildMockReportPdf(src, pdf, pageNos) {
   return buildPdfFromPages(pageNos.map(n => ({ src, pdf, n })));
@@ -12762,10 +12761,16 @@ async function putMockReport(url, blob) {
   let last = { ok: false, status: 0 };
   for (let i = 0; i <= waits.length; i++) {
     try {
-      const fd = new FormData();
-      fd.append('cacheControl', '3600');
-      fd.append('', blob, 'report.pdf');
-      const res = await fetch(url, { method: 'PUT', headers: { 'x-upsert': 'true', apikey: ANON_KEY, Authorization: `Bearer ${ANON_KEY}` }, body: fd });
+      const origin = new URL(url).origin;
+      let res;
+      if (origin === 'https://kr.object.ncloudstorage.com') {
+        res = await fetch(url, {method:'PUT', headers:{'Content-Type':'application/pdf'}, body:blob, redirect:'error'});
+      } else if (origin === SUPABASE_URL) {
+        const fd = new FormData();
+        fd.append('cacheControl', '3600');
+        fd.append('', blob, 'report.pdf');
+        res = await fetch(url, { method: 'PUT', headers: { 'x-upsert': 'true', apikey: ANON_KEY, Authorization: `Bearer ${ANON_KEY}` }, body: fd });
+      } else return {ok:false,status:400};
       last = { ok: res.ok, status: res.status };
     } catch (e) { last = { ok: false, status: 0 }; }
     if (last.ok) return last;
@@ -12802,7 +12807,8 @@ async function uploadMockReports() {
       if (progress) progress.innerHTML = `<span class="spinner-sm"></span>올리는 중... ${done + failed.length + 1} / ${segs.length} (${escapeHtml(st.name)})`;
       try {
         const blob = await buildMockReportPdf(src, doc.pdf, sg.pages);
-        const sign = await reportStorage({ op: 'sign_upload', path: mrepPathOf(st, ctx) });
+        if (blob.size > 10485760) throw new Error('PDF 한 파일은 최대 10MB입니다.');
+        const sign = await reportStorage({ op: 'sign_upload', path: mrepPathOf(st, ctx), bytes: blob.size });
         if (!sign.ok || !sign.data?.url) throw new Error('서명 주소 실패 ' + sign.status);
         const put = await putMockReport(sign.data.url, blob);
         if (!put.ok) throw new Error('업로드 실패 ' + put.status);
@@ -12926,12 +12932,10 @@ function mockReportScoreSummary(sc) {
 // ── 보관함 용량 · 정리 (반 관리 탭, 2026-11-30) ──────────────────
 // 분석지·시험지 PDF는 비공개 보관함 'mock-reports'에 시험 단위 폴더로 쌓인다:
 //   '{mock_exams.id}' 모의고사 분석지 · 'w{weeks.id}' 주차 시험지(+ paper.pdf 주차 문제지)
-// Supabase 무료 플랜의 파일 저장 한도는 보관함 전체 합쳐 1GB라, 오래된 시험 폴더를 골라 통째로 지우게 한다.
-// - 용량은 DB 함수 report_storage_usage(supabase/report-storage-cleanup.sql)가 storage.objects를 한 번에 센다.
+// 원본 파일 용량은 서버에서 폴더별로 집계한다. 백업은 별도 보관한다.
 // - 지우기는 기존 보관함 작업(remove exam_id / week_id)으로 폴더째 — 점수·채점 결과 글·공개 스위치는 건드리지 않는다
 //   (주차 공개 스위치는 채점 결과 글도 함께 쓰므로 끄면 안 된다). 파일이 없어지면 학부모 화면 버튼은 저절로 사라진다.
 // - 시험·주차가 이미 지워진 폴더(남은 파일)도 보여 준다.
-const STORAGE_LIMIT_BYTES = 1024 * 1024 * 1024;   // 무료 플랜 1GB
 let _stg = null;          // { rows:[{key, kind, id, files, bytes, newest, label, className, at, published, gone}], reportBytes, otherBytes }
 let _stgSel = new Set();  // 고른 폴더 key ('123' · 'w45')
 let _stgSeq = 0, _stgBusy = false, _stgMonths = 3;
@@ -13002,8 +13006,6 @@ function renderStorageUsage() {
   const el = document.getElementById('storage-usage');
   if (!el || !_stg) return;
   const total = _stg.reportBytes + _stg.otherBytes;
-  const pct = Math.min(100, Math.round(total / STORAGE_LIMIT_BYTES * 1000) / 10);
-  const color = pct >= 85 ? 'var(--red)' : pct >= 60 ? 'var(--orange)' : 'var(--green)';
   const fmtDate = t => { if (!t) return '—'; const d = new Date(t); return `${String(d.getFullYear()).slice(2)}.${d.getMonth() + 1}.${d.getDate()}`; };
   const selRows = _stg.rows.filter(r => _stgSel.has(r.key));
   const selBytes = selRows.reduce((a, r) => a + r.bytes, 0);
@@ -13017,10 +13019,9 @@ function renderStorageUsage() {
       <td style="text-align:right;white-space:nowrap">${mrepSize(r.bytes)}</td>
     </tr>`).join('');
   el.innerHTML = `
-    <div style="font-size:13px;color:var(--navy)">사용 중 <strong>${mrepSize(total)}</strong> / 1GB (${pct}%)
+    <div style="font-size:13px;color:var(--navy)">네이버 클라우드 원본 <strong>${mrepSize(total)}</strong>
       <span class="mrep-muted">· 분석지·시험지 ${mrepSize(_stg.reportBytes)}${_stg.otherBytes ? ` · 그 밖의 파일 ${mrepSize(_stg.otherBytes)}` : ''}</span></div>
-    <div class="stg-bar"><div style="width:${pct}%;background:${color}"></div></div>
-    <div class="mrep-note">Supabase 무료 플랜은 파일을 모두 합쳐 1GB까지 저장해요. 지운 시험은 학부모·학생 화면에서 '분석지 보기'·'시험지 보기'가 사라지고 되돌릴 수 없어요. 점수와 채점 결과 글은 지워지지 않아요.</div>
+    <div class="mrep-note">백업 용량과 전송량은 별도로 집계돼요. 지운 시험은 학생·학부모 화면에서 사라지고 점수와 채점 기록은 남아요. 삭제 전에 백업 여부를 확인하세요.</div>
     ${_stg.rows.length ? `
     <div class="stg-tools">
       <select id="stg-age" onchange="_stgMonths = parseInt(this.value) || 3" ${_stgBusy ? 'disabled' : ''}>
@@ -14651,10 +14652,21 @@ function hwGo(tab) {
 }
 function hwLoading() { document.getElementById('hw-body').innerHTML = '<div class="mini-loading"><span class="spinner-sm"></span>불러오는 중...</div>'; }
 
-// 보관함 70%부터 안내, 90%부터 빨간 경고 — 자동으로 지우지 않고 조교가 '사진 정리'에서 지운다(운영자 2026-12-26)
-function hwUsageNote(used, limit) {
-  const pct = Math.round(used / limit * 100), el = document.getElementById('hw-usage-note');
-  el.innerHTML = pct < 70 ? '' : `<div class="hw-warn ${pct >= 90 ? 'red' : ''}"><span>${pct >= 90 ? `사진 보관함이 ${pct}% 찼어요. 지금 정리하지 않으면 학생이 사진을 못 올릴 수 있어요.` : `사진 보관함이 ${pct}% 찼어요. 오래된 과제 사진을 정리해 주세요.`}</span><button class="btn btn-light btn-sm" onclick="hwGo('store')">사진 정리하기</button></div>`;
+function hwUsageNote(backup) {
+  const el = document.getElementById('hw-usage-note');
+  const problems = [], summary = [];
+  for (const [id, label, hours] of [['db','관리 데이터',26],['media','사진·PDF',2]]) {
+    const job = backup?.[id], time = Date.parse(job?.last_ok);
+    if (!Number.isFinite(time) || Date.now() - time > hours * 3600000 || job?.status === 'failed' ||
+        (job?.status === 'running' && Date.now() - Date.parse(job.started) > 180000)) problems.push(label);
+    const stamp = Number.isFinite(time) ? new Date(time).toLocaleString('ko-KR', {timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}) : '기록 없음';
+    summary.push(label + ' ' + stamp + (job?.pending > 0 ? ' (대기 ' + Number(job.pending) + '건)' : ''));
+  }
+  el.replaceChildren();
+  const note = document.createElement('div');
+  note.className = problems.length ? 'hw-warn red' : 'hw-muted';
+  note.textContent = (problems.length ? problems.join(', ') + ' 백업 확인 필요 · ' : '') + '최근 백업 점검(한국 시간) · ' + summary.join(' / ');
+  el.appendChild(note);
 }
 
 // ── 검수하기 ──
@@ -14666,7 +14678,7 @@ async function hwLoadQueue() {
   if (seq !== _hwSeq || _hwTab !== 'review') return;
   if (!r.ok) { document.getElementById('hw-body').innerHTML = hwFailHtml(r); return; }
   _hwQ = r.data;
-  hwUsageNote(r.data.used, r.data.limit);
+  hwUsageNote(r.data.backup);
   hwTabs();
   hwRenderReview();
 }
@@ -15699,14 +15711,14 @@ async function hwLoadStore() {
   if (!r.ok) { document.getElementById('hw-body').innerHTML = hwFailHtml(r); return; }
   _hwStore = r.data;
   _hwSel = new Set([..._hwSel].filter(id => r.data.rows.some(x => x.id === id && !x.busy)));
-  hwUsageNote(r.data.used, r.data.limit);
+  hwUsageNote(r.data.backup);
   hwRenderStore();
 }
 function hwRenderStore() {
-  const s = _hwStore, pct = Math.min(100, Math.round(s.used / s.limit * 1000) / 10), sel = s.rows.filter(r => _hwSel.has(r.id));
+  const s = _hwStore, sel = s.rows.filter(r => _hwSel.has(r.id));
   document.getElementById('hw-body').innerHTML = `<div class="section-card"><div class="section-head"><h3>사진 정리</h3></div><div class="section-body">
-    <div style="font-size:13px">보관함 전체 <b>${mrepSize(s.used)}</b> / 1GB (${pct}%)</div><div class="stg-bar"><div style="width:${pct}%;background:${pct >= 90 ? 'var(--red)' : pct >= 70 ? 'var(--orange)' : 'var(--green)'}"></div></div>
-    <p class="hw-muted"><b>고른 사진 삭제</b>는 사진만 지우고 승인·지각·보충 기록은 남겨요. 마감 전이거나 검수가 남은 과제는 고를 수 없어요.<br>시험 삼아 만든 과제처럼 기록까지 필요 없으면 <b>과제째 지우기</b>를 누르세요. 70%부터 안내, 90%부터 빨간 경고가 떠요.</p>
+    <div style="font-size:13px">네이버 클라우드 원본 전체 <b>${mrepSize(s.used)}</b> (백업 제외)</div>
+    <p class="hw-muted"><b>고른 사진 삭제</b>는 사진만 지우고 승인·지각·보충 기록은 남겨요. 마감 전이거나 검수가 남은 과제는 고를 수 없어요.<br>시험 삼아 만든 과제처럼 기록까지 필요 없으면 <b>과제째 지우기</b>를 누르세요. 새 파일은 30분마다 순서대로 백업해요. 백업 전에 지운 파일은 복구할 수 없어요.</p>
     ${s.rows.length ? `<div class="hw-row" style="margin-top:10px"><button class="btn btn-light btn-sm" onclick="hwSelOld()">마감 4주 지난 과제 고르기</button><button class="btn btn-light btn-sm" onclick="_hwSel.clear();hwRenderStore()">선택 해제</button></div>
     <div class="hw-scroll"><table class="data-table"><thead><tr><th></th><th>과제</th><th>반</th><th>마감</th><th>사진</th><th>크기</th><th></th></tr></thead><tbody>${s.rows.map(r => `<tr><td><input type="checkbox" aria-label="고르기" ${r.busy ? 'disabled' : ''} ${_hwSel.has(r.id) ? 'checked' : ''} onchange="hwSelRow(${r.id},this.checked)"></td><td>${r.gone ? '<span class="hw-muted">(지워진 과제의 남은 사진)</span>' : `${escapeHtml(r.kind)} · ${escapeHtml(r.name)}`}${r.busy ? ` <span class="hw-late">${Date.parse(r.due) >= Date.parse(s.now) ? '마감 전' : '검수 남음'}</span>` : ''}</td><td>${escapeHtml(r.class)}</td><td style="white-space:nowrap">${r.due ? hwTime(r.due) : '–'}</td><td>${r.files}장</td><td style="white-space:nowrap">${mrepSize(r.bytes)}</td><td>${r.gone ? '' : `<button class="btn btn-danger btn-sm" style="white-space:nowrap" onclick="hwStoreDel(${r.id})">과제째 지우기</button>`}</td></tr>`).join('')}</tbody></table></div>
     <div class="hw-row" style="margin-top:14px"><button class="btn btn-danger btn-sm" onclick="hwCleanup()" ${sel.length && !_hwBusy ? '' : 'disabled'}>고른 사진 삭제</button><span id="hw-clean-note">${sel.length ? `과제 ${sel.length}개 · ${mrepSize(sel.reduce((a, r) => a + r.bytes, 0))}` : '지울 과제를 고르세요'}</span></div>` : '<p class="hw-muted" style="margin-top:10px">올라온 과제 사진이 없어요.</p>'}</div></div>`;

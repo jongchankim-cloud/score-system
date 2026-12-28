@@ -1,3 +1,4 @@
+import * as ncp from "../_shared/ncp.ts";
 // parent-login / index.ts
 //
 // 브라우저는 Vercel 도메인의 /api/parent-login 으로만 호출한다 (vercel.json rewrite).
@@ -164,19 +165,10 @@ async function vocabKeyFor(name: string, pin: string): Promise<string | null> {
 // 서명 링크 여러 개를 한 번에 만든다. 파일이 없는 경로는 signedURL 없이 돌아온다.
 async function signReports(paths: string[], expiresIn: number): Promise<Record<string, string>> {
   const out: Record<string, string> = {};
-  if (!paths.length) return out;
-  const res = await fetch(`${SUPABASE_URL}/storage/v1/object/sign/${REPORT_BUCKET}`, {
-    method: "POST",
-    headers: { apikey: SERVICE_ROLE, Authorization: `Bearer ${SERVICE_ROLE}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ expiresIn, paths }),
+  await ncp.eachLimit(paths, 5, async (path) => {
+    const url = await ncp.readLink(REPORT_BUCKET, path, expiresIn, true);
+    if (url) out[path] = url;
   });
-  if (!res.ok) return out;
-  const rows = await res.json();
-  if (!Array.isArray(rows)) return out;
-  for (const r of rows) {
-    const u = r?.signedURL || r?.signedUrl;
-    if (r?.path && u && !r.error) out[r.path] = `${SUPABASE_URL}/storage/v1${u}`;
-  }
   return out;
 }
 
