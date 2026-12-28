@@ -2906,7 +2906,7 @@
             <div class="rt-hint">시간이 되면 '입장하기'가 켜져요. 그 시간에 구글미트에 들어갈 준비를 해 두세요.</div>`;
         } else if (!R.entered) {
           h += `<div class="rt-status live"><span class="rt-live-dot"></span><span>온라인 클리닉 진행 중 · ${escapeHtml(R.label)}</span></div>
-            <div class="rt-hint">먼저 구글미트에 들어간 뒤 '입장하기'를 눌러 주세요.</div>
+            <div class="rt-hint">먼저 아래 '재시험 링크'(구글미트)로 들어간 뒤 '입장하기'를 눌러 주세요.</div>
             ${rtMeetHtml(R.meetUrl)}
             <button type="button" class="cb-submit" ${_rtBusy ? "disabled" : ""} onclick="rtEnter()">${_rtBusy ? "입장하는 중..." : "입장하기"}</button>`;
         } else {
@@ -2931,7 +2931,7 @@
       // 미트 링크(https만)
       function rtMeetHtml(url) {
         return typeof url === "string" && /^https:\/\//i.test(url)
-          ? `<a class="rt-btn2" href="${rtAttr(url)}" target="_blank" rel="noopener noreferrer">구글미트 들어가기</a>`
+          ? `<a class="rt-btn2" href="${rtAttr(url)}" target="_blank" rel="noopener noreferrer">재시험 링크</a>`
           : "";
       }
       function rtSubjectsHtml(R) {
