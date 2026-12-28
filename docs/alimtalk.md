@@ -12,10 +12,13 @@
 | hw | 과제 마감 안내 | 함수 homework-remind |
 | ocOk · ocNo | 온라인 클리닉 승인 · 거절 | 관리자 화면 → send-sms |
 | score · scoreAbsent · mock · mockAbsent | 주간 테스트 · 모의고사 결과와 미응시 | 관리자 화면 → send-sms |
-| clinicChange · clinicCancel | 클리닉 변경 · 취소 (학부모만, 선생님 번호는 문자) | 함수 clinic-book |
+| clinicChange · clinicCancel | 클리닉 변경 · 취소 (학부모) | 함수 clinic-book |
+| clinicTeacher | 클리닉 신청 변동 알림 (선생님 번호로만, 변경·취소를 한 문구로) | 함수 clinic-book |
+| clinicMissed | 클리닉 미등원 안내 | 클리닉 메모 창 · 전체 공지 → send-sms |
+| noticeMock · noticeSchedule | 모의고사 실시 · 수업 일정 변경 | 전체 공지에서 종류를 골라 빈칸을 채움 → send-sms |
 | clinicRemind | 클리닉 전날 안내 | 함수 clinic-remind |
 
-전체 공지와 클리닉 메모 창 문자는 문구가 매번 달라 문자로만 보낸다. '클리닉 미등원 안내'는 등록을 보류했다.
+직접 쓰는 공지와 메모 창에서 고친 글은 문자로만 보낸다. 전체 공지에서 고른 문구는 알림톡이 꺼져 있으면 같은 글이 문자로 나간다.
 
 ## 배포
 

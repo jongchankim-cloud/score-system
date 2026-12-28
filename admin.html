@@ -1259,6 +1259,10 @@
               <option value="">반을 선택하세요</option>
             </select>
           </div>
+          <div class="form-group">
+            <label for="notice-form">공지 종류</label>
+            <select id="notice-form" onchange="pickNoticeForm()"><option value="">직접 쓰는 공지 (문자)</option></select>
+          </div>
         </div>
         <div class="form-row score-only">
           <div class="form-group">
@@ -1294,6 +1298,8 @@
         </div>
       </div>
       <div class="section-body">
+        <div id="notice-form-box" style="display:none;margin-bottom:12px"></div>
+        <div id="notice-free-box">
         <div class="form-group" style="margin-bottom:8px">
           <label>공지 내용 (이 기기에 자동 저장 · <code>{이름}</code> <code>{반}</code> 자동 치환 · '클리닉 미참석만 선택'을 누른 뒤에는 <code>{주차}</code> <code>{클리닉}</code>도)</label>
           <textarea id="notice-sms-text" rows="7" oninput="onNoticeTextChange()" style="width:100%;padding:10px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:'Noto Sans KR',sans-serif;resize:vertical;outline:none;line-height:1.7"></textarea>
@@ -1301,6 +1307,7 @@
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px">
           <p style="font-size:11px;color:var(--gray);margin:0;flex:1;min-width:240px">내용이 없는 항목(예: 클리닉 메모가 빈 학생의 <code>{클리닉}</code>)이 들어간 줄은 자동으로 사라집니다.</p>
           <button class="btn btn-sm" style="background:var(--light-gray);color:var(--navy)" onclick="fillNoticeClinicTemplate()">클리닉 미참석 안내 문구 넣기</button>
+        </div>
         </div>
         <div id="notice-sms-clinic-info"></div>
         <div id="notice-sms-list"></div>
@@ -1611,13 +1618,17 @@
       </div>
     </div>
     <dl class="clinic-modal-info" id="clinic-memo-sms-info"></dl>
-    <div style="margin-bottom:10px">
+    <div id="clinic-memo-sms-via-box" style="display:none;margin-bottom:10px">
+      <label for="clinic-memo-sms-via" style="display:block;font-size:11px;color:var(--gray);font-weight:500;margin-bottom:5px">보내는 방법</label>
+      <select id="clinic-memo-sms-via" onchange="renderClinicMemoSms()" style="width:100%;padding:8px 10px;border:1.5px solid var(--border);border-radius:8px;font-size:13px"><option value="kakao">알림톡 — 미등원 안내 (못 받으면 문자)</option><option value="sms">문자 — 직접 고친 글</option></select>
+    </div>
+    <div id="clinic-memo-sms-edit" style="margin-bottom:10px">
       <label style="display:block;font-size:11px;color:var(--gray);font-weight:500;margin-bottom:5px">문자 내용 (직접 수정 가능 · <code>{이름}</code> <code>{주차}</code> <code>{클리닉}</code> 자동 치환)</label>
       <textarea id="clinic-memo-sms-text" rows="5" oninput="syncClinicMemoSmsTemplate()" style="width:100%;padding:10px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:'Noto Sans KR',sans-serif;resize:vertical;outline:none;line-height:1.7"></textarea>
     </div>
-    <label style="display:block;font-size:11px;color:var(--gray);font-weight:500;margin-bottom:5px">실제로 나갈 문자 <span style="font-weight:400">({클리닉}에는 왼쪽 메모가 저장 전이어도 지금 보이는 그대로 들어갑니다)</span></label>
+    <label style="display:block;font-size:11px;color:var(--gray);font-weight:500;margin-bottom:5px">실제로 나갈 내용 <span style="font-weight:400">({클리닉}에는 왼쪽 메모가 저장 전이어도 지금 보이는 그대로 들어갑니다)</span></label>
     <div id="clinic-memo-sms-preview" style="font-size:12px;color:var(--navy);margin-bottom:14px;background:var(--light-gray);border-radius:8px;padding:10px;line-height:1.7;white-space:pre-wrap;word-break:break-all"></div>
-    <button class="btn btn-primary" style="width:100%" id="clinic-memo-sms-send" onclick="sendClinicMemoSms()">문자 발송</button>
+    <button class="btn btn-primary" style="width:100%" id="clinic-memo-sms-send" onclick="sendClinicMemoSms()">발송</button>
    </div>
    </div>
   </div>
@@ -1703,7 +1714,18 @@ const AT_LIST = [
   { key: 'clinicCancel', name: '클리닉 신청 취소 안내', body: '[김종찬 영어 연구소] 클리닉 신청 취소 안내\n\n#{학생명} 학생(#{반})이 신청한 영어 클리닉이 취소되어 안내드립니다.\n\n■ 취소한 시간: #{취소시간}\n\n※ 학생이 성적 화면에서 직접 취소한 내용입니다.',
     sample: { 학생명: '김하늘', 반: '고2 화목반', 취소시간: '1/10(일) 오후 3:00' } },
   { key: 'clinicRemind', name: '클리닉 일정 안내', body: '[김종찬 영어 연구소] 클리닉 일정 안내\n\n내일 #{클리닉시간}에 #{학생명} 학생(#{반})의 영어 클리닉이 있습니다.\n늦지 않게 등원해 주세요.\n\n※ 학생이 신청한 클리닉 일정을 하루 전에 안내드립니다.',
-    sample: { 클리닉시간: '1/10(일) 오후 3:00', 학생명: '김하늘', 반: '고2 화목반' } }
+    sample: { 클리닉시간: '1/10(일) 오후 3:00', 학생명: '김하늘', 반: '고2 화목반' } },
+  { key: 'clinicMissed', name: '클리닉 미등원 안내', body: '[김종찬 영어 연구소] 클리닉 미등원 안내\n\n#{학생명} 학생의 영어 클리닉 등원 관련 안내드립니다.\n배정된 클리닉 시간에 학생의 입실이 확인되지 않고 있습니다.\n\n■ 클리닉 일정: #{클리닉일정}\n\n사정이 있으시면 연락 부탁드립니다.\n☎ 010-8264-2337',
+    sample: { 학생명: '김하늘', 클리닉일정: '1/10(일) 오후 3:00' } },
+  // 전체 공지에서 종류로 고른다. fields = 조교가 채우는 칸 [변수, 예시, 비웠을 때 값(없으면 꼭 적어야 함)]
+  { key: 'noticeMock', name: '모의고사 실시 안내', body: '[김종찬 영어 연구소] 모의고사 실시 안내\n\n#{학생명} 학생(#{반}) 영어 모의고사 일정을 안내드립니다.\n\n■ 시험: #{시험명}\n■ 일시: #{일시}\n■ 장소: #{장소}\n■ 준비물: #{준비물}\n\n시간에 맞춰 등원할 수 있도록 부탁드립니다.\n\n※ 수강 중인 반의 시험 일정 안내입니다.',
+    fields: [['시험명', '1월 고2 영어 모의고사'], ['일시', '1/23(토) 오후 2:00'], ['장소', '3관 2강의실', '학원 강의실'], ['준비물', '컴퓨터용 사인펜', '없음']],
+    sample: { 학생명: '김하늘', 반: '고2 화목반', 시험명: '1월 고2 영어 모의고사', 일시: '1/23(토) 오후 2:00', 장소: '3관 2강의실', 준비물: '컴퓨터용 사인펜' } },
+  { key: 'noticeSchedule', name: '수업 일정 변경 안내', body: '[김종찬 영어 연구소] 수업 일정 변경 안내\n\n#{학생명} 학생(#{반}) 영어 수업 일정이 아래와 같이 변경되어 안내드립니다.\n\n■ 기존 일정: #{기존일정}\n■ 변경 일정: #{변경일정}\n■ 사유: #{사유}\n\n※ 수강 중인 반의 수업 일정 안내입니다.',
+    fields: [['기존일정', '1/13(수) 오후 7:00'], ['변경일정', '1/13(수) 오후 6:00'], ['사유', '학교 시험 일정', '학원 사정']],
+    sample: { 학생명: '김하늘', 반: '고2 화목반', 기존일정: '1/13(수) 오후 7:00', 변경일정: '1/13(수) 오후 6:00', 사유: '학교 시험 일정' } },
+  { key: 'clinicTeacher', name: '클리닉 신청 변동 알림 (선생님용)', body: '[김종찬 영어 연구소] 클리닉 신청 변동 알림\n\n담당 학생의 영어 클리닉 신청 내용이 바뀌어 선생님께 알려드립니다.\n\n■ 학생: #{학생명} (#{반})\n■ 구분: #{구분}\n■ 기존 시간: #{이전시간}\n■ 변경 시간: #{변경시간}\n\n※ 클리닉 알림을 받도록 등록한 담당 선생님께만 보내는 안내입니다.',
+    sample: { 학생명: '김하늘', 반: '고2 화목반', 구분: '시간 변경', 이전시간: '1/10(일) 오후 3:00', 변경시간: '1/10(일) 오후 5:30' } }
 ];
 const AT_SCORE_KEYS = ['score', 'scoreAbsent', 'mock', 'mockAbsent'];
 let _at = null, _atBusy = false;   // 저장된 설정 { pfId, templates }. 못 읽으면 null → 문자로 나간다
@@ -1734,7 +1756,7 @@ async function atOpen(open) {
 }
 function atRender() {
   document.getElementById('at-body').innerHTML = `
-    <p style="font-size:12px;color:var(--gray);margin:0 0 12px;line-height:1.7">솔라피에서 <strong>승인</strong>된 문구만 켜 주세요. 켠 문구는 알림톡으로, 끈 문구는 지금처럼 문자로 나가요. 알림톡을 못 받는 분께는 같은 내용이 문자로 대신 가요.<br>전체 공지와 클리닉 메모 창 문자는 문구가 매번 달라 알림톡으로 보낼 수 없어요.</p>
+    <p style="font-size:12px;color:var(--gray);margin:0 0 12px;line-height:1.7">솔라피에서 <strong>승인</strong>된 문구만 켜 주세요. 켠 문구는 알림톡으로, 끈 문구는 지금처럼 문자로 나가요. 알림톡을 못 받는 분께는 같은 내용이 문자로 대신 가요.<br>직접 쓰는 공지와 메모 창에서 고친 글은 문구가 매번 달라 문자로만 나가요.</p>
     <div class="form-group" style="max-width:420px"><label for="at-pf">채널 ID</label><input type="text" id="at-pf" value="${escapeHtml(_at.pfId)}" autocomplete="off" spellcheck="false" style="font-family:monospace"></div>
     ${AT_LIST.map(t => { const v = _at.templates[t.key] || {}; return `<div class="at-row" data-key="${t.key}">
       <label class="at-name"><input type="checkbox" class="at-on" ${v.on === true ? 'checked' : ''}> <strong>${t.name}</strong></label>
@@ -1772,6 +1794,7 @@ async function atSave() {
   _at = v;
   say(on.length ? `✅ 저장됐어요 · 알림톡 ${on.length}개 켜짐` : '✅ 저장됐어요 · 모두 문자로 나가요', 'var(--green)');
   if (window._scoreSmsTargets) renderScoreSmsList(false);
+  if (_scoreSmsKind === 'notice') renderNoticeForm();
 }
 // 예시 값으로 한 통 — 화면에 적힌 ID를 쓰고(저장 전이어도), 안 되면 문자로 대신 보내지 않는다
 async function atTest(key) {
@@ -4277,7 +4300,7 @@ function renderClinicBookingTemplates() {
   const box = document.getElementById('cb-templates');
   if (!_cbSettings) { box.innerHTML = ''; return; }
   box.innerHTML = `<h5>문자 문구 <span style="font-weight:400;color:var(--gray);font-size:11.5px">— 오른쪽은 예시 학생으로 본 미리보기. 칸 버튼을 누르면 커서 자리에 들어가요</span></h5>`
-    + (atOn('clinicChange') || atOn('clinicCancel') || atOn('clinicRemind') ? `<p style="font-size:12px;color:var(--orange);margin:0 0 10px">'알림톡 사용 중' 표시가 있는 안내는 승인받은 알림톡 문구로 나가요. 아래 문구는 선생님 번호와, 알림톡을 껐을 때 써요.</p>` : '')
+    + (atOn('clinicChange') || atOn('clinicCancel') || atOn('clinicRemind') || atOn('clinicTeacher') ? `<p style="font-size:12px;color:var(--orange);margin:0 0 10px">'알림톡 사용 중' 표시가 있는 안내는 승인받은 알림톡 문구로 나가요. 아래 문구는 ${atOn('clinicTeacher') ? '' : '선생님 번호와, '}알림톡을 껐을 때 써요. 선생님께는 ${atOn('clinicTeacher') ? '선생님용 알림톡이' : '문자가'} 가요.</p>` : '')
     + CB_TEMPLATE_INFO.map(t => `<div class="cb-tpl">`
       + `<div class="cb-tpl-head"><strong>${t.title}${atOn('clinic' + t.key[0].toUpperCase() + t.key.slice(1)) ? ' · 알림톡 사용 중' : ''}</strong><span>→ ${t.to}</span><button type="button" onclick="resetClinicBookingTemplate('${t.key}')">기본 문구로</button></div>`
       + `<textarea id="cb-tpl-${t.key}" oninput="onClinicBookingTemplateInput('${t.key}')">${escapeHtml(_cbSettings.templates[t.key])}</textarea>`
@@ -5209,7 +5232,7 @@ async function loadClinicMemoSmsInfo(sid) {
   let info;
   try {
     // 과제%·과제평가는 왼쪽 입력칸에 보이는 값을 그대로 보여준다 (loadClinicMemoHomework가 채운다)
-    const st = await api(`students?id=eq.${parseInt(row.studentId)}&select=id,phone,student_phone`);
+    const [st] = await Promise.all([api(`students?id=eq.${parseInt(row.studentId)}&select=id,phone,student_phone`), atLoad().catch(() => { _at = null; })]);
     if (!Array.isArray(st) || !st.length) throw new Error('not_loaded');
     info = {
       phone: st[0].phone || '',
@@ -5234,9 +5257,18 @@ function syncClinicMemoSmsTemplate() {
   renderClinicMemoSms();
 }
 
+// 알림톡 '클리닉 미등원 안내'가 켜져 있고 보내는 방법이 알림톡이면 그 변수, 아니면 null(문자)
+function clinicMemoKakaoVars() {
+  const row = _clinicMemoRows[_clinicMemoEditId];
+  if (!row || !atOn('clinicMissed') || document.getElementById('clinic-memo-sms-via').value !== 'kakao') return null;
+  return { 학생명: row.name, 클리닉일정: row.booking ? clinicBookingLabel(row.booking) : oneLineMemo(document.getElementById('clinic-memo-modal-text').value) };
+}
+
 function clinicMemoSmsText() {
   const row = _clinicMemoRows[_clinicMemoEditId];
   if (!row) return '';
+  const vars = clinicMemoKakaoVars();
+  if (vars) return atText('clinicMissed', vars);
   const template = document.getElementById('clinic-memo-sms-text').value;
   const memo = document.getElementById('clinic-memo-modal-text').value.trim();
   // 메모가 비면 '클리닉 일정:' 줄을 통째로 뺀다 (fillSmsTemplate). 학생이 신청한 시간이 있으면 그 시간을 쓴다
@@ -5267,9 +5299,13 @@ function renderClinicMemoSms() {
       + `<dt>과제평가</dt><dd>${!hwReady ? '불러오는 중...' : ev ? escapeHtml(ev) : '<span style="color:var(--gray)">없음</span>'}</dd>`
       + `<dt>상태</dt><dd><span class="badge ${phone ? 'badge-active' : 'badge-inactive'}">${phone ? '발송가능' : '번호없음'}</span></dd>`;
   }
-  sendBtn.disabled = !phone;
-  sendBtn.style.opacity = phone ? '' : '0.5';
-  const text = clinicMemoSmsText();
+  const vars = clinicMemoKakaoVars(), ready = !!phone && (!vars || !!vars.클리닉일정);
+  document.getElementById('clinic-memo-sms-via-box').style.display = atOn('clinicMissed') ? '' : 'none';
+  document.getElementById('clinic-memo-sms-edit').style.display = vars ? 'none' : '';
+  sendBtn.textContent = vars ? '알림톡 발송' : '문자 발송';
+  sendBtn.disabled = !ready;
+  sendBtn.style.opacity = ready ? '' : '0.5';
+  const text = vars && !vars.클리닉일정 ? '클리닉 일정이 비어 있어요. 왼쪽 메모에 요일과 시간을 적으면 보낼 수 있어요.' : clinicMemoSmsText();
   document.getElementById('clinic-memo-sms-preview').textContent = text.trim() ? text : '(문자 내용이 비어 있습니다)';
 }
 
@@ -5282,15 +5318,17 @@ async function sendClinicMemoSms() {
   const recipientLabel = isParent ? '학부모' : '학생';
   const phone = isParent ? info.phone : info.student_phone;
   if (!phone) { showToast(`${recipientLabel} 연락처가 없어요.`); return; }
-  if (!document.getElementById('clinic-memo-sms-text').value.trim()) { showToast('문자 내용을 입력해주세요.'); return; }
+  const vars = clinicMemoKakaoVars(), kakao = vars && atMsg('clinicMissed', vars);
+  if (vars && !vars.클리닉일정) { showToast('클리닉 일정이 비어 있어요. 메모에 요일과 시간을 적어 주세요.'); return; }
+  if (!vars && !document.getElementById('clinic-memo-sms-text').value.trim()) { showToast('문자 내용을 입력해주세요.'); return; }
   const text = clinicMemoSmsText();
-  if (!confirm(`${row.name} ${recipientLabel}(${phone})에게 아래 문자를 발송할까요?\n\n${text}`)) return;
+  if (!confirm(`${row.name} ${recipientLabel}(${phone})에게 아래 ${kakao ? '알림톡을' : '문자를'} 발송할까요?\n\n${text}`)) return;
 
   const btn = document.getElementById('clinic-memo-sms-send');
   btn.disabled = true; // 두 번 눌러 같은 문자가 두 번 나가지 않게
   showToast('발송 중...');
   try {
-    const data = await postSms([{ to: phone, text }]);
+    const data = await postSms([{ to: phone, text, ...(kakao ? { kakao } : {}) }]);
     showToast(`✅ 발송 완료 — 성공 ${data.success ?? 0}건 / 실패 ${data.fail ?? 0}건`, 4000);
   } catch(e) {
     showToast('❌ 발송 오류: ' + e.message, 4000);
@@ -8922,8 +8960,57 @@ function pickScoreSmsKind(btn) {
     fillNoticeClassSelect();
     const ta = document.getElementById('notice-sms-text');
     if (!ta.value) { let saved = null; try { saved = localStorage.getItem(NOTICE_SMS_STORE); } catch (e) {} ta.value = saved || DEFAULT_NOTICE_SMS_TEMPLATE; }
+    renderNoticeForm();
+    atLoad().catch(() => { _at = null; }).then(renderNoticeForm);
   }
 }
+
+// 공지 종류 (2026-12-28): '' = 직접 쓰는 공지(문자). 그 밖은 AT_LIST의 문구 — 빈칸만 채운다.
+// 알림톡이 켜져 있으면 알림톡(못 받는 분께는 문자), 꺼져 있으면 같은 글이 문자로 나간다.
+const NOTICE_FORMS = ['noticeMock', 'noticeSchedule', 'clinicMissed'];
+let _noticeForm = '';
+const _noticeVals = {};   // { 문구 key: { 변수: 적은 값 } } — 새로고침하면 비워진다
+const noticeFormOf = () => AT_LIST.find(t => t.key === _noticeForm);
+function pickNoticeForm() {
+  const was = _noticeForm;
+  _noticeForm = document.getElementById('notice-form').value;
+  document.getElementById('notice-form-box').innerHTML = '';
+  document.getElementById('notice-sms-clinic-info').innerHTML = '';
+  renderNoticeForm();
+  if (was === 'clinicMissed' && _noticeTargets.length) renderNoticeList(true);   // 미참석만 체크돼 있던 것을 전원으로 되돌린다
+  if (_noticeForm === 'clinicMissed' && _noticeTargets.length) pickNoticeClinicMissed();
+}
+function renderNoticeForm() {
+  document.getElementById('notice-form').innerHTML = '<option value="">직접 쓰는 공지 (문자)</option>'
+    + NOTICE_FORMS.map(k => `<option value="${k}" ${k === _noticeForm ? 'selected' : ''}>${AT_LIST.find(t => t.key === k).name} (${atOn(k) ? '알림톡' : '문자'})</option>`).join('');
+  const f = noticeFormOf(), box = document.getElementById('notice-form-box');
+  document.getElementById('notice-free-box').style.display = f ? 'none' : '';
+  box.style.display = f ? '' : 'none';
+  if (f) {
+    // 적는 중에 다시 그려 커서를 잃지 않게 칸은 종류를 고를 때 한 번만 만든다
+    if (!box.innerHTML) box.innerHTML = '<p id="notice-form-via" style="font-size:12px;color:var(--gray);margin:0 0 10px;line-height:1.6"></p>'
+      + (f.fields ? `<div style="display:flex;flex-wrap:wrap;gap:10px">${f.fields.map(([k, ex, def]) => `<div class="form-group" style="flex:1 1 220px;margin:0"><label for="notice-v-${k}">${k}${def ? ` (비우면 '${def}')` : ''}</label>
+        <input type="text" id="notice-v-${k}" maxlength="200" placeholder="예) ${ex}" value="${escapeHtml((_noticeVals[_noticeForm] || {})[k] || '')}" oninput="onNoticeField('${k}', this.value)"></div>`).join('')}</div>` : '');
+    document.getElementById('notice-form-via').textContent = (atOn(f.key) ? '알림톡으로 나가요. 못 받는 분께는 같은 내용이 문자로 가요.' : '알림톡이 꺼져 있어 같은 내용이 문자로 나가요.')
+      + (f.key === 'clinicMissed' ? " 위 '클리닉 미참석만 선택'을 눌러야 클리닉 일정이 채워지고, 일정이 없는 학생은 고를 수 없어요." : ' 이름과 반은 학생마다 저절로 들어가요.');
+  }
+  if (_noticeTargets.length) renderNoticeList(false);
+}
+function onNoticeField(k, v) {
+  (_noticeVals[_noticeForm] ||= {})[k] = v;
+  clearTimeout(_noticeRenderTimer);
+  _noticeRenderTimer = setTimeout(() => { if (_noticeTargets.length) renderNoticeList(false); }, 250);
+}
+function noticeVars(t) {
+  const f = noticeFormOf(), v = _noticeVals[f.key] || {}, out = { 학생명: t.name };
+  if (f.key === 'clinicMissed') return { ...out, 클리닉일정: oneLineMemo(t.clinic && t.clinic.memo) };
+  out.반 = t.cls;
+  f.fields.forEach(([k, , def]) => { out[k] = (v[k] || '').trim() || def || ''; });
+  return out;
+}
+const oneLineMemo = m => String(m || '').split('\n').map(x => x.trim()).filter(Boolean).join(' / ');
+// 보낼 수 있는 학생: 번호가 있고, 미등원 안내면 클리닉 일정도 있어야 한다
+const noticeCan = t => !!noticePhone(t) && (_noticeForm !== 'clinicMissed' || !!oneLineMemo(t.clinic && t.clinic.memo));
 
 // 반 목록은 열 때마다 새로 채운다(반이 추가·삭제됐을 수 있다). 고른 반은 그대로 둔다.
 function fillNoticeClassSelect() {
@@ -8954,11 +9041,13 @@ async function loadNoticeTargets() {
     .map(st => ({ id: st.id, name: st.name, classId: st.class_id, cls: classes.find(c => c.id === st.class_id)?.name || '',
                   phone: st.phone || '', studentPhone: st.student_phone || '', clinic: null }));
   renderNoticeList(true);
+  if (_noticeForm === 'clinicMissed') pickNoticeClinicMissed();
 }
 
 function noticePhone(t) { return _scoreSmsRecipient === 'parent' ? t.phone : t.studentPhone; }
 
 function composeNoticeSms(t) {
+  if (_noticeForm) return atText(_noticeForm, noticeVars(t));
   const tpl = document.getElementById('notice-sms-text').value;
   return fillSmsTemplate(tpl, { 이름: t.name, 반: t.cls, 주차: t.clinic ? t.clinic.week : '', 클리닉: t.clinic ? t.clinic.memo : '' });
 }
@@ -8982,19 +9071,19 @@ function renderNoticeList(first, checkIds) {
       ${showClinic ? '<th style="white-space:nowrap">클리닉 출석</th>' : ''}<th>발송될 문구</th><th style="white-space:nowrap">길이</th></tr></thead>
     <tbody>${targets.map((t, i) => {
       const phone = noticePhone(t);
-      const checked = !!phone && (checkIds ? checkIds.has(t.id) : first ? true : !!prev[t.id]);
+      const can = noticeCan(t), checked = can && (checkIds ? checkIds.has(t.id) : first ? true : !!prev[t.id]);
       const text = composeNoticeSms(t);
-      const bytes = smsByteLength(text);
+      const bytes = smsByteLength(text), kakao = !!_noticeForm && atOn(_noticeForm);
       const att = !t.clinic ? '' : t.clinic.attended ? '<span class="badge badge-active">✓ 왔음</span>'
         : t.clinic.expected ? '<span class="badge badge-inactive">안 옴</span>' : '<span style="font-size:12px;color:var(--gray)">대상 아님</span>';
       return `<tr data-student-id="${t.id}">
-        <td><input type="checkbox" class="notice-check" data-idx="${i}" ${checked ? 'checked' : ''} ${phone ? '' : 'disabled'} onchange="syncNoticeHeaderCheck()"></td>
+        <td><input type="checkbox" class="notice-check" data-idx="${i}" ${checked ? 'checked' : ''} ${can ? '' : 'disabled'} onchange="syncNoticeHeaderCheck()"></td>
         <td style="white-space:nowrap"><strong>${escapeHtml(t.name)}</strong></td>
         <td style="white-space:nowrap;font-size:12px">${escapeHtml(t.cls)}</td>
         <td style="font-size:12px;font-family:monospace;white-space:nowrap">${escapeHtml(phone) || '<span class="badge badge-inactive">번호없음</span>'}</td>
         ${showClinic ? `<td style="white-space:nowrap">${att}</td>` : ''}
         <td><div style="white-space:pre-wrap;font-size:11px;line-height:1.6;color:var(--navy);background:var(--cream);border-radius:6px;padding:8px 10px;min-width:240px">${escapeHtml(text)}</div></td>
-        <td style="white-space:nowrap;font-size:11px;color:${bytes > 90 ? 'var(--gold)' : 'var(--gray)'}">${bytes}바이트<br>${bytes > 90 ? 'LMS' : 'SMS'}</td>
+        <td style="white-space:nowrap;font-size:11px;color:${bytes > 90 && !kakao ? 'var(--gold)' : 'var(--gray)'}">${kakao ? '알림톡' : `${bytes}바이트<br>${bytes > 90 ? 'LMS' : 'SMS'}`}</td>
       </tr>`;
     }).join('')}</tbody></table>`;
   syncNoticeHeaderCheck();
@@ -9034,7 +9123,7 @@ function fillNoticeClinicTemplate() {
 async function pickNoticeClinicMissed() {
   if (!_noticeTargets.length) { showToast('공지 보낼 반을 먼저 선택해주세요.'); return; }
   const info = document.getElementById('notice-sms-clinic-info');
-  const seq = _noticeLoadSeq;
+  const seq = _noticeLoadSeq, form = _noticeForm;
   info.innerHTML = '<div class="mini-loading"><span class="spinner-sm"></span>클리닉 출석을 확인하는 중...</div>';
   const classIds = [...new Set(_noticeTargets.map(t => t.classId))];
   try {
@@ -9049,7 +9138,7 @@ async function pickNoticeClinicMissed() {
       apiReq(`clinic_bookings?week_id=in.(${recent.map(w => w.id).join(',')})&status=eq.booked&select=student_id,week_id,clinic_day,clinic_time,clinic_at`)
     ]) : [[], { ok: true, data: [] }];
     if (!Array.isArray(rows)) throw new Error('scores');
-    if (seq !== _noticeLoadSeq) return;   // 그사이 반을 바꿨다
+    if (seq !== _noticeLoadSeq || form !== _noticeForm) return;   // 그사이 반을 바꿨다
     // 학생이 웹사이트에서 신청한 클리닉도 배정표처럼 '와야 하는 학생'으로 보고, {클리닉}에는 신청 시간을 넣는다
     const bookingOf = {};
     (bkRes && bkRes.ok && Array.isArray(bkRes.data) ? bkRes.data : []).forEach(b => { bookingOf[`${b.student_id}:${b.week_id}`] = b; });
@@ -9069,7 +9158,7 @@ async function pickNoticeClinicMissed() {
     rows.forEach(sc => { const w = weekById[sc.week_id]; if (w && basis[w.class_id] && basis[w.class_id].id === w.id) rowOf[sc.student_id] = sc; });
     // 같은 주 모의고사 재시험이 남은 학생은 배정표처럼 '와야 하는 학생'으로 본다
     const mockLeftOf = await loadClinicMockRetests(basis);
-    if (seq !== _noticeLoadSeq) return;
+    if (seq !== _noticeLoadSeq || form !== _noticeForm) return;
     const missed = new Set();
     _noticeTargets.forEach(t => {
       const w = basis[t.classId];
@@ -9077,29 +9166,32 @@ async function pickNoticeClinicMissed() {
       const bk = w ? bookingOf[`${t.id}:${w.id}`] : null;
       t.clinic = { week: w ? (w.label || w.test_date || '') : '', memo: bk ? clinicBookingLabel(bk) : ((sc && sc.clinic_memo) || '').trim(),
                    expected: !!(w && (bk || clinicExpectedOf(sc, w.item_config, (mockLeftOf[t.id] || []).length > 0))), attended: !!(sc && sc.clinic_attend === true) };
-      if (t.clinic.expected && !t.clinic.attended && noticePhone(t)) missed.add(t.id);
+      if (t.clinic.expected && !t.clinic.attended && noticeCan(t)) missed.add(t.id);
     });
     const weekLines = classIds.map(cid => {
       const c = classes.find(x => x.id === cid);
       return `${escapeHtml(c ? c.name : String(cid))}: ${basis[cid] ? escapeHtml(basis[cid].label || basis[cid].test_date || '') : '클리닉 기록 없음'}`;
     }).join(' · ');
-    const noPhone = _noticeTargets.filter(t => t.clinic.expected && !t.clinic.attended && !noticePhone(t)).length;
+    const left = _noticeTargets.filter(t => t.clinic.expected && !t.clinic.attended && !noticeCan(t));
+    const noPhone = left.filter(t => !noticePhone(t)).length, noMemo = left.length - noPhone;
     info.innerHTML = `<p style="font-size:12px;color:var(--navy);background:var(--light-gray);border-radius:8px;padding:8px 12px;margin:0 0 10px;line-height:1.6">`
-      + `클리닉 미참석 <strong>${missed.size}명</strong>을 체크했어요${noPhone ? ` (번호 없는 ${noPhone}명 제외)` : ''}.<br>`
+      + `클리닉 미참석 <strong>${missed.size}명</strong>을 체크했어요${noPhone ? ` (번호 없는 ${noPhone}명 제외)` : ''}${noMemo ? ` (클리닉 일정이 비어 있는 ${noMemo}명 제외 — 배정표에서 메모를 적어 주세요)` : ''}.<br>`
       + `<span style="color:var(--gray)">기준 주차(클리닉 배정표와 같음) — ${weekLines}</span></p>`;
     renderNoticeList(false, missed);
   } catch (e) {
-    if (seq !== _noticeLoadSeq) return;
+    if (seq !== _noticeLoadSeq || form !== _noticeForm) return;
     info.innerHTML = '<p style="font-size:12px;color:var(--red);margin:0 0 10px">❌ 클리닉 출석을 확인하지 못했어요. 다시 눌러주세요.</p>';
   }
 }
 
 async function sendNoticeSms() {
-  const tpl = document.getElementById('notice-sms-text').value;
-  if (!tpl.trim() || tpl.trim() === DEFAULT_NOTICE_SMS_TEMPLATE.trim()) { showToast('공지 내용을 입력해주세요.'); return; }
+  const f = noticeFormOf(), tpl = f ? '' : document.getElementById('notice-sms-text').value;
+  const miss = f && f.fields ? f.fields.filter(([k, , def]) => !def && !((_noticeVals[f.key] || {})[k] || '').trim()).map(x => x[0]) : [];
+  if (miss.length) { showToast(`${miss.join(', ')} 칸을 적어 주세요.`); document.getElementById('notice-v-' + miss[0]).focus(); return; }
+  if (!f && (!tpl.trim() || tpl.trim() === DEFAULT_NOTICE_SMS_TEMPLATE.trim())) { showToast('공지 내용을 입력해주세요.'); return; }
   const selected = Array.from(document.querySelectorAll('#notice-sms-list .notice-check:checked'))
     .map(cb => _noticeTargets[parseInt(cb.dataset.idx)])
-    .filter(t => t && noticePhone(t));
+    .filter(t => t && noticeCan(t));
   if (!selected.length) { showToast('선택된 발송 대상이 없습니다.'); return; }
   // {주차}·{클리닉}은 '클리닉 미참석만 선택'을 눌러야 채워진다 — 안 눌렀으면 그 줄이 빠진 채 나간다
   if (/\{(주차|클리닉)\}/.test(tpl) && !_noticeTargets.some(t => t.clinic)
@@ -9107,9 +9199,10 @@ async function sendNoticeSms() {
   const who = _scoreSmsRecipient === 'parent' ? '학부모님' : '학생';
   const cls = document.getElementById('notice-class');
   const where = cls.options[cls.selectedIndex]?.text || '';
-  if (!confirm(`[전체 공지 · ${where}] ${who} ${selected.length}명에게 문자를 발송할까요?\n\n— ${selected[0].name} 학생 문자 미리보기 —\n${composeNoticeSms(selected[0])}`)) return;
+  const via = f && atOn(f.key) ? '알림톡' : '문자';
+  if (!confirm(`[${f ? f.name : '전체 공지'} · ${where}] ${who} ${selected.length}명에게 ${via}${via === '문자' ? '를' : '을'} 발송할까요?\n\n— ${selected[0].name} 학생 ${via} 미리보기 —\n${composeNoticeSms(selected[0])}`)) return;
   showToast('발송 중...');
-  const messages = selected.map(t => ({ to: noticePhone(t), text: composeNoticeSms(t) }));
+  const messages = selected.map(t => { const kakao = f && atMsg(f.key, noticeVars(t)); return { to: noticePhone(t), text: composeNoticeSms(t), ...(kakao ? { kakao } : {}) }; });
   try {
     const data = await postSms(messages);
     showToast(`✅ 발송 완료 — 성공 ${data.success ?? 0}건 / 실패 ${data.fail ?? 0}건`, 4000);

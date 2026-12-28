@@ -520,7 +520,7 @@ async function notify(ctx: any, kind: "new" | "change" | "cancel", label: string
     "클리닉": kind === "cancel" ? (oldLabel || "") : label,
     "이전 클리닉": kind === "change" ? (oldLabel || "") : "",
   });
-  // 알림톡이 켜져 있으면 학부모께는 알림톡으로. 선생님께는 늘 문자(템플릿을 학생·학부모용으로 심사받았다)
+  // 알림톡이 켜져 있으면 알림톡으로. 선생님께는 선생님용 문구(clinicTeacher)가 따로 있다 — 꺼져 있으면 문자
   const atR = await rest("app_settings?key=eq.alimtalk.v1&select=value");
   const at = Array.isArray(atR.data) ? atR.data[0]?.value : null;
   const who = { "학생명": ctx.student.name, "반": ctx.cls.name };   // ★ 변수 이름은 admin.html AT_LIST와 같게
@@ -530,7 +530,9 @@ async function notify(ctx: any, kind: "new" | "change" | "cancel", label: string
   const jobs: Promise<{ ok: boolean }>[] = [];
   if (ctx.student.phone) jobs.push(send(ctx.student.phone, text, kakao));
   const teacher = String(ctx.settings.teacherPhone || "").trim();
-  if (teacher) jobs.push(send(teacher, text));
+  if (teacher) {
+    jobs.push(send(teacher, text, kakaoOf(at, "clinicTeacher", { ...who, "구분": kind === "cancel" ? "신청 취소" : "시간 변경", "이전시간": oldLabel, "변경시간": kind === "cancel" ? "취소됨" : label })));
+  }
   const r = await Promise.all(jobs);
   return { sent: r.filter((x) => x.ok).length, failed: r.filter((x) => !x.ok).length };
 }
