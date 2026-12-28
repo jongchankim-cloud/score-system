@@ -24,12 +24,11 @@
 // 시간 변경·취소는 지금 신청한 클리닉이 시작하기 전까지만 된다. 바꾼 횟수가 MAX_CHANGES를 넘으면 막는다(문자 남용 방지).
 // 필요한 환경변수(프로젝트 공용): SB_URL, SB_SERVICE_ROLE, SESSION_SECRET, COOLSMS_API_KEY, COOLSMS_API_SECRET, SENDER_PHONE
 
+import { kakaoOf, send } from "../_shared/message.ts";
+
 const SUPABASE_URL = Deno.env.get("SB_URL")!;
 const SERVICE_ROLE = Deno.env.get("SB_SERVICE_ROLE")!;
 const SESSION_SECRET = Deno.env.get("SESSION_SECRET")!;
-const COOLSMS_API_KEY = Deno.env.get("COOLSMS_API_KEY") ?? "";
-const COOLSMS_API_SECRET = Deno.env.get("COOLSMS_API_SECRET") ?? "";
-const SENDER_PHONE = Deno.env.get("SENDER_PHONE") ?? "";
 
 const COOKIE_NAME = "parent_session";
 const SETTING_KEY = "clinicBooking.v1";
@@ -328,35 +327,6 @@ function slotsFromHours(settings: any): { day: string; time: string }[] {
   return out;
 }
 
-// ── 문자 (send-sms와 같은 CoolSMS 호출) ──
-async function smsSignature(date: string, salt: string): Promise<string> {
-  const key = await crypto.subtle.importKey("raw", enc.encode(COOLSMS_API_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const sig = await crypto.subtle.sign("HMAC", key, enc.encode(date + salt));
-  return Array.from(new Uint8Array(sig)).map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-async function sendSms(to: string, text: string): Promise<boolean> {
-  const num = String(to || "").replace(/[^0-9]/g, "");
-  if (!num || !COOLSMS_API_KEY || !COOLSMS_API_SECRET || !SENDER_PHONE) return false;
-  try {
-    const date = new Date().toISOString();
-    const salt = crypto.randomUUID();
-    const res = await fetch("https://api.coolsms.co.kr/messages/v4/send", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `HMAC-SHA256 apiKey=${COOLSMS_API_KEY}, date=${date}, salt=${salt}, signature=${await smsSignature(date, salt)}`,
-      },
-      body: JSON.stringify({ message: { to: num, from: SENDER_PHONE, text } }),
-    });
-    const body = await res.json().catch(() => ({}));
-    if (!body.groupId) console.log("문자 실패 | 상태:", res.status, "| 코드:", body.errorCode ?? "-", "| 메시지:", body.errorMessage ?? "-");
-    return !!body.groupId;
-  } catch (e) {
-    console.log("문자 오류:", String(e));
-    return false;
-  }
-}
-
 // ── 이 학생의 신청 화면 상태 ──
 async function loadContext(sid: number) {
   const st = await rest(`students?id=eq.${sid}&is_active=eq.true&select=id,name,class_id,phone,student_phone,classes(name,grade)`);
@@ -550,12 +520,19 @@ async function notify(ctx: any, kind: "new" | "change" | "cancel", label: string
     "클리닉": kind === "cancel" ? (oldLabel || "") : label,
     "이전 클리닉": kind === "change" ? (oldLabel || "") : "",
   });
-  const jobs: Promise<boolean>[] = [];
-  if (ctx.student.phone) jobs.push(sendSms(ctx.student.phone, text));
+  // 알림톡이 켜져 있으면 학부모께는 알림톡으로. 선생님께는 늘 문자(템플릿을 학생·학부모용으로 심사받았다)
+  const atR = await rest("app_settings?key=eq.alimtalk.v1&select=value");
+  const at = Array.isArray(atR.data) ? atR.data[0]?.value : null;
+  const who = { "학생명": ctx.student.name, "반": ctx.cls.name };   // ★ 변수 이름은 admin.html AT_LIST와 같게
+  const kakao = kind === "cancel"
+    ? kakaoOf(at, "clinicCancel", { ...who, "취소시간": oldLabel })
+    : kakaoOf(at, "clinicChange", { ...who, "이전시간": oldLabel, "변경시간": label });
+  const jobs: Promise<{ ok: boolean }>[] = [];
+  if (ctx.student.phone) jobs.push(send(ctx.student.phone, text, kakao));
   const teacher = String(ctx.settings.teacherPhone || "").trim();
-  if (teacher) jobs.push(sendSms(teacher, text));
+  if (teacher) jobs.push(send(teacher, text));
   const r = await Promise.all(jobs);
-  return { sent: r.filter(Boolean).length, failed: r.filter((x) => !x).length };
+  return { sent: r.filter((x) => x.ok).length, failed: r.filter((x) => !x.ok).length };
 }
 
 Deno.serve(async (req) => {

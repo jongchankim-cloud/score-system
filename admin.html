@@ -203,6 +203,12 @@
   .cm-hist .below { color:var(--red); font-weight:700; }
   .cm-hist .rp { display:block; font-size:10px; color:var(--green); font-weight:600; }
   /* 성적 문자 발송 탭: 문자 종류(성적 문자 / 전체 공지)에 따라 보이는 칸 */
+  .at-row { display:flex; align-items:center; gap:8px 10px; flex-wrap:wrap; padding:10px 0; border-top:1px solid var(--border); font-size:13px; }
+  .at-row .at-name { flex:1 1 210px; display:flex; align-items:center; gap:7px; cursor:pointer; }
+  .at-row .at-id { flex:1 1 290px; min-width:0; padding:7px 10px; border:1.5px solid var(--border); border-radius:8px; font-family:monospace; font-size:12px; }
+  .at-row details { flex:1 1 100%; font-size:12px; color:var(--gray); }
+  .at-row summary { cursor:pointer; }
+  .at-prev { white-space:pre-wrap; background:var(--cream); color:var(--navy); border-radius:8px; padding:10px 12px; margin-top:6px; line-height:1.6; }
   #tab-score-sms.notice-mode .score-only { display:none !important; }
   #tab-score-sms:not(.notice-mode) .notice-only { display:none !important; }
   /* 학생 정보 창 */
@@ -1310,6 +1316,11 @@
         </div>
       </div>
       <div class="section-body">
+        <div class="form-group" id="score-sms-via-group" style="margin-bottom:14px;display:none">
+          <label for="score-sms-via">보내는 방법</label>
+          <select id="score-sms-via" onchange="renderScoreSmsList()" style="max-width:420px"><option value="kakao">알림톡 (못 받는 분께는 문자)</option><option value="sms">문자 — 아래 양식대로</option></select>
+          <p style="font-size:11px;color:var(--gray);margin:6px 0 0">알림톡은 승인받은 문구로만 나가서, 아래 문자 양식을 고쳐도 바뀌지 않아요.</p>
+        </div>
         <div class="form-group" id="score-sms-clinic-default-group" style="margin-bottom:14px">
           <label>클리닉 일정이 비어 있는 학생에게 넣을 문구 (자동 저장 · 비우면 그 줄이 통째로 빠집니다)</label>
           <input type="text" id="score-sms-clinic-default" placeholder="예) 이번 주 클리닉 대상이 아닙니다."
@@ -1349,6 +1360,13 @@
         </div>
         <div id="score-sms-notice"></div>
         <div id="score-sms-list"></div>
+      </div>
+    </div>
+
+    <!-- 카카오 알림톡 설정 (2026-12-28). app_settings 'alimtalk.v1' -->
+    <div class="section-card">
+      <div class="section-body">
+        <details id="at-card" ontoggle="atOpen(this.open)"><summary style="cursor:pointer;font-weight:700;color:var(--navy)">카카오 알림톡 설정</summary><div id="at-body" style="margin-top:14px"></div></details>
       </div>
     </div>
   </div>
@@ -1647,7 +1665,7 @@ let adminPassword = '';
 
 // 공통 데이터 API: admin-api Edge Function 경유 (service_role 대행)
 // 문자 발송(send-sms). 함수가 관리자 비밀번호를 확인한 뒤에만 보낸다(2026-11 — 공개 키만으로 학원 번호 문자를 못 보내게).
-// 발송 3경로(클리닉 메모 창 · 성적 문자 · 전체 공지)가 모두 이걸 쓴다. 실패하면 이유를 담아 던진다.
+// 발송 경로(클리닉 메모 창 · 성적 문자 · 전체 공지 · 온라인 클리닉)가 모두 이걸 쓴다. 메시지에 kakao가 있으면 알림톡으로. 실패하면 이유를 담아 던진다.
 async function postSms(messages) {
   const res = await fetch(SMS_FUNCTION_URL, {
     method: 'POST',
@@ -1658,6 +1676,120 @@ async function postSms(messages) {
   if (res.status === 401) throw new Error('관리자 확인 실패 — 새로고침 후 다시 로그인해주세요.');
   if (!res.ok) throw new Error(`서버 오류 (${res.status})`);
   return data;
+}
+
+// ── 카카오 알림톡 (2026-12-28) — 설명: docs/alimtalk.md ──
+// 승인된 문구(템플릿)만 보낼 수 있고, 등록한 본문은 고칠 수 없다. body는 솔라피에 등록한 본문과 글자까지 같아야 한다(미리보기용 — 실제 발송은 솔라피가 채운다).
+// app_settings 'alimtalk.v1' = { pfId, templates: { [key]: { id, on } } }. 켠 것만 알림톡, 나머지는 지금까지처럼 문자.
+// 자동 발송(과제 알림·클리닉 변경/취소/전날)은 서버 함수가 같은 설정을 읽는다. ★ key·변수 이름은 supabase/functions의 kakaoOf(...)와 같게
+const AT_KEY = 'alimtalk.v1';
+const AT_LIST = [
+  { key: 'hw', name: '과제 마감 안내', btn: '과제제출하기', body: "[김종찬 영어 연구소] 과제 마감 안내\n\n#{이름} 학생, 오늘 마감인 과제 #{개수}개가 아직 제출되지 않았습니다.\n\n■ 과제: #{과제}\n■ 마감: #{마감}\n\n학생 화면의 '과제' 탭에서 사진을 제출해 주세요.",
+    sample: { 이름: '김하늘', 개수: '2', 과제: 'DAY 03 암기, 독해 워크북 3~5번', 마감: '오늘 23:30' } },
+  { key: 'ocOk', name: '온라인 클리닉 승인 안내', btn: '성적확인사이트', body: "[김종찬 영어 연구소]\n#{학생이름} 학생의 온라인 클리닉 참여 신청이 승인되었습니다.\n\n■ 일시: #{일시}\n■ 참여 방법: 시간에 맞춰 성적 확인 사이트 '재시험' 탭의 재시험 링크로 들어간 뒤, 입장해 주세요.",
+    sample: { 학생이름: '김하늘', 일시: '1/10(일) 오후 8:00' } },
+  { key: 'ocNo', name: '온라인 클리닉 거절 안내', btn: '클리닉다시신청하기', body: '[김종찬 영어 연구소]\n#{학생이름} 학생의 #{일시} 온라인 클리닉 참여 신청이 승인되지 않았습니다.\n#{안내}\n오프라인 클리닉 시간을 다시 선택하여 신청해 주세요.',
+    sample: { 학생이름: '김하늘', 일시: '1/10(일) 오후 8:00', 안내: '자세한 내용은 선생님께 문의해 주세요.' } },
+  { key: 'score', name: '주간 테스트 결과', btn: '성적자세히보기', body: '[김종찬 영어 연구소] 주간 테스트 결과\n\n#{학생명} 학생 #{주차} 테스트 결과입니다.\n\n■ 점수: #{점수}\n■ 총점: #{총점}\n■ 과제 수행률: #{수행률}\n■ 이번 주 과제: #{과제}\n■ 재시험: #{재시험}\n■ 클리닉: #{클리닉}\n\n자세한 채점 결과와 틀린 문제는 아래 링크에서 확인할 수 있습니다.',
+    sample: { 학생명: '김하늘', 주차: '1.9', 점수: '단어 23/25 (통과), 해석 25/30 (재시험)', 총점: '48/55', 수행률: '95%', 과제: '워크북 3과', 재시험: '해석', 클리닉: '1/10(일) 오후 3:00' } },
+  { key: 'scoreAbsent', name: '주간 테스트 미응시 안내', body: '[김종찬 영어 연구소] 주간 테스트 미응시 안내\n\n#{학생명} 학생은 #{주차} 테스트에 응시하지 않았습니다.\n확인 부탁드립니다.',
+    sample: { 학생명: '김하늘', 주차: '1.9' } },
+  { key: 'mock', name: '모의고사 결과', btn: '성적자세히보기', body: '[김종찬 영어 연구소] 모의고사 결과\n\n#{학생명} 학생 #{시험명} 결과입니다.\n\n■ 점수: #{점수}\n■ 총점: #{총점}\n■ 평균: #{평균}\n■ 석차: #{석차}\n■ 재시험: #{재시험}\n\n※ 미응시 학생이 시험을 보면 석차가 바뀔 수 있습니다.\n자세한 결과와 분석지는 아래 링크에서 확인할 수 있습니다.',
+    sample: { 학생명: '김하늘', 시험명: '1월 고2 모의고사', 점수: '객관식 72/80 (통과), 서술형 15/20 (재시험)', 총점: '87/100', 평균: '74.3점', 석차: '5등 / 응시 28명', 재시험: '서술형' } },
+  { key: 'mockAbsent', name: '모의고사 미응시 안내', body: '[김종찬 영어 연구소] 모의고사 미응시 안내\n\n#{학생명} 학생은 #{시험명}에 응시하지 않았습니다.\n확인 부탁드립니다.',
+    sample: { 학생명: '김하늘', 시험명: '1월 고2 모의고사' } },
+  { key: 'clinicChange', name: '클리닉 시간 변경 안내', body: '[김종찬 영어 연구소] 클리닉 시간 변경 안내\n\n#{학생명} 학생(#{반})이 신청한 영어 클리닉 시간이 변경되어 안내드립니다.\n\n■ 변경 전: #{이전시간}\n■ 변경 후: #{변경시간}\n\n※ 학생이 성적 화면에서 직접 변경한 내용입니다.',
+    sample: { 학생명: '김하늘', 반: '고2 화목반', 이전시간: '1/10(일) 오후 3:00', 변경시간: '1/10(일) 오후 5:30' } },
+  { key: 'clinicCancel', name: '클리닉 신청 취소 안내', body: '[김종찬 영어 연구소] 클리닉 신청 취소 안내\n\n#{학생명} 학생(#{반})이 신청한 영어 클리닉이 취소되어 안내드립니다.\n\n■ 취소한 시간: #{취소시간}\n\n※ 학생이 성적 화면에서 직접 취소한 내용입니다.',
+    sample: { 학생명: '김하늘', 반: '고2 화목반', 취소시간: '1/10(일) 오후 3:00' } },
+  { key: 'clinicRemind', name: '클리닉 일정 안내', body: '[김종찬 영어 연구소] 클리닉 일정 안내\n\n내일 #{클리닉시간}에 #{학생명} 학생(#{반})의 영어 클리닉이 있습니다.\n늦지 않게 등원해 주세요.\n\n※ 학생이 신청한 클리닉 일정을 하루 전에 안내드립니다.',
+    sample: { 클리닉시간: '1/10(일) 오후 3:00', 학생명: '김하늘', 반: '고2 화목반' } }
+];
+const AT_SCORE_KEYS = ['score', 'scoreAbsent', 'mock', 'mockAbsent'];
+let _at = null, _atBusy = false;   // 저장된 설정 { pfId, templates }. 못 읽으면 null → 문자로 나간다
+const atPfOk = v => /^KA01PF[0-9A-Za-z]{26}$/.test(v || ''), atTpOk = v => /^KA01TP[0-9A-Za-z]{26}$/.test(v || '');
+async function atLoad() {
+  const r = await apiReqRetry(`app_settings?key=eq.${AT_KEY}&select=value`);
+  if (!r.ok || !Array.isArray(r.data)) { _at = null; return false; }
+  const v = (r.data[0] && r.data[0].value) || {};
+  _at = { pfId: v.pfId || '', templates: v.templates || {} };
+  return true;
+}
+const atOn = key => { const t = _at && _at.templates[key]; return !!(t && t.on === true && atPfOk(_at.pfId) && atTpOk(t.id)); };
+const atClean = v => String(v ?? '').trim().slice(0, 300) || '-';   // ★ _shared/message.ts kakaoOf와 같게
+const atText = (key, vars) => AT_LIST.find(t => t.key === key).body.replace(/#\{([^{}]+)\}/g, (m, k) => atClean(vars[k]));
+// 발송 요청에 붙일 값. 꺼져 있으면 null → 문자
+function atMsg(key, vars, force) {
+  if (!force && !atOn(key)) return null;
+  return { pfId: _at.pfId, templateId: _at.templates[key].id, variables: Object.fromEntries(Object.entries(vars).map(([k, v]) => [`#{${k}}`, atClean(v)])) };
+}
+
+// 설정 칸 (성적 문자 발송 탭 맨 아래)
+async function atOpen(open) {
+  if (!open) return;
+  const el = document.getElementById('at-body');
+  el.innerHTML = '<div class="mini-loading"><span class="spinner-sm"></span>불러오는 중...</div>';
+  if (await atLoad()) atRender();
+  else el.innerHTML = '<p style="font-size:13px;color:var(--red)">❌ 설정을 불러오지 못했어요. <button class="btn btn-light btn-sm" onclick="atOpen(true)">다시 불러오기</button></p>';
+}
+function atRender() {
+  document.getElementById('at-body').innerHTML = `
+    <p style="font-size:12px;color:var(--gray);margin:0 0 12px;line-height:1.7">솔라피에서 <strong>승인</strong>된 문구만 켜 주세요. 켠 문구는 알림톡으로, 끈 문구는 지금처럼 문자로 나가요. 알림톡을 못 받는 분께는 같은 내용이 문자로 대신 가요.<br>전체 공지와 클리닉 메모 창 문자는 문구가 매번 달라 알림톡으로 보낼 수 없어요.</p>
+    <div class="form-group" style="max-width:420px"><label for="at-pf">채널 ID</label><input type="text" id="at-pf" value="${escapeHtml(_at.pfId)}" autocomplete="off" spellcheck="false" style="font-family:monospace"></div>
+    ${AT_LIST.map(t => { const v = _at.templates[t.key] || {}; return `<div class="at-row" data-key="${t.key}">
+      <label class="at-name"><input type="checkbox" class="at-on" ${v.on === true ? 'checked' : ''}> <strong>${t.name}</strong></label>
+      <input type="text" class="at-id" aria-label="${t.name} 템플릿 ID" value="${escapeHtml(v.id || '')}" placeholder="템플릿 ID" autocomplete="off" spellcheck="false">
+      <button type="button" class="btn btn-light btn-sm" onclick="atTest('${t.key}')">시험 발송</button>
+      <details><summary>문구 보기</summary><div class="at-prev">${escapeHtml(atText(t.key, t.sample))}${t.btn ? `\n\n[버튼] ${t.btn}` : ''}</div></details></div>`; }).join('')}
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px"><button class="btn btn-primary btn-sm" onclick="atSave()">저장</button><span id="at-status" style="font-size:12px"></span></div>`;
+}
+function atRead() {
+  const v = { pfId: document.getElementById('at-pf').value.trim(), templates: {} };
+  document.querySelectorAll('#at-body .at-row').forEach(row => {
+    v.templates[row.dataset.key] = { id: row.querySelector('.at-id').value.trim(), on: row.querySelector('.at-on').checked };
+  });
+  return v;
+}
+function atProblem(v, keys) {
+  if (keys.length && !atPfOk(v.pfId)) return '채널 ID를 확인해 주세요. KA01PF로 시작하는 32자예요.';
+  const bad = keys.find(k => !atTpOk(v.templates[k].id));
+  if (bad) return `'${AT_LIST.find(t => t.key === bad).name}'의 템플릿 ID를 확인해 주세요. KA01TP로 시작하는 32자예요.`;
+  const ids = keys.map(k => v.templates[k].id);
+  return new Set(ids).size < ids.length ? '같은 템플릿 ID가 두 문구에 들어 있어요.' : '';
+}
+async function atSave() {
+  if (_atBusy) return;
+  const st = document.getElementById('at-status'), v = atRead(), on = AT_LIST.filter(t => v.templates[t.key].on);
+  const say = (t, c) => { st.textContent = t; st.style.color = c; };
+  const bad = atProblem(v, on.map(t => t.key));
+  if (bad) { say(bad, 'var(--red)'); return; }
+  const added = on.filter(t => !atOn(t.key));
+  if (added.length && !confirm(`아래 문구를 이제부터 알림톡으로 보낼까요?\n솔라피에서 '승인'된 것이 맞는지 확인해 주세요.\n\n${added.map(t => '· ' + t.name).join('\n')}`)) return;
+  _atBusy = true; say('저장 중...', 'var(--gray)');
+  const r = await apiReqRetry('app_settings?on_conflict=key', 'POST', { key: AT_KEY, value: v, updated_at: new Date().toISOString() }, 'resolution=merge-duplicates,return=minimal');
+  _atBusy = false;
+  if (!r.ok) { say('❌ 저장하지 못했어요. 다시 눌러 주세요.', 'var(--red)'); return; }
+  _at = v;
+  say(on.length ? `✅ 저장됐어요 · 알림톡 ${on.length}개 켜짐` : '✅ 저장됐어요 · 모두 문자로 나가요', 'var(--green)');
+  if (window._scoreSmsTargets) renderScoreSmsList(false);
+}
+// 예시 값으로 한 통 — 화면에 적힌 ID를 쓰고(저장 전이어도), 안 되면 문자로 대신 보내지 않는다
+async function atTest(key) {
+  if (_atBusy) return;
+  const t = AT_LIST.find(x => x.key === key), v = atRead(), bad = atProblem(v, [key]);
+  if (bad) { showToast(bad, 4000); return; }
+  const to = (prompt(`'${t.name}'을 예시 내용으로 한 통 보내요.\n받아 볼 휴대폰 번호를 적어 주세요.`) || '').replace(/[^0-9]/g, '');
+  if (!to) return;
+  if (!/^01\d{8,9}$/.test(to)) { showToast('휴대폰 번호를 다시 확인해 주세요.', 3500); return; }
+  _atBusy = true; showToast('발송 중...');
+  try {
+    const kakao = { pfId: v.pfId, templateId: v.templates[key].id, variables: Object.fromEntries(Object.entries(t.sample).map(([k, x]) => [`#{${k}}`, x])) };
+    const d = await postSms([{ to, text: atText(key, t.sample), kakao, noSms: true }]), one = (d.results || [])[0] || {};
+    // via가 없으면 알림톡을 모르는 옛 서버라 문자로 나간 것이다
+    showToast(one.ok && one.via === 'kakao' ? '✅ 알림톡을 보냈어요. 카카오톡에서 확인해 주세요. 안 오면 솔라피 발송 내역을 봐 주세요.'
+      : one.ok ? '⚠️ 서버가 아직 알림톡을 지원하지 않아 문자로 나갔어요.' : `❌ 알림톡이 거절됐어요 — ${one.msg || one.code || '이유 모름'}`, 7000);
+  } catch (e) { showToast('❌ 발송 오류: ' + e.message, 4000); }
+  finally { _atBusy = false; }
 }
 
 async function api(path, method='GET', body=null, prefer=null) {
@@ -4118,6 +4250,7 @@ function toggleClinicBookingSettings(force) {
 
 async function loadClinicBookingSettings() {
   const st = document.getElementById('cb-settings-state');
+  await atLoad().catch(() => {});
   const r = await apiReq(`app_settings?key=eq.${encodeURIComponent(CLINIC_BOOKING_KEY)}&select=value`);
   if (!r.ok || !Array.isArray(r.data)) { st.textContent = '설정을 불러오지 못했어요'; return; }
   const v = (r.data[0] && r.data[0].value) || {};
@@ -4144,8 +4277,9 @@ function renderClinicBookingTemplates() {
   const box = document.getElementById('cb-templates');
   if (!_cbSettings) { box.innerHTML = ''; return; }
   box.innerHTML = `<h5>문자 문구 <span style="font-weight:400;color:var(--gray);font-size:11.5px">— 오른쪽은 예시 학생으로 본 미리보기. 칸 버튼을 누르면 커서 자리에 들어가요</span></h5>`
+    + (atOn('clinicChange') || atOn('clinicCancel') || atOn('clinicRemind') ? `<p style="font-size:12px;color:var(--orange);margin:0 0 10px">'알림톡 사용 중' 표시가 있는 안내는 승인받은 알림톡 문구로 나가요. 아래 문구는 선생님 번호와, 알림톡을 껐을 때 써요.</p>` : '')
     + CB_TEMPLATE_INFO.map(t => `<div class="cb-tpl">`
-      + `<div class="cb-tpl-head"><strong>${t.title}</strong><span>→ ${t.to}</span><button type="button" onclick="resetClinicBookingTemplate('${t.key}')">기본 문구로</button></div>`
+      + `<div class="cb-tpl-head"><strong>${t.title}${atOn('clinic' + t.key[0].toUpperCase() + t.key.slice(1)) ? ' · 알림톡 사용 중' : ''}</strong><span>→ ${t.to}</span><button type="button" onclick="resetClinicBookingTemplate('${t.key}')">기본 문구로</button></div>`
       + `<textarea id="cb-tpl-${t.key}" oninput="onClinicBookingTemplateInput('${t.key}')">${escapeHtml(_cbSettings.templates[t.key])}</textarea>`
       + `<div class="cb-tpl-prev" id="cb-tpl-prev-${t.key}"></div>`
       + `<div class="cb-tpl-vars">칸: ${t.vars.map(v => `<button type="button" onclick="insertClinicBookingVar('${t.key}', '${v}')">{${v}}</button>`).join('')}${t.note ? ` · ${t.note}` : ''}</div>`
@@ -6570,12 +6704,12 @@ function ocOpenReject(id) {
   if (inp) inp.focus();
 }
 
-// 승인·거절 문자 (알림톡 템플릿을 문자로 — 버튼 줄은 주소 줄로). ★ docs/online-clinic-plan.md '알림톡' 확정 문구
+// 승인·거절 문자 (알림톡이 꺼져 있을 때 — AT_LIST.ocOk·ocNo와 같은 문구 — 버튼 줄은 주소 줄로). ★ docs/online-clinic-plan.md '알림톡' 확정 문구
 function ocDecisionText(status, name, label, note) {
   if (status === 'approved') {
-    return `[김종찬 영어 연구소]\n${name} 학생의 온라인 클리닉 참여 신청이 승인되었습니다.\n\n■ 일시: ${label}\n■ 참여 방법: 시간에 맞춰 성적 확인 사이트 '재시험' 탭에서 구글미트에 들어간 뒤, '입장하기'를 눌러 주세요.\n\n성적 확인 사이트: jongchanenglish.com`;
+    return `[김종찬 영어 연구소]\n${name} 학생의 온라인 클리닉 참여 신청이 승인되었습니다.\n\n■ 일시: ${label}\n■ 참여 방법: 시간에 맞춰 성적 확인 사이트 '재시험' 탭의 재시험 링크로 들어간 뒤, 입장해 주세요.\n\n성적 확인 사이트: jongchanenglish.com`;
   }
-  return `[김종찬 영어 연구소]\n${name} 학생의 ${label} 온라인 클리닉 참여 신청이 승인되지 않았습니다.\n${note || '자세한 내용은 선생님께 문의해 주세요.'}\n오프라인 클리닉 시간을 다시 골라 신청해 주세요.\n\n클리닉 다시 신청하기: jongchanenglish.com`;
+  return `[김종찬 영어 연구소]\n${name} 학생의 ${label} 온라인 클리닉 참여 신청이 승인되지 않았습니다.\n${note || '자세한 내용은 선생님께 문의해 주세요.'}\n오프라인 클리닉 시간을 다시 선택하여 신청해 주세요.\n\n클리닉 다시 신청하기: jongchanenglish.com`;
 }
 // 받는 번호 — 설정 notifyTo(학부모 students.phone / 학생 students.student_phone / 둘 다). 빈 번호는 건너뛴다
 function ocRecipients(st) {
@@ -6622,18 +6756,24 @@ async function ocSendDecisionSms(id) {
   const st = _ocReq.students[row.student_id] || {};
   const name = st.name || '학생';
   const tos = ocRecipients(st);
-  const text = ocDecisionText(row.status, name, row.session_label || ocWhen(row.session_at), row.reject_note);
+  const when = row.session_label || ocWhen(row.session_at);
+  const text = ocDecisionText(row.status, name, when, row.reject_note);
+  _ocReqBusy = true;   // 설정을 읽는 동안 두 번 눌리지 않게
+  await atLoad().catch(() => {}).finally(() => { _ocReqBusy = false; });
+  const atKey = row.status === 'approved' ? 'ocOk' : 'ocNo';
+  const atVars = { 학생이름: name, 일시: when, ...(atKey === 'ocNo' ? { 안내: row.reject_note || '자세한 내용은 선생님께 문의해 주세요.' } : {}) };
+  const kakao = atMsg(atKey, atVars), via = kakao ? '알림톡' : '문자', shown = kakao ? atText(atKey, atVars) : text;
   const kind = row.status === 'approved' ? '승인' : '거절';
-  if (!tos.length) { showToast(`⚠️ ${name} 학생 받을 번호가 없어 ${kind} 문자를 보내지 않았어요`, 4000); return; }
-  if (!confirm(`${name} 학생 ${kind} 문자를 보낼까요?\n\n받는 번호: ${tos.map(t => `${t.who} ${t.to}`).join(', ')}\n\n${text}`)) {
-    showToast("문자는 보내지 않았어요 — 목록의 '문자 보내기'로 나중에 보낼 수 있어요", 3500);
+  if (!tos.length) { showToast(`⚠️ ${name} 학생 받을 번호가 없어 ${kind} 안내를 보내지 않았어요`, 4000); return; }
+  if (!confirm(`${name} 학생 ${kind} ${via}${kakao ? '을' : '를'} 보낼까요?\n\n받는 번호: ${tos.map(t => `${t.who} ${t.to}`).join(', ')}\n\n${shown}`)) {
+    showToast("안내는 보내지 않았어요 — 목록의 '문자 보내기'로 나중에 보낼 수 있어요", 3500);
     return;
   }
   _ocReqBusy = true;   // 두 번 눌러 같은 문자가 두 번 나가지 않게
   showToast('발송 중...');
   let sms;
   try {
-    const data = await postSms(tos.map(t => ({ to: t.to, text })));
+    const data = await postSms(tos.map(t => ({ to: t.to, text, ...(kakao ? { kakao } : {}) })));
     sms = { sent: data.success ?? 0, failed: data.fail ?? 0, at: new Date().toISOString() };
     showToast(`✅ 발송 완료 — 성공 ${sms.sent}건 / 실패 ${sms.failed}건`, 4000);
   } catch (e) {
@@ -8359,7 +8499,7 @@ async function loadScoreSmsTargets() {
   const isMock = val.charAt(0) === 'm';
   const id = parseInt(val.slice(1));
 
-  const loaded = isMock ? await buildMockSmsTargets(classId, id) : await buildWeekSmsTargets(classId, id);
+  const [loaded] = await Promise.all([isMock ? buildMockSmsTargets(classId, id) : buildWeekSmsTargets(classId, id), atLoad()]);
   if (seq !== _scoreSmsLoadSeq) return;   // 그 사이 다른 반/시험을 골랐다
 
   // 모드와 대상 목록을 한꺼번에 바꾼다
@@ -8590,6 +8730,25 @@ function composeScoreSms(t) {
   });
 }
 
+// 이 학생에게 알림톡으로 나갈 종류와 변수. 꺼져 있거나 '문자'를 골랐으면 null
+function scoreSmsKakao(t) {
+  if (document.getElementById('score-sms-via').value === 'sms') return null;
+  const absent = t.absent || t.notTarget, label = window._scoreSmsWeekLabel || '';
+  const key = _scoreSmsIsMock ? (absent ? 'mockAbsent' : 'mock') : (absent ? 'scoreAbsent' : 'score');
+  if (!atOn(key)) return null;
+  const who = _scoreSmsIsMock ? { 학생명: t.name, 시험명: label } : { 학생명: t.name, 주차: label };
+  if (absent) return { key, vars: who };
+  const retest = [...t.retestTargets, ...t.retestPassed.map(x => `${x}(통과)`)].join(', ') || '없음';
+  if (_scoreSmsIsMock) {
+    const info = window._scoreSmsMockInfo || {}, avg = info.avg;
+    return { key, vars: { ...who, 점수: t.scoreText || t.totalText, 총점: t.totalText,
+      평균: avg === null || avg === undefined ? '-' : `${avg}점`, 석차: t.rankText ? `${t.rankText}등${info.sample ? ` / 응시 ${info.sample}명` : ''}` : '-', 재시험: retest } };
+  }
+  const oneLine = v => String(v || '').split('\n').map(x => x.trim()).filter(Boolean).join(' / ');
+  return { key, vars: { ...who, 점수: t.scoreText, 총점: t.totalText, 수행률: t.hwText.replace('과제 수행률: ', '') || '없음', 과제: oneLine(t.hwNote) || '없음',
+    재시험: retest, 클리닉: oneLine(t.clinicMemo) || document.getElementById('score-sms-clinic-default').value.trim() || '없음' } };
+}
+
 // 재시험·클리닉 줄은 값이 비면 조용히 사라진다. 화면에는 아무 표시도 없어
 // 빠진 줄 없이 발송되는지 확인할 방법이 없으므로, 빠지는 이유를 미리 짚어준다.
 function renderScoreSmsNotice(targets) {
@@ -8656,6 +8815,7 @@ function renderScoreSmsList(first) {
   const notTargetCount = targets.filter(t => t.notTarget).length;
   titleEl.textContent = `발송 대상 — 성적 ${scoredCount}명 / 미응시 ${absentCount}명`
     + (notTargetCount ? ` / 대상 아님 ${notTargetCount}명` : '');
+  document.getElementById('score-sms-via-group').style.display = AT_SCORE_KEYS.some(atOn) ? '' : 'none';
   renderScoreSmsNotice(targets);
 
   if (!targets.length) {
@@ -8678,7 +8838,8 @@ function renderScoreSmsList(first) {
       <th style="white-space:nowrap">상태</th><th>발송될 문구</th><th style="white-space:nowrap">길이</th>
     </tr></thead>
     <tbody>${targets.map((t, i) => {
-      const text = composeScoreSms(t);
+      const kakao = scoreSmsKakao(t);
+      const text = kakao ? atText(kakao.key, kakao.vars) : composeScoreSms(t);
       const bytes = smsByteLength(text);
       const phone = scoreSmsPhone(t);
       const checked = first ? (!!phone && !t.absent && !t.notTarget) : (!!prev[t.id] && !!phone);
@@ -8692,7 +8853,7 @@ function renderScoreSmsList(first) {
         <td style="font-size:12px;font-family:monospace">${attrEsc(phone) || '번호없음'}</td>
         <td style="white-space:nowrap">${badge}</td>
         <td><div style="white-space:pre-wrap;font-size:11px;line-height:1.6;color:var(--navy);background:var(--cream);border-radius:6px;padding:8px 10px;min-width:260px">${attrEsc(text)}</div></td>
-        <td style="white-space:nowrap;font-size:11px;color:${bytes > 90 ? 'var(--gold)' : 'var(--gray)'}">${bytes}바이트<br>${bytes > 90 ? 'LMS' : 'SMS'}</td>
+        <td style="white-space:nowrap;font-size:11px;color:${!kakao && bytes > 90 ? 'var(--gold)' : 'var(--gray)'}">${kakao ? '알림톡' : `${bytes}바이트<br>${bytes > 90 ? 'LMS' : 'SMS'}`}</td>
       </tr>`;
     }).join('')}</tbody></table>`;
   syncScoreSmsHeaderCheck();
@@ -8730,10 +8891,12 @@ async function sendScoreSms() {
   const detail = (absentCount || notTargetCount)
     ? `\n(성적 ${scoredCount}명 · 미응시 ${absentCount}명${notTargetCount ? ` · 대상 아님 ${notTargetCount}명(미응시 문구)` : ''})`
     : '';
-  if (!confirm(`${kind}${who} ${selected.length}명에게 문자를 발송할까요?${detail}`)) return;
+  const messages = selected.map(t => { const k = scoreSmsKakao(t); return { to: scoreSmsPhone(t), text: composeScoreSms(t), ...(k ? { kakao: atMsg(k.key, k.vars) } : {}) }; });
+  const nKakao = messages.filter(m => m.kakao).length, nSms = messages.length - nKakao;
+  const via = !nKakao ? '문자를' : !nSms ? '알림톡을' : `알림톡(${nKakao}명)과 문자(${nSms}명)를`;
+  if (!confirm(`${kind}${who} ${selected.length}명에게 ${via} 발송할까요?${detail}`)) return;
 
   showToast('발송 중...');
-  const messages = selected.map(t => ({ to: scoreSmsPhone(t), text: composeScoreSms(t) }));
   try {
     const data = await postSms(messages);
     showToast(`✅ 발송 완료 — 성공 ${data.success ?? 0}건 / 실패 ${data.fail ?? 0}건`, 4000);
@@ -15205,7 +15368,7 @@ const hwClock = t => { const h = +t.slice(0, 2); return `${h < 12 ? '오전' : h
 async function hwLoadRemind() {
   const seq = ++_hwSeq;
   hwLoading();
-  const r = await hwCall('preview', {}, HW_REMIND_URL);
+  const [r] = await Promise.all([hwCall('preview', {}, HW_REMIND_URL), atLoad()]);
   if (seq !== _hwSeq) return;
   if (!r.ok) { document.getElementById('hw-body').innerHTML = hwFailHtml(r); return; }
   _hwRemind = r.data;
@@ -15223,7 +15386,7 @@ function hwRenderRemind() {
       <div class="hw-cls" style="margin:12px 0"><label><input type="checkbox" id="hw-rm-on" ${f.on ? 'checked' : ''} onchange="_hwRemindSet.on=this.checked"> <b>알림 문자 보내기</b></label></div>
       <div class="form-row"><div class="form-group"><label>보낼 시각</label><select id="hw-rm-time" onchange="_hwRemindSet.time=this.value">${times.map(t => `<option value="${t}" ${t === f.time ? 'selected' : ''}>${hwClock(t)}</option>`).join('')}</select></div><div class="form-group"><label>받는 사람</label><select id="hw-rm-to" onchange="_hwRemindSet.to=this.value.split(',');hwRenderRemind()">${Object.entries(HW_REMIND_TO).map(([v, t]) => `<option value="${v}" ${v === f.to.join() ? 'selected' : ''}>${t}</option>`).join('')}</select></div></div>
       <div class="form-group"><label>보낼 요일</label><div class="hw-cls">${[1, 2, 3, 4, 5, 6, 0].map(n => `<label><input type="checkbox" class="hw-rm-day" value="${n}" ${f.days.includes(n) ? 'checked' : ''} onchange="_hwRemindSet.days=[...document.querySelectorAll('.hw-rm-day:checked')].map(x=>+x.value)"> ${HW_DAYS[n]}</label>`).join('')}</div></div>
-      <div class="form-group" style="margin-top:12px"><label>문자 문구 — {이름} {반} {개수} {과제} {마감}은 학생마다 바뀌어요</label><textarea id="hw-rm-text" maxlength="500" oninput="_hwRemindSet.template=this.value;hwRemindPreview()">${escapeHtml(f.template)}</textarea></div>
+      <div class="form-group" style="margin-top:12px">${atOn('hw') ? `<div class="hw-note"><b>지금은 알림톡으로 나가요.</b> 못 받는 분께는 같은 내용이 문자로 가요.<br><br>${escapeHtml(atText('hw', AT_LIST[0].sample))}</div><label style="margin-top:12px">알림톡을 껐을 때 나갈 문자 문구</label>` : '<label>문자 문구 — {이름} {반} {개수} {과제} {마감}은 학생마다 바뀌어요</label>'}<textarea id="hw-rm-text" maxlength="500" oninput="_hwRemindSet.template=this.value;hwRemindPreview()">${escapeHtml(f.template)}</textarea></div>
       <div class="hw-note" id="hw-rm-preview"></div>
       <div class="hw-row" style="margin:14px 0 0"><button class="btn btn-primary btn-sm" onclick="hwRemindSave()">저장</button><button class="btn btn-light btn-sm" onclick="hwRemindReset()">기본 문구로</button></div>
       <p class="hw-muted" style="margin-top:10px">정한 시각부터 10분 안에 나가요. 마감이 보낼 시각보다 이르면 알림이 가지 않으니 마감 시각을 함께 봐 주세요.</p></div></div>
