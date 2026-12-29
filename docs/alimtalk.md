@@ -17,6 +17,7 @@
 | clinicMissed | 클리닉 미등원 안내 | 클리닉 메모 창 · 전체 공지 → send-sms |
 | noticeMock · noticeSchedule | 모의고사 실시 · 수업 일정 변경 | 전체 공지에서 종류를 골라 빈칸을 채움 → send-sms |
 | clinicRemind | 클리닉 전날 안내 | 함수 clinic-remind |
+| attend_present · attend_absent · attend_late · attend_absent_reason | 등원 · 미등원 · 지각 등원 · 결석 확인 (학부모) | 출결 탭 '출결 확정' → send-sms |
 
 직접 쓰는 공지와 메모 창에서 고친 글은 문자로만 보낸다. 전체 공지에서 고른 문구는 알림톡이 꺼져 있으면 같은 글이 문자로 나간다.
 
