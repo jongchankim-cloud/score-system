@@ -8,7 +8,7 @@ import * as ncp from "../_shared/ncp.ts";
 //  POST   { name, pin } → PIN 검증, 쿠키 발급, 성적 데이터, vocab_key(단어 사이트 기록용 학생 키)
 //  GET    (쿠키)        → 세션 검증, 성적 데이터, vocab_key (새로고침·뒤로 가기·다른 페이지)
 //  DELETE               → 쿠키 삭제 (로그아웃)
-//  예비 학생(prospects, 등록 전 상담 중)도 POST·GET 이 된다 — { prospect: true, student: { name }, vocab_key } 만 준다 (2026-12-30).
+//  예비 학생(prospects, 등록 전)도 POST·GET 이 된다 — { prospect: true, student: { name }, vocab_key } 만 준다 (2026-12-30).
 //    레벨 테스트 전용. 토큰에 학생 번호(sid) 대신 pid 를 넣으므로 성적·클리닉·재시험·과제 함수는 이 세션을 거절한다.
 //  GET ?report=<시험id> (쿠키) → 공개된 본인 모의고사 분석지 PDF의 5분짜리 서명 링크 { url }
 //  GET ?report=w<주차id> (쿠키) → 공개된 본인 주차 시험지(스캔 PDF)의 5분짜리 서명 링크 { url } (2026-11-22)
@@ -141,8 +141,8 @@ async function readToken(token: string): Promise<{ sid?: number; pid?: number; v
 }
 
 // ── 예비 학생 (supabase/prospects.sql) — 레벨 테스트만 볼 수 있다 ──
-// '상담 중'이고 아직 등록하지 않은 학생만. 보류·미등록이나 등록한 뒤에는 이 길로 못 들어온다.
-const PROSPECT_OPEN = "status=eq.open&student_id=is.null&select=id,name,phone,student_phone";
+// 아직 등록하지 않은 학생 모두(상담 중 · 보류 · 미등록). 등록한 뒤에는 학생으로 로그인한다.
+const PROSPECT_OPEN = "student_id=is.null&select=id,name,phone,student_phone";
 
 // 입장 PIN = 학부모 연락처(없으면 학생 연락처) 뒷 4자리. ★ admin.html prospectPin 과 같은 규칙
 function prospectPin(p: any): string | null {

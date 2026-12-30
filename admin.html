@@ -1051,7 +1051,7 @@
         <button class="btn btn-gold btn-sm" id="prospect-add" onclick="openProspect('new')" style="display:none">＋ 예비 학생 추가</button>
       </div>
       <div class="section-body" id="prospect-body" style="display:none">
-        <p style="font-size:12px;color:var(--gray);margin:0 0 12px;line-height:1.7">아직 등록하지 않은 학생의 상담을 남기는 곳입니다. 학생 목록·점수 입력·문자 발송·학부모 화면에는 나오지 않습니다. 상담 중인 학생은 jongchanenglish.com에서 이름과 연락처 뒷 4자리로 들어가 레벨 테스트만 볼 수 있습니다. 나중에 <strong>[등록하기]</strong>를 누르면 상담 기록이 학생 상세 화면으로 그대로 이어집니다.</p>
+        <p style="font-size:12px;color:var(--gray);margin:0 0 12px;line-height:1.7">아직 등록하지 않은 학생의 상담을 남기는 곳입니다. 학생 목록·점수 입력·문자 발송·학부모 화면에는 나오지 않습니다. 연락처가 있는 예비 학생은 jongchanenglish.com에서 이름과 연락처 뒷 4자리로 들어가 레벨 테스트만 볼 수 있습니다. 나중에 <strong>[등록하기]</strong>를 누르면 상담 기록이 학생 상세 화면으로 그대로 이어집니다.</p>
         <div id="prospect-detail"></div>
         <div class="form-row">
           <div class="form-group"><label>상태</label><select id="prospect-filter" onchange="renderProspectList()"><option value="open">상담 중</option><option value="closed">보류 · 미등록</option><option value="enrolled">등록함</option><option value="">전체</option></select></div>
@@ -15388,7 +15388,6 @@ function prospectPin(p) {
 
 function prospectLtHtml(p) {
   const pin = prospectPin(p), box = html => `<p style="background:var(--cream);border-radius:10px;padding:10px 14px;font-size:12.5px;color:var(--navy);line-height:1.7;margin:0 0 12px">${html}</p>`;
-  if (prState(p) === 'closed') return box('📝 보류 · 미등록 상태라 레벨 테스트에 입장할 수 없어요. 응시하려면 [다시 상담 중으로]를 눌러주세요.');
   if (!pin) return box('📝 연락처를 저장하면 레벨 테스트에 입장할 수 있어요. 연락처 뒷 4자리가 PIN이 됩니다.');
   return box(`📝 <strong>레벨 테스트 입장</strong> · jongchanenglish.com 에서 이름 <strong>${escapeHtml(p.name)}</strong> · PIN <strong>${pin}</strong> <span style="color:var(--gray)">(${p.phone ? '학부모' : '학생'} 연락처 뒷 4자리)</span><br>응시 허락과 결과는 [📝 레벨 테스트] 탭에서 봅니다. 등록할 때 이름과 PIN을 그대로 두면 결과도 이어집니다.`);
 }
