@@ -1034,9 +1034,9 @@
       <div class="section-body">
         <div class="form-row">
           <div class="form-group"><label>이름</label><input type="text" id="new-name" placeholder="학생 이름"></div>
-          <div class="form-group"><label>PIN (연락처 뒷 4자리)</label><input type="text" id="new-pin" placeholder="4자리 숫자" maxlength="4"></div>
-          <div class="form-group"><label>학부모 연락처</label><input type="text" id="new-phone" placeholder="01012345678"></div>
-          <div class="form-group"><label>학생 연락처</label><input type="text" id="new-student-phone" placeholder="01012345678"></div>
+          <div class="form-group"><label>PIN (학부모 우선 · 뒷 4자리)</label><input type="text" id="new-pin" placeholder="연락처 입력 시 자동" inputmode="numeric" maxlength="4"></div>
+          <div class="form-group"><label>학부모 연락처</label><input type="text" id="new-phone" oninput="syncNewStudentPin()" placeholder="01012345678"></div>
+          <div class="form-group"><label>학생 연락처</label><input type="text" id="new-student-phone" oninput="syncNewStudentPin()" placeholder="01012345678"></div>
           <div class="form-group"><label>반</label><select id="new-class"><option value="">반 선택</option></select></div>
         </div>
         <button class="btn btn-gold" onclick="addStudent()">학생 추가</button>
@@ -14674,19 +14674,45 @@ async function deleteSelectedStorage() {
 }
 
 // ── 학생 관리
+function syncNewStudentPin() {
+  const field = document.getElementById('new-pin');
+  const phone = document.getElementById('new-phone').value.trim();
+  const student_phone = document.getElementById('new-student-phone').value.trim();
+  if (phone || student_phone || field.readOnly) field.value = prospectPin({phone, student_phone});
+  field.readOnly = !!(phone || student_phone);
+  return field.value.trim();
+}
+
+function registrationError(r) {
+  const msg = r.data?.message;
+  if (msg === 'already_active') return '이미 재원 중인 학생입니다. 학생 목록을 확인해 주세요.';
+  if (msg === 'contact_conflict') return '퇴원 기록과 연락처가 다릅니다. 학생과 학부모 번호를 확인해 주세요.';
+  if (r.status === 409 || r.data?.code === '23505') return '같은 학생 또는 같은 이름과 PIN이 있어요. 학생·퇴원생·예비 학생 목록을 확인해 주세요.';
+  if (r.data?.code === '22023') return '연락처와 PIN을 확인해 주세요.';
+  return '저장 결과를 확인하지 못했어요. 목록을 새로고침해 주세요.';
+}
+
 async function addStudent() {
   const name = document.getElementById('new-name').value.trim();
-  const pin = document.getElementById('new-pin').value.trim();
+  const pin = syncNewStudentPin();
   const classId = document.getElementById('new-class').value;
-  if (!name || !pin || !classId) { showToast('이름, PIN, 반을 모두 입력해주세요.'); return; }
+  if (!name || !/^\d{4}$/.test(pin) || !classId) { showToast('이름, 연락처 또는 4자리 PIN, 반을 확인해 주세요.'); return; }
   const phone = document.getElementById('new-phone').value.trim();
   const studentPhone = document.getElementById('new-student-phone').value.trim();
-  await api('students', 'POST', { name, pin, phone: phone || null, student_phone: studentPhone || null, class_id: parseInt(classId), is_active: true });
+  const pending = await apiReqRetry(`prospects?student_id=is.null&name=eq.${encodeURIComponent(name)}&select=phone,student_phone`);
+  if (!pending.ok || !Array.isArray(pending.data)) { showToast('예비 학생 중복 확인에 실패했어요. 다시 시도해 주세요.'); return; }
+  if (pending.data.some(p => prospectPin(p) === pin || (studentPhone && pinDigits(studentPhone) === pinDigits(p.student_phone)))) {
+    showToast('예비 학생에 같은 이름과 연락처가 있습니다. 예비 학생 상세에서 등록해 주세요.', 5000); return;
+  }
+  const r = await apiReq('students', 'POST', { name, pin, phone: phone || null, student_phone: studentPhone || null, class_id: parseInt(classId), is_active: true }, 'return=minimal').catch(() => ({}));
+  if (!r.ok) { showToast(registrationError(r), 5000); return; }
+  clearAdminCaches();
   showToast(`✅ ${name} 학생이 추가됐어요.`);
   document.getElementById('new-name').value = '';
   document.getElementById('new-pin').value = '';
   document.getElementById('new-phone').value = '';
   document.getElementById('new-student-phone').value = '';
+  syncNewStudentPin();
   if (document.getElementById('student-list-class').value == classId) loadStudentList();
 }
 
@@ -15380,6 +15406,7 @@ async function openProspect(id) {
   else document.getElementById('pr-notes').innerHTML = '<p style="font-size:12px;color:var(--red)">상담 기록을 불러오지 못했어요. 이름을 다시 눌러주세요.</p>';
 }
 
+const pinDigits = phone => String(phone || '').replace(/\D/g, '');
 // 예비 학생의 레벨 테스트 입장 PIN — 학부모 연락처(없으면 학생 연락처) 뒷 4자리. ★ parent-login 함수의 prospectPin 과 같은 규칙
 function prospectPin(p) {
   const d = String(p.phone || p.student_phone || '').replace(/\D/g, '');
@@ -15389,7 +15416,7 @@ function prospectPin(p) {
 function prospectLtHtml(p) {
   const pin = prospectPin(p), box = html => `<p style="background:var(--cream);border-radius:10px;padding:10px 14px;font-size:12.5px;color:var(--navy);line-height:1.7;margin:0 0 12px">${html}</p>`;
   if (!pin) return box('📝 연락처를 저장하면 레벨 테스트에 입장할 수 있어요. 연락처 뒷 4자리가 PIN이 됩니다.');
-  return box(`📝 <strong>레벨 테스트 입장</strong> · jongchanenglish.com 에서 이름 <strong>${escapeHtml(p.name)}</strong> · PIN <strong>${pin}</strong> <span style="color:var(--gray)">(${p.phone ? '학부모' : '학생'} 연락처 뒷 4자리)</span><br>응시 허락과 결과는 [📝 레벨 테스트] 탭에서 봅니다. 등록할 때 이름과 PIN을 그대로 두면 결과도 이어집니다.`);
+  return box(`📝 <strong>레벨 테스트 입장</strong> · jongchanenglish.com 에서 이름 <strong>${escapeHtml(p.name)}</strong> · PIN <strong>${pin}</strong> <span style="color:var(--gray)">(${p.phone ? '학부모' : '학생'} 연락처 뒷 4자리)</span><br>응시 허락과 결과는 [📝 레벨 테스트] 탭에서 봅니다. 등록 시 이 PIN을 유지합니다. 이름과 연락처가 일치하는 퇴원생은 기존 기록으로 복귀할 수 있습니다.`);
 }
 
 function renderProspectDetail() {
@@ -15404,7 +15431,7 @@ function renderProspectDetail() {
       + `<button class="btn btn-light btn-sm" onclick="setProspectEnroll('link')">기존 학생과 연결</button>`
       + `<button class="btn btn-light btn-sm" onclick="setProspectStatus('${st === 'closed' ? 'open' : 'closed'}')">${st === 'closed' ? '다시 상담 중으로' : '보류 · 미등록으로'}</button>`
       + `<button class="btn btn-danger btn-sm" onclick="deleteProspect()">삭제</button>` : ''}`;
-    info = `${p ? prospectLtHtml(p) : ''}<div class="si-form" style="grid-template-columns:repeat(auto-fill,minmax(130px,1fr));margin-top:0">${inp('name', '이름 (필수)', '학생 이름')}${inp('school', '학교', '예) 신일고')}${inp('grade', '학년', '예) 고1')}${inp('phone', '학부모 연락처', '01012345678')}${inp('student_phone', '학생 연락처', '01012345678')}</div>`
+    info = `<div id="pr-pin-preview">${p ? prospectLtHtml(p) : ''}</div><div class="si-form" style="grid-template-columns:repeat(auto-fill,minmax(130px,1fr));margin-top:0">${inp('name', '이름 (필수)', '학생 이름')}${inp('school', '학교', '예) 신일고')}${inp('grade', '학년', '예) 고1')}${inp('phone', '학부모 연락처', '01012345678')}${inp('student_phone', '학생 연락처', '01012345678')}</div>`
       + `<textarea class="si-note" id="pr-memo" style="margin-top:8px" placeholder="메모 — 예) 친구 소개로 문의, 1월 개강반 희망">${escapeHtml(p?.memo || '')}</textarea>`
       + `<div style="display:flex;gap:6px;align-items:center;margin:8px 0 14px"><button class="btn btn-primary btn-sm" onclick="saveProspect()">${p ? '정보 저장' : '저장하고 상담 기록 쓰기'}</button><span id="pr-status" style="font-size:11.5px"></span></div>`;
   }
@@ -15420,6 +15447,7 @@ async function saveProspect() {
   const cur = _pr, id = cur.row?.id, status = document.getElementById('pr-status');
   const body = {};
   PR_FIELDS.forEach(k => { body[k] = document.getElementById(`pr-${k}`).value.trim() || null; });
+  if ((body.phone || body.student_phone) && !prospectPin(body)) { status.textContent = '연락처를 확인해 주세요.'; return; }
   if (!body.name) { status.style.color = 'var(--red)'; status.textContent = '이름을 적어주세요.'; return; }
   status.style.color = 'var(--gray)'; status.textContent = '저장 중…';
   cur.busy = true;
@@ -15431,12 +15459,16 @@ async function saveProspect() {
   cur.busy = false;
   if (!r.ok || !Array.isArray(r.data) || !r.data.length) {
     status.style.color = 'var(--red)';
-    status.textContent = r.ok ? '❌ 이미 등록했거나 지운 예비 학생이에요. 새로고침해 주세요.' : `❌ 저장하지 못했어요. ${prFailMsg(r)}`;
+    status.textContent = r.ok ? '❌ 이미 등록했거나 지운 예비 학생이에요. 새로고침해 주세요.' : `❌ 저장하지 못했어요. ${registrationError(r)}`;
     return;
   }
   const saved = r.data[0];
   prPut(saved);
-  if (id) { status.style.color = 'var(--green)'; status.textContent = '✅ 저장했어요.'; }
+  if (id) {
+    document.getElementById('pr-pin-preview').innerHTML = prospectLtHtml(saved);
+    setProspectEnroll(null);
+    status.style.color = 'var(--green)'; status.textContent = '✅ 저장했어요.';
+  }
   else { cur.notes = []; cur.noteEdit = 'new'; renderProspectDetail(); document.getElementById('pn-content').focus(); showToast(`✅ ${saved.name} 학생을 예비 학생에 추가했어요.`); }
 }
 
@@ -15557,10 +15589,10 @@ function setProspectEnroll(mode) {
   const f = (k, label, v, extra = '') => `<div><label>${label}</label><input type="text" id="pe-${k}" value="${escapeAttr(v)}" ${extra}></div>`;
   const pin = prospectPin(p);
   const note = [[p.school, p.grade].filter(Boolean).join(' '), p.memo].filter(Boolean).join('\n');
-  box.innerHTML = wrap(`<h4 class="si-h">등록하기 <small>학생 목록에 추가하고 상담 기록을 이어 붙입니다</small></h4>`
-    + `<div class="si-form" style="grid-template-columns:repeat(auto-fill,minmax(130px,1fr));margin-top:0">${f('name', '이름', p.name)}`
+  box.innerHTML = wrap(`<h4 class="si-h">등록하기 <small>퇴원 기록이 일치하면 기존 학생으로 복귀합니다. 연락처는 예비 학생 정보에서 먼저 수정해 주세요.</small></h4>`
+    + `<div class="si-form" style="grid-template-columns:repeat(auto-fill,minmax(130px,1fr));margin-top:0">${f('name', '이름', p.name, 'readonly')}`
     + `<div><label>반</label><select id="pe-class"><option value="">반 선택</option>${classes.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('')}</select></div>`
-    + `${f('pin', 'PIN (연락처 뒷 4자리)', pin, 'maxlength="4"')}${f('phone', '학부모 연락처', p.phone || '')}${f('student_phone', '학생 연락처', p.student_phone || '')}</div>`
+    + `${f('pin', 'PIN (연락처 뒷 4자리)', pin, pin ? 'readonly' : 'maxlength="4" inputmode="numeric"')}${f('phone', '학부모 연락처', p.phone || '', 'readonly')}${f('student_phone', '학생 연락처', p.student_phone || '', 'readonly')}</div>`
     + `<label style="display:block;font-size:10.5px;color:var(--gray);margin:8px 0 3px">특이사항 (학교·메모를 옮겨 왔어요)</label><textarea class="si-note" id="pe-note">${escapeHtml(note)}</textarea>`
     + `<div style="display:flex;gap:6px;margin-top:8px;align-items:center"><button class="btn btn-gold btn-sm" onclick="enrollProspect()">등록</button><button class="btn btn-light btn-sm" onclick="setProspectEnroll(null)">취소</button><span id="pe-status" style="font-size:11.5px;color:var(--red)"></span></div>`);
 }
@@ -15569,18 +15601,33 @@ async function enrollProspect() {
   if (!_pr?.row || _pr.busy) return;
   const cur = _pr, val = k => document.getElementById(`pe-${k}`).value.trim(), status = document.getElementById('pe-status');
   const name = val('name'), pin = val('pin'), classId = parseInt(val('class'));
-  if (!name || !pin || !classId) { status.textContent = '이름, PIN, 반을 모두 입력해주세요.'; return; }
+  if (!name || !/^\d{4}$/.test(pin) || !classId) { status.textContent = '이름, PIN, 반을 모두 입력해주세요.'; return; }
   const body = { p_prospect_id: cur.row.id, p_name: name, p_pin: pin, p_class_id: classId, p_phone: val('phone') || null, p_student_phone: val('student_phone') || null, p_note: val('note') || null };
   cur.busy = true;
   status.textContent = '';
   // 이미 '학생 추가'로 등록한 학생을 두 번 만들지 않게
-  const same = await apiReqRetry(`students?name=eq.${encodeURIComponent(name)}&select=id,class_id,is_active`);
+  const same = await apiReqRetry(`students?name=eq.${encodeURIComponent(name)}&select=id,class_id,is_active,phone,student_phone`);
   cur.busy = false;
   if (_pr !== cur) return;
   if (!same.ok || !Array.isArray(same.data)) { status.textContent = `❌ 같은 이름이 있는지 확인하지 못했어요. ${prFailMsg(same)}`; return; }
-  const dup = same.data.map(s => `${siClassName(s.class_id) || '반 없음'}${s.is_active === false ? '(퇴원)' : ''}`).join(', ');
-  if (!confirm(dup ? `⚠️ 같은 이름의 학생이 이미 있어요: ${dup}\n같은 학생이면 [취소] 후 '기존 학생과 연결'을 쓰세요.\n\n다른 학생이 맞아요 — 새로 등록할까요?`
-    : `${name} 학생을 ${siClassName(classId)}에 등록할까요?\n상담 기록이 학생 상세 화면으로 이어집니다.`)) return;
+  const contact = pinDigits(body.p_phone || body.p_student_phone);
+  const pupil = pinDigits(body.p_student_phone);
+  const matches = same.data.filter(s => (contact.length >= 8 && pinDigits(s.phone || s.student_phone) === contact)
+    || (pupil.length >= 8 && pinDigits(s.student_phone) === pupil));
+  if (matches.length) {
+    const s = matches[0];
+    if (matches.length > 1 || !!s.phone !== !!body.p_phone || pinDigits(s.phone || s.student_phone) !== contact ||
+        (pupil && s.student_phone && pinDigits(s.student_phone) !== pupil)) {
+      status.textContent = '기존 기록과 연락처가 엇갈립니다. 학생·학부모 번호를 확인해 주세요.'; return;
+    }
+    if (s.is_active !== false) { status.textContent = '이미 재원 중입니다. 기존 학생과 연결을 선택해 주세요.'; return; }
+    if (!confirm(`${name} 학생은 ${siClassName(s.class_id) || '기존 반'} 퇴원 기록과 이름·연락처가 같습니다.\n${siClassName(classId)}(으)로 복귀할까요? 기존 성적과 상담 기록, 예비 학생 PIN을 유지합니다.`)) return;
+    body.p_student_id = s.id;
+  } else {
+    const dup = same.data.map(s => `${siClassName(s.class_id) || '반 없음'}${s.is_active === false ? '(퇴원)' : ''}`).join(', ');
+    if (!confirm(dup ? `같은 이름의 학생이 있습니다(${dup}). 연락처가 다른 별개의 학생으로 새로 등록할까요?`
+      : `${name} 학생을 ${siClassName(classId)}에 등록할까요? 상담 기록도 이어집니다.`)) return;
+  }
   await runProspectEnroll(cur, body);
 }
 
@@ -15601,6 +15648,7 @@ async function linkProspect(studentId) {
   if (!_pr?.row || _pr.busy) return;
   const cur = _pr, s = (cur.found || []).find(x => x.id === studentId);
   if (!s) return;
+  if (s.is_active === false) { showToast('퇴원생은 등록하기에서 반을 선택해 복귀해 주세요.'); return; }
   if (!confirm(`예비 학생 ${cur.row.name}의 상담 기록을\n${s.name} 학생(${siClassName(s.class_id) || '반 없음'}${s.phone ? `, 학부모 ${s.phone}` : ''})에게 이어 붙일까요?\n\n연결한 뒤에는 이 화면에서 되돌릴 수 없어요. 같은 학생이 맞는지 확인해 주세요.`)) return;
   await runProspectEnroll(cur, { p_prospect_id: cur.row.id, p_student_id: s.id });
 }
@@ -15612,7 +15660,7 @@ async function runProspectEnroll(cur, body) {
   cur.busy = false;
   const d = r.data || {};
   if (!r.ok || !d.student_id || d.error) {
-    const why = { already_enrolled: '이미 등록한 예비 학생이에요.', not_found: '지워진 예비 학생이에요.', student_not_found: '지워진 학생이에요.', missing_fields: '이름, PIN, 반을 확인해 주세요.' }[d.error];
+    const why = { duplicate_student: '기존 학생과 중복됩니다. 퇴원 기록 또는 연락처를 확인해 주세요.', restore_required: '등록하기에서 복귀할 반을 선택해 주세요.', stale_contact: '이름 또는 연락처가 바뀌었습니다. 정보를 다시 열어 주세요.', contact_conflict: '기존 기록과 연락처 또는 PIN이 다릅니다. 번호와 재원 상태를 확인해 주세요.', already_enrolled: '이미 등록한 예비 학생이에요.', not_found: '지워진 예비 학생이에요.', student_not_found: '지워진 학생이에요.', missing_fields: '이름, PIN, 반을 확인해 주세요.' }[d.error];
     // 응답만 못 받았을 수 있으므로 목록을 다시 읽어 보여 준다. 다시 눌러도 두 번 등록되지 않는다(already_enrolled).
     showToast(`❌ ${why || `등록하지 못했어요. ${prFailMsg(r)}`}`, 4500);
     await refreshProspectCard();
@@ -15622,9 +15670,10 @@ async function runProspectEnroll(cur, body) {
   }
   clearAdminCaches();
   closeProspect(true);
-  showToast(`✅ ${body.p_student_id ? '학생과 연결했어요' : `${body.p_name} 학생을 등록했어요`} · 상담 기록 ${d.notes}건을 이었어요.`, 4000);
+  showToast(`✅ ${body.p_student_id ? (body.p_class_id ? '기존 기록으로 복귀했어요' : '학생과 연결했어요') : `${body.p_name} 학생을 등록했어요`} · 상담 기록 ${d.notes}건을 이었어요.`, 4000);
   refreshProspectCard();
   refreshStudentList();
+  refreshWithdrawnCard();
   openStudentInfo(d.student_id);
 }
 
@@ -15807,9 +15856,9 @@ function renderStudentTable(students, showClass) {
     <tr>
       ${showClass ? `<td style="white-space:nowrap"><span style="font-size:12px;color:var(--gold);font-weight:600;white-space:nowrap">${classMap[s.class_id] || '-'}</span></td>` : ''}
       <td><a href="#" class="st-name-link" data-student-id="${s.id}" onclick="openStudentInfo(${s.id});return false" title="눌러서 학생 상세 보기 (주차별 성적·출결·내신·모의고사) · 이름은 상세 화면에서 고칩니다">${escapeHtml(s.name)}</a></td>
-      <td><input type="text" value="${s.pin || ''}" placeholder="PIN" onblur="updateStudentPin(${s.id}, this.value)" maxlength="4" style="padding:8px 10px;border:1.5px solid var(--border);border-radius:6px;font-size:12px;font-family:monospace;width:65px;outline:none;text-align:center"></td>
-      <td><input type="text" value="${s.phone || ''}" placeholder="학부모 연락처" onblur="updateStudentPhone(${s.id}, this.value)" style="padding:8px 10px;border:1.5px solid var(--border);border-radius:6px;font-size:12px;font-family:'Noto Sans KR',sans-serif;width:130px;outline:none"></td>
-      <td><input type="text" value="${s.student_phone || ''}" placeholder="학생 연락처" onblur="updateStudentStudentPhone(${s.id}, this.value)" style="padding:8px 10px;border:1.5px solid var(--border);border-radius:6px;font-size:12px;font-family:'Noto Sans KR',sans-serif;width:130px;outline:none"></td>
+      <td><input type="text" value="${escapeAttr(s.pin || '')}" placeholder="PIN" data-student-pin="${s.id}" ${prospectPin(s) ? 'readonly title="학부모 연락처 우선 · 연락처 변경 시 PIN 자동 반영"' : ''} onchange="updateStudentPin(${s.id}, this)" maxlength="4" style="padding:8px 10px;border:1.5px solid var(--border);border-radius:6px;font-size:12px;font-family:monospace;width:65px;outline:none;text-align:center"></td>
+      <td><input type="text" value="${s.phone || ''}" placeholder="학부모 연락처" onchange="saveStudentContact(${s.id}, 'phone', this)" style="padding:8px 10px;border:1.5px solid var(--border);border-radius:6px;font-size:12px;font-family:'Noto Sans KR',sans-serif;width:130px;outline:none"></td>
+      <td><input type="text" value="${s.student_phone || ''}" placeholder="학생 연락처" onchange="saveStudentContact(${s.id}, 'student_phone', this)" style="padding:8px 10px;border:1.5px solid var(--border);border-radius:6px;font-size:12px;font-family:'Noto Sans KR',sans-serif;width:130px;outline:none"></td>
       <td><span class="badge ${s.is_active ? 'badge-active' : 'badge-inactive'}">${s.is_active ? '재원' : '퇴원'}</span></td>
       <td><textarea oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px'" onblur="updateStudentNote(${s.id}, this.value)" style="padding:8px 10px;border:1.5px solid var(--border);border-radius:6px;font-size:12px;font-family:'Noto Sans KR',sans-serif;width:160px;outline:none;resize:none;overflow:hidden;min-height:36px;line-height:1.5;vertical-align:middle">${s.note || ''}</textarea></td>
       <td style="white-space:nowrap">
@@ -15872,10 +15921,10 @@ async function searchStudents() {
   }, 300);
 }
 
-async function updateStudentPin(id, pin) {
-  if (!pin.trim()) { showToast('PIN을 입력해주세요.'); loadStudentList(); return; }
-  await api(`students?id=eq.${id}`, 'PATCH', { pin: pin.trim().padStart(4, '0') });
-  showToast('✅ PIN이 수정됐어요.');
+async function updateStudentPin(id, field) {
+  const pin = field.value.trim();
+  if (field.readOnly || !/^\d{4}$/.test(pin)) { field.value = field.defaultValue; showToast('PIN은 숫자 4자리로 입력해 주세요.'); return; }
+  await saveStudentContact(id, 'pin', field);
 }
 
 async function updateStudentNote(id, note) {
@@ -15883,14 +15932,23 @@ async function updateStudentNote(id, note) {
   showToast('✅ 특이사항이 저장됐어요.');
 }
 
-async function updateStudentStudentPhone(id, phone) {
-  await api(`students?id=eq.${id}`, 'PATCH', { student_phone: phone || null });
-  showToast('✅ 학생 연락처가 저장됐어요.');
-}
-
-async function updateStudentPhone(id, phone) {
-  await api(`students?id=eq.${id}`, 'PATCH', { phone: phone || null });
-  showToast('✅ 연락처가 저장됐어요.');
+async function saveStudentContact(id, key, field) {
+  const value = field.value.trim() || null;
+  if (value && key !== 'pin' && pinDigits(value).length < 8) { field.value = field.defaultValue; showToast('연락처를 확인해 주세요.'); return; }
+  const row = field.closest('tr');
+  const pinField = row.querySelector('[data-student-pin]');
+  const inputs = row.querySelectorAll('input');
+  inputs.forEach(x => x.disabled = true);
+  const r = await apiReq(`students?id=eq.${id}&select=pin,phone,student_phone`, 'PATCH', { [key]: value }, 'return=representation').catch(() => ({}));
+  inputs.forEach(x => x.disabled = false);
+  const saved = r.data?.[0];
+  if (!r.ok || !saved) { field.value = field.defaultValue; showToast(registrationError(r), 5000); return; }
+  const changed = pinField.defaultValue !== saved.pin;
+  field.defaultValue = field.value = saved[key] || '';
+  pinField.defaultValue = pinField.value = saved.pin || '';
+  pinField.readOnly = !!prospectPin(saved);
+  clearAdminCaches();
+  showToast(key === 'pin' ? '✅ PIN을 저장했어요.' : changed ? '✅ 연락처와 PIN을 함께 변경했어요.' : '✅ 연락처를 저장했어요.');
 }
 
 async function toggleStudent(id, active) {
