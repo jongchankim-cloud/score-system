@@ -8,6 +8,8 @@ import * as ncp from "../_shared/ncp.ts";
 //  POST   { name, pin } → PIN 검증, 쿠키 발급, 성적 데이터, vocab_key(단어 사이트 기록용 학생 키)
 //  GET    (쿠키)        → 세션 검증, 성적 데이터, vocab_key (새로고침·뒤로 가기·다른 페이지)
 //  DELETE               → 쿠키 삭제 (로그아웃)
+//  예비 학생(prospects, 등록 전 상담 중)도 POST·GET 이 된다 — { prospect: true, student: { name }, vocab_key } 만 준다 (2026-12-30).
+//    레벨 테스트 전용. 토큰에 학생 번호(sid) 대신 pid 를 넣으므로 성적·클리닉·재시험·과제 함수는 이 세션을 거절한다.
 //  GET ?report=<시험id> (쿠키) → 공개된 본인 모의고사 분석지 PDF의 5분짜리 서명 링크 { url }
 //  GET ?report=w<주차id> (쿠키) → 공개된 본인 주차 시험지(스캔 PDF)의 5분짜리 서명 링크 { url } (2026-11-22)
 //  GET ?report=w<주차id>&part=paper (쿠키) → 공개된 이 반 주차 문제지(w<주차id>/paper.pdf, 주차에 한 개)의 서명 링크 { url } (2026-11-30)
@@ -102,17 +104,17 @@ function hmacKey(): Promise<CryptoKey> {
   return keyPromise;
 }
 
-async function issueToken(studentId: number, vocabKey: string | null): Promise<string> {
+async function issueToken(who: { sid: number } | { pid: number }, vocabKey: string | null): Promise<string> {
   const exp = Math.floor(Date.now() / 1000) + SESSION_TTL_SEC;
-  const body = b64url(enc.encode(JSON.stringify({ sid: studentId, vk: vocabKey, exp })));
+  const body = b64url(enc.encode(JSON.stringify({ ...who, vk: vocabKey, exp })));
   const sig = new Uint8Array(
     await crypto.subtle.sign("HMAC", await hmacKey(), enc.encode(body)),
   );
   return `${body}.${b64url(sig)}`;
 }
 
-// 유효하면 student id 와 vocab_key, 아니면 null
-async function readToken(token: string): Promise<{ sid: number; vk: string | null } | null> {
+// 유효하면 student id(예비 학생이면 pid)와 vocab_key, 아니면 null
+async function readToken(token: string): Promise<{ sid?: number; pid?: number; vk: string | null } | null> {
   const [body, sig] = token.split(".");
   if (!body || !sig) return null;
   let sigBytes: Uint8Array;
@@ -128,15 +130,36 @@ async function readToken(token: string): Promise<{ sid: number; vk: string | nul
     enc.encode(body),
   );
   if (!ok) return null;
-  let claims: { sid?: number; vk?: string | null; exp?: number };
+  let claims: { sid?: number; pid?: number; vk?: string | null; exp?: number };
   try {
     claims = JSON.parse(new TextDecoder().decode(b64urlDecode(body)));
   } catch {
     return null;
   }
-  if (!claims.sid || !claims.exp || claims.exp * 1000 < Date.now()) return null;
-  return { sid: claims.sid, vk: claims.vk || null };
+  if ((!claims.sid && !claims.pid) || !claims.exp || claims.exp * 1000 < Date.now()) return null;
+  return { sid: claims.sid, pid: claims.pid, vk: claims.vk || null };
 }
+
+// ── 예비 학생 (supabase/prospects.sql) — 레벨 테스트만 볼 수 있다 ──
+// '상담 중'이고 아직 등록하지 않은 학생만. 보류·미등록이나 등록한 뒤에는 이 길로 못 들어온다.
+const PROSPECT_OPEN = "status=eq.open&student_id=is.null&select=id,name,phone,student_phone";
+
+// 입장 PIN = 학부모 연락처(없으면 학생 연락처) 뒷 4자리. ★ admin.html prospectPin 과 같은 규칙
+function prospectPin(p: any): string | null {
+  const d = String(p.phone || p.student_phone || "").replace(/\D/g, "");
+  return d.length >= 8 ? d.slice(-4) : null;
+}
+
+async function findProspect(name: string, pin: string): Promise<any | null> {
+  try {
+    const rows = await rest(`prospects?name=eq.${encodeURIComponent(name)}&${PROSPECT_OPEN}`);
+    return Array.isArray(rows) ? rows.find((p: any) => prospectPin(p) === pin) || null : null;
+  } catch {
+    return null; // 확인하지 못하면 예전처럼 '이름 또는 PIN이 올바르지 않음'
+  }
+}
+
+const prospectData = (p: any, vocabKey: string | null) => ({ prospect: true, student: { name: p.name }, vocab_key: vocabKey });
 
 // ── 단어 사이트 학생 키 ──
 // PIN 을 방금 확인한 뒤에만 부른다. 실패하면 null — 성적 로그인은 그대로 된다.
@@ -370,6 +393,13 @@ Deno.serve(async (req) => {
     const token = readCookie(req);
     const sess = token ? await readToken(token) : null;
     if (!sess) return json({ error: "session_expired" }, 401);
+    if (!sess.sid) {
+      const pr = await rest(`prospects?id=eq.${sess.pid}&${PROSPECT_OPEN}`);
+      if (!Array.isArray(pr) || !pr.length) {
+        return json({ error: "session_expired" }, 401, { "Set-Cookie": clearCookie() });
+      }
+      return json(prospectData(pr[0], sess.vk));
+    }
     const rows = await rest(`students?id=eq.${sess.sid}&is_active=eq.true&${STUDENT_SELECT}`);
     if (!rows || !rows.length) {
       return json({ error: "session_expired" }, 401, { "Set-Cookie": clearCookie() });
@@ -478,11 +508,14 @@ Deno.serve(async (req) => {
       `students?name=eq.${encodeURIComponent(name)}&pin=eq.${encodeURIComponent(pin)}&is_active=eq.true&${STUDENT_SELECT}`,
     );
     if (!students || !students.length) {
-      return json({ error: "invalid_credentials" }, 401);
+      const p = await findProspect(name, pin);
+      if (!p) return json({ error: "invalid_credentials" }, 401);
+      const key = await vocabKeyFor(name, pin);
+      return json(prospectData(p, key), 200, { "Set-Cookie": sessionCookie(await issueToken({ pid: p.id }, key)) });
     }
     const student = students[0];
     const vocabKey = await vocabKeyFor(name, pin);
-    const token = await issueToken(student.id, vocabKey);
+    const token = await issueToken({ sid: student.id }, vocabKey);
     return json({ ...(await loadStudentData(student)), vocab_key: vocabKey }, 200, {
       "Set-Cookie": sessionCookie(token),
     });

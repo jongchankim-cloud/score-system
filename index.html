@@ -1146,6 +1146,11 @@
         return entered.reduce((a, b) => a + parseFloat(b), 0);
       }
 
+      // 예비 학생(등록 전)은 성적이 없으므로 레벨 테스트로 바로 보낸다. 뒤로 가기로 빈 화면에 돌아오지 않게 replace (2026-12-30)
+      function goLevelTest() {
+        window.location.replace("./vocab/?go=leveltest");
+      }
+
       async function login() {
         const name = document.getElementById("input-name").value.trim();
         const pin = document.getElementById("input-pin").value.trim();
@@ -1176,8 +1181,9 @@
           }
           // 세션은 서버가 준 HttpOnly 쿠키로 유지된다 (새로고침·뒤로 가기·단어 사이트 공유)
           loginData = await res.json();
-          currentStudent = loginData.student;
           document.getElementById("input-pin").value = "";
+          if (loginData.prospect) return goLevelTest();
+          currentStudent = loginData.student;
           await showResult();
         } catch (e) {
           err.textContent = "오류가 발생했습니다. 잠시 후 다시 시도해주세요.";
@@ -4263,6 +4269,10 @@
           // 401: 만료되었거나 재원 상태가 바뀜 → 로그인 화면으로
           if (!res.ok) return false;
           loginData = await res.json();
+          if (loginData.prospect) {
+            goLevelTest();
+            return true;
+          }
           currentStudent = loginData.student;
           await showResult();
           return true;
