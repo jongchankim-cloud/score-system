@@ -468,6 +468,16 @@
   .cfg-toggle:hover { color:var(--navy); }
   .cfg-toggle .chev { display:inline-block; font-size:10px; color:var(--gold); transition:transform 0.15s; }
   .cfg-toggle.collapsed .chev { transform:rotate(-90deg); }
+  #leave-dialog { box-sizing:border-box; margin:auto; width:min(420px,92vw); border:none; padding:24px; border-radius:16px; color:var(--navy); box-shadow:0 12px 60px #10244433; }
+  #leave-dialog::backdrop { background:rgba(15,30,52,.45); }
+  #leave-student { font-weight:600; margin:10px 0 18px; }
+  #leave-help, .leave-meta { color:var(--gray); font-size:13px; line-height:1.7; margin:8px 0; }
+  #leave-error, .leave-delay { color:var(--red); font-size:13px; }
+  #leave-dialog .leave-actions { margin-top:20px; justify-content:flex-end; }
+  .leave-actions, .leave-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .leave-row { justify-content:space-between; font-size:14px; padding:12px 0; border-top:1px solid var(--border); }
+  .leave-row .leave-meta { margin:4px 0 0; }
+  .leave-date-chip { font-weight:600; color:#11645a; background:#e9f7f2; display:inline-block; padding:3px 8px; border-radius:6px; margin-left:6px; }
   .withdrawn-toggle { display:flex; align-items:center; gap:8px; padding:0; border:none; background:none; cursor:pointer; font-family:'Noto Sans KR',sans-serif; font-size:14px; font-weight:700; color:var(--navy); }
   .withdrawn-toggle .chev { display:inline-block; font-size:11px; color:var(--gold); transition:transform 0.15s; }
   .withdrawn-toggle.collapsed .chev { transform:rotate(-90deg); }
@@ -1076,6 +1086,34 @@
         <div id="student-list" style="overflow-x:auto"><p style="font-size:13px;color:var(--gray)">반을 선택하거나 이름으로 검색하세요.</p></div>
       </div>
     </div>
+    <div class="section-card" id="leave-card">
+      <div class="section-head">
+        <button type="button" class="withdrawn-toggle" id="leave-toggle" aria-expanded="true" aria-controls="leave-body" onclick="toggleLeaveCard()">
+          <span class="chev">▾</span><span id="leave-title">휴원생</span>
+        </button>
+        <button type="button" class="btn btn-light btn-sm" onclick="refreshLeaveCard()">새로고침</button>
+      </div>
+      <div class="section-body" id="leave-body">
+        <p style="font-size:13px;color:var(--gray);margin:0 0 12px;line-height:1.7">휴원 중에는 재원 명단에서 빠집니다. 복귀 예정일이 되면 한국시간 0시부터 기존 반으로 자동 복귀합니다.</p>
+        <div id="leave-list" aria-live="polite"></div>
+      </div>
+    </div>
+    <dialog id="leave-dialog" aria-labelledby="leave-heading">
+      <form onsubmit="event.preventDefault();saveLeaveDate()">
+        <h3 id="leave-heading"></h3>
+        <p id="leave-student"></p>
+        <div class="form-group">
+          <label for="leave-date">복귀 예정일 (한국시간)</label>
+          <input id="leave-date" type="date" aria-describedby="leave-help">
+        </div>
+        <p id="leave-help">반과 성적, 상담 기록, PIN은 유지됩니다. 복귀일을 비워 두면 직접 복귀시킬 때까지 휴원 상태가 유지됩니다.</p>
+        <div id="leave-error" role="alert"></div>
+        <div class="leave-actions">
+          <button type="button" class="btn btn-light btn-sm" onclick="document.getElementById('leave-dialog').close()">취소</button>
+          <button id="leave-save" type="submit" class="btn btn-primary btn-sm">휴원 처리</button>
+        </div>
+      </form>
+    </dialog>
     <!-- 퇴원생: 학생 목록에서 빠진 퇴원생을 따로 모아 본다. 평소엔 접어 두고 펼칠 때만 불러온다. -->
     <div class="section-card" id="withdrawn-card">
       <div class="section-head">
@@ -2070,7 +2108,7 @@ function switchTab(tabId) {
   if (tabId === 'tab-homework') hwOnTabOpen();
   if (tabId === 'tab-leveltest') { const f = document.getElementById('lt-frame'); if (!f.src) f.src = f.dataset.src; }
   if (tabId === 'tab-clinic-schedule') loadClinicSchedule(false);
-  if (tabId === 'tab-student') { refreshWithdrawnCard(); refreshProspectCard(); }
+  if (tabId === 'tab-student') { refreshLeaveCard(); refreshWithdrawnCard(); refreshProspectCard(); }
   // 온라인 클리닉: 열 때 불러오고, 떠나면 진행판 3초 갱신을 멈춘다
   if (tabId === 'tab-online-clinic') ocOnTabOpen(); else ocStopPolling();
   if (tabId === 'tab-attendance') loadAttendanceTab();
@@ -14878,7 +14916,7 @@ function renderStudentInfo() {
   const sub = [st.phone ? `학부모 ${escapeHtml(st.phone)}` : '학부모 번호 없음', st.student_phone ? `학생 ${escapeHtml(st.student_phone)}` : '학생 번호 없음', st.pin ? `PIN ${escapeHtml(st.pin)}` : ''].filter(Boolean).join(' · ');
   document.getElementById('si-body').innerHTML =
     `<div class="si-card"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">`
-    + `<div><div class="si-name">${escapeHtml(st.name)}<small>${escapeHtml(cls || '반 없음')}</small> <span class="badge ${st.is_active === false ? 'badge-inactive' : 'badge-active'}" style="vertical-align:middle">${st.is_active === false ? '퇴원' : '재원'}</span></div>`
+    + `<div><div class="si-name">${escapeHtml(st.name)}<small>${escapeHtml(cls || '반 없음')}</small> <span class="badge ${st.is_active === false ? 'badge-inactive' : 'badge-active'}" style="vertical-align:middle">${st.leave_started_on ? '휴원' : st.is_active === false ? '퇴원' : '재원'}</span></div>`
     + `<div class="si-subline">${sub} <span style="color:var(--gray)">· PIN·연락처는 학생 목록에서 고칩니다</span></div></div>`
     + `<div class="si-name-edit"><div><label>이름 수정</label><input type="text" id="si-name-inp" value="${escapeHtml(st.name)}" onkeydown="if(event.key==='Enter')saveStudentInfoName()"></div>`
     + `<button class="btn btn-light btn-sm" onclick="saveStudentInfoName()">이름 저장</button></div></div>`
@@ -14893,7 +14931,7 @@ function renderStudentInfo() {
     +   `<div class="si-card"><h4 class="si-h">모의고사</h4><div id="si-mocks">${_si.mocks ? '' : failed}</div></div>`
     +   `<div class="si-card"><h4 class="si-h">온라인 재시험 <small>온라인 클리닉 탭 기록 · 읽기만</small></h4><div id="si-online"></div></div>`
     +   `<div class="si-card"><h4 class="si-h">상담 기록${_si.counsel ? ' <button class="btn btn-gold btn-sm" onclick="editSiNote(\'new\')">＋ 상담 기록 추가</button>' : ''}</h4><div id="si-counsel">${_si.counsel ? '' : failed}</div></div>`
-    +   `<div class="si-card"><h4 class="si-h">반 이동 · 퇴원 기록 <small>2026-09 이후 변경 이력</small></h4><div id="si-moves">${_si.history ? '' : failed}</div></div>`
+    +   `<div class="si-card"><h4 class="si-h">반 이동 · 휴원 · 퇴원 기록 <small>2026-09 이후 변경 이력</small></h4><div id="si-moves">${_si.history ? '' : failed}</div></div>`
     + `</div></div>`;
   if (_si.weeks) { renderSiWeeks(); renderSiAttendance(); }
   if (_si.grades) renderSiGrades();
@@ -15255,12 +15293,16 @@ function renderSiMoves() {
     const at = siDate(h.changed_at);
     if (h.op !== 'UPDATE') return;
     if (o.class_id !== n.class_id) lines.push(`${at} 반 이동: ${escapeHtml(siClassName(o.class_id) || String(o.class_id ?? '-'))} → ${escapeHtml(siClassName(n.class_id) || String(n.class_id ?? '-'))}`);
-    if (o.is_active !== n.is_active) lines.push(`${at} ${n.is_active === false ? '<span style="color:var(--red)">퇴원 처리</span>' : '<span style="color:var(--green)">복귀</span>'}`);
+    if (n.leave_started_on && (!o.leave_started_on || o.leave_return_on !== n.leave_return_on)) {
+      lines.push(`${at} ${o.leave_started_on ? '복귀 일정 변경' : '휴원 시작 ' + escapeHtml(n.leave_started_on)} · ${n.leave_return_on ? escapeHtml(n.leave_return_on) + ' 복귀 예정' : '복귀일 미정'}`);
+    } else if (o.leave_started_on && !n.leave_started_on) {
+      lines.push(`${at} ${n.is_active ? '휴원 후 복귀' : '휴원 → 퇴원 전환'}`);
+    } else if (o.is_active !== n.is_active) lines.push(`${at} ${n.is_active === false ? '<span style="color:var(--red)">퇴원 처리</span>' : '<span style="color:var(--green)">복귀</span>'}`);
     if (o.name !== n.name) lines.push(`${at} 이름 변경: ${escapeHtml(o.name || '')} → ${escapeHtml(n.name || '')}`);
   });
   box.innerHTML = lines.length
     ? `<ul style="margin:0;padding-left:18px;font-size:12.5px;line-height:1.9;color:var(--navy)">${lines.map(l => `<li>${l}</li>`).join('')}</ul>`
-    : '<p class="si-muted" style="font-size:12.5px;margin:0">반 이동·퇴원 기록이 없습니다.</p>';
+    : '<p class="si-muted" style="font-size:12.5px;margin:0">반 이동·휴원·퇴원 기록이 없습니다.</p>';
 }
 
 // ── 온라인 재시험 (학생 상세 화면, 2026-12) — 읽기만. 고치기·채점·오답 정리 확인은 온라인 클리닉 탭에서 ──
@@ -15606,7 +15648,7 @@ async function enrollProspect() {
   cur.busy = true;
   status.textContent = '';
   // 이미 '학생 추가'로 등록한 학생을 두 번 만들지 않게
-  const same = await apiReqRetry(`students?name=eq.${encodeURIComponent(name)}&select=id,class_id,is_active,phone,student_phone`);
+  const same = await apiReqRetry(`students?name=eq.${encodeURIComponent(name)}&select=id,class_id,is_active,leave_started_on,phone,student_phone`);
   cur.busy = false;
   if (_pr !== cur) return;
   if (!same.ok || !Array.isArray(same.data)) { status.textContent = `❌ 같은 이름이 있는지 확인하지 못했어요. ${prFailMsg(same)}`; return; }
@@ -15620,11 +15662,12 @@ async function enrollProspect() {
         (pupil && s.student_phone && pinDigits(s.student_phone) !== pupil)) {
       status.textContent = '기존 기록과 연락처가 엇갈립니다. 학생·학부모 번호를 확인해 주세요.'; return;
     }
+    if (s.leave_started_on) { status.textContent = '휴원 중인 학생입니다. 휴원생 목록에서 복귀한 뒤 기존 학생과 연결해 주세요.'; return; }
     if (s.is_active !== false) { status.textContent = '이미 재원 중입니다. 기존 학생과 연결을 선택해 주세요.'; return; }
     if (!confirm(`${name} 학생은 ${siClassName(s.class_id) || '기존 반'} 퇴원 기록과 이름·연락처가 같습니다.\n${siClassName(classId)}(으)로 복귀할까요? 기존 성적과 상담 기록, 예비 학생 PIN을 유지합니다.`)) return;
     body.p_student_id = s.id;
   } else {
-    const dup = same.data.map(s => `${siClassName(s.class_id) || '반 없음'}${s.is_active === false ? '(퇴원)' : ''}`).join(', ');
+    const dup = same.data.map(s => `${siClassName(s.class_id) || '반 없음'}${s.leave_started_on ? '(휴원)' : s.is_active === false ? '(퇴원)' : ''}`).join(', ');
     if (!confirm(dup ? `같은 이름의 학생이 있습니다(${dup}). 연락처가 다른 별개의 학생으로 새로 등록할까요?`
       : `${name} 학생을 ${siClassName(classId)}에 등록할까요? 상담 기록도 이어집니다.`)) return;
   }
@@ -15635,12 +15678,12 @@ async function searchProspectLink() {
   const cur = _pr, q = document.getElementById('pe-search').value.trim(), box = document.getElementById('pe-result');
   if (!cur || !q) return;
   box.innerHTML = '<div class="mini-loading"><span class="spinner-sm"></span>찾는 중...</div>';
-  const r = await apiReqRetry(`students?name=ilike.*${encodeURIComponent(q)}*&order=name.asc&limit=30&select=id,name,class_id,is_active,phone`);
+  const r = await apiReqRetry(`students?name=ilike.*${encodeURIComponent(q)}*&order=name.asc&limit=30&select=id,name,class_id,is_active,leave_started_on,phone`);
   if (_pr !== cur || !box.isConnected || document.getElementById('pe-search').value.trim() !== q) return;
   if (!r.ok || !Array.isArray(r.data)) { box.innerHTML = `<p style="font-size:12px;color:var(--red)">❌ 찾지 못했어요. ${escapeHtml(prFailMsg(r))}</p>`; return; }
   cur.found = r.data;
   box.innerHTML = r.data.length ? r.data.map(s => `<div style="display:flex;gap:10px;align-items:center;padding:5px 0;font-size:12.5px;color:var(--navy)"><button class="btn btn-gold btn-sm" onclick="linkProspect(${s.id})">연결</button>`
-      + `<span><strong>${escapeHtml(s.name)}</strong> · ${escapeHtml(siClassName(s.class_id) || '반 없음')}${s.is_active === false ? ' · 퇴원' : ''}${s.phone ? ` · 학부모 ${escapeHtml(s.phone)}` : ''}</span></div>`).join('')
+      + `<span><strong>${escapeHtml(s.name)}</strong> · ${escapeHtml(siClassName(s.class_id) || '반 없음')}${s.leave_started_on ? ' · 휴원' : s.is_active === false ? ' · 퇴원' : ''}${s.phone ? ` · 학부모 ${escapeHtml(s.phone)}` : ''}</span></div>`).join('')
     : '<p style="font-size:12px;color:var(--gray);margin:0">같은 이름의 학생이 없습니다.</p>';
 }
 
@@ -15648,6 +15691,7 @@ async function linkProspect(studentId) {
   if (!_pr?.row || _pr.busy) return;
   const cur = _pr, s = (cur.found || []).find(x => x.id === studentId);
   if (!s) return;
+  if (s.leave_started_on) { showToast('휴원생 목록에서 먼저 복귀해 주세요.'); return; }
   if (s.is_active === false) { showToast('퇴원생은 등록하기에서 반을 선택해 복귀해 주세요.'); return; }
   if (!confirm(`예비 학생 ${cur.row.name}의 상담 기록을\n${s.name} 학생(${siClassName(s.class_id) || '반 없음'}${s.phone ? `, 학부모 ${s.phone}` : ''})에게 이어 붙일까요?\n\n연결한 뒤에는 이 화면에서 되돌릴 수 없어요. 같은 학생이 맞는지 확인해 주세요.`)) return;
   await runProspectEnroll(cur, { p_prospect_id: cur.row.id, p_student_id: s.id });
@@ -15677,6 +15721,118 @@ async function runProspectEnroll(cur, body) {
   openStudentInfo(d.student_id);
 }
 
+// ── 휴원생 · 기존 반 유지 및 예약 복귀 ──
+let leaveRows = [], leaveEditing = null, leaveVersion = 0, leaveSaving = false;
+const leaveEl = key => document.getElementById('leave-' + key);
+const leaveDay = (offset=0) => new Date(Date.now() + 32400000 + offset*86400000).toISOString().slice(0,10);
+function toggleLeaveCard(open) {
+  const show = open ?? leaveEl('body').hidden;
+  leaveEl('body').hidden = !show;
+  leaveEl('toggle').setAttribute('aria-expanded', String(show));
+  leaveEl('toggle').classList.toggle('collapsed', !show);
+}
+function openLeaveCard() {
+  toggleLeaveCard(true);
+  refreshLeaveCard();
+  leaveEl('card').scrollIntoView({behavior:'smooth', block:'start'});
+}
+function leaveHint(all) {
+  const rows = all.filter(s => s.is_active === false && s.leave_started_on);
+  if (!rows.length) return '';
+  return `<p style="font-size:13px;margin-top:10px">휴원 ${rows.length}명 · ${rows.map(s => escapeHtml(s.name) + ' (' + escapeHtml(s.leave_return_on || '복귀일 미정') + ')').join(', ')} <a href="#" onclick="openLeaveCard();return false">휴원 일정 관리</a></p>`;
+}
+async function refreshLeaveCard() {
+  const version = ++leaveVersion;
+  try {
+    const rows = await api('students?is_active=eq.false&leave_started_on=not.is.null&order=leave_return_on.asc.nullslast,name.asc&select=id,name,class_id,leave_started_on,leave_return_on');
+    if (version !== leaveVersion) return;
+    if (!Array.isArray(rows)) throw new Error('not_loaded');
+    leaveRows = rows;
+    leaveEl('title').textContent = `휴원생 ${rows.length}명`;
+    leaveEl('list').innerHTML = rows.map(s => `
+      <div class="leave-row">
+        <div>
+          <strong>${escapeHtml(s.name)}</strong> · ${escapeHtml(siClassName(s.class_id) || '반 없음')}
+          <span class="leave-date-chip">${s.leave_return_on ? escapeHtml(s.leave_return_on) + ' 복귀 예정' : '복귀일 미정'}</span>
+          <p class="leave-meta">${escapeHtml(s.leave_started_on)} 휴원 시작</p>
+          ${s.leave_return_on && s.leave_return_on <= leaveDay() ? '<span class="leave-delay">복귀일 도래 · 새로고침 후에도 남아 있으면 즉시 복귀로 확인하세요.</span>' : ''}
+        </div>
+        <div class="leave-actions">
+          <button class="btn btn-light btn-sm" onclick="editLeave(${s.id},true)">일정 변경</button>
+          <button class="btn btn-primary btn-sm" onclick="finishLeave(${s.id},true)">즉시 복귀</button>
+          <button class="btn btn-danger btn-sm" onclick="finishLeave(${s.id},false)">퇴원 전환</button>
+        </div>
+      </div>`).join('') || '<p class="leave-meta">휴원 중인 학생이 없습니다.</p>';
+  } catch (e) {
+    if (version !== leaveVersion) return;
+    leaveEl('title').textContent = '휴원생';
+    leaveEl('list').textContent = '휴원생 목록을 불러오지 못했습니다. 새로고침해 주세요.';
+  }
+}
+async function editLeave(id, editing=false) {
+  if (leaveSaving) return;
+  let s = leaveRows.find(row => row.id === id);
+  if (!editing) {
+    try {
+      const rows = await api(`students?id=eq.${id}&is_active=eq.true&select=id,name,class_id`);
+      s = Array.isArray(rows) && rows[0];
+    } catch { return showToast('학생 정보를 확인할 수 없습니다. 다시 시도해 주세요.'); }
+  }
+  if (!s) { refreshStudentList(); refreshLeaveCard(); return showToast('학생 상태가 변경되었습니다. 목록을 다시 확인해 주세요.'); }
+  if (leaveEl('dialog').open) return;
+  leaveEditing = s;
+  leaveEl('heading').textContent = editing ? '복귀 일정 변경' : '휴원 처리';
+  leaveEl('student').textContent = `${s.name} · ${siClassName(s.class_id) || '반 없음'}`;
+  leaveEl('date').min = leaveDay(1);
+  leaveEl('date').value = s.leave_return_on || '';
+  leaveEl('error').textContent = '';
+  leaveEl('save').textContent = editing ? '일정 저장' : '휴원 처리';
+  leaveEl('dialog').showModal();
+}
+async function saveLeaveDate() {
+  const s = leaveEditing, date = leaveEl('date').value || null;
+  if (!s || leaveSaving) return;
+  if (date && (date <= leaveDay() || date <= (s.leave_started_on || ''))) {
+    leaveEl('error').textContent = '오늘과 휴원 시작일 이후의 날짜를 선택해 주세요.';
+    return;
+  }
+  const change = s.leave_started_on ? {leave_return_on:date}
+    : {is_active:false, leave_started_on:leaveDay(), leave_return_on:date};
+  await writeLeave(s, change, date ? `${s.name} · ${date} 복귀 예정으로 저장했습니다.` : `${s.name} · 복귀일 미정으로 저장했습니다.`, true);
+}
+function finishLeave(id, resume) {
+  const s = leaveRows.find(row => row.id === id);
+  if (!s || leaveSaving) return;
+  const action = resume ? `${siClassName(s.class_id) || '기존 반'}에 지금 복귀시킬까요?` : '퇴원 처리할까요? 자동 복귀가 취소되며 기존 기록은 보존됩니다.';
+  if (confirm(`${s.name} 학생을 ${action}`)) return writeLeave(s, {is_active:resume,leave_started_on:null,leave_return_on:null}, resume ? '재원생으로 복귀했습니다.' : '퇴원생으로 변경했습니다.');
+}
+async function writeLeave(s, change, message, modal=false) {
+  if (leaveSaving) return;
+  leaveSaving = true;
+  leaveEl('save').disabled = true;
+  const filter = v => v == null ? 'is.null' : 'eq.' + v;
+  const guard = `id=eq.${s.id}&class_id=${filter(s.class_id)}&is_active=eq.${!s.leave_started_on}&leave_started_on=${filter(s.leave_started_on)}&leave_return_on=${filter(s.leave_return_on)}`;
+  try {
+    const res = await apiReq(`students?${guard}&select=id`, 'PATCH', change, 'return=representation');
+    if (!res.ok) throw new Error(res.status === 409 ? '동일한 이름과 PIN의 재원생이 있습니다. 학생 정보를 확인해 주세요.' : '저장하지 못했습니다. 복귀 날짜와 학생 상태를 확인해 주세요.');
+    if (modal) leaveEl('dialog').close();
+    clearAdminCaches();
+    refreshStudentList();
+    refreshWithdrawnCard();
+    refreshLeaveCard();
+    if (!Array.isArray(res.data) || res.data[0]?.id !== s.id) return showToast('상태가 변경되어 저장을 확인하지 못했습니다. 새로고침된 명단을 확인해 주세요.',4500);
+    if (change.leave_started_on) toggleLeaveCard(true);
+    showToast(message);
+  } catch (e) {
+    const msg = e instanceof TypeError ? '통신 오류가 발생했습니다. 새로고침 후 저장 여부를 확인해 주세요.' : e.message;
+    if (modal && leaveEl('dialog').open) leaveEl('error').textContent = msg;
+    else showToast(msg,4500);
+  } finally {
+    leaveSaving = false;
+    leaveEl('save').disabled = false;
+  }
+}
+
 // ── 퇴원생 (학생 관리 탭 맨 아래 접이식 카드) ─────────────────
 // 2026-11: 처음엔 별도 탭이었으나 탭이 너무 많아 학생 관리 아래로 합쳤다.
 let _withdrawn = [];   // 퇴원생 + left_at(변경 이력에서 찾은 퇴원 시각, 2026-09 이전 퇴원은 null)
@@ -15699,7 +15855,7 @@ function toggleWithdrawnCard(open) {
 async function refreshWithdrawnCard() {
   if (isWithdrawnOpen()) { loadWithdrawnStudents(); return; }
   try {
-    const rows = await api('students?is_active=eq.false&select=id');
+    const rows = await api('students?is_active=eq.false&leave_started_on=is.null&select=id');
     if (Array.isArray(rows)) document.getElementById('withdrawn-title').textContent = `퇴원생 ${rows.length}명`;
   } catch (e) { if (e && e.message === 'unauthorized') throw e; }
 }
@@ -15712,14 +15868,14 @@ async function loadWithdrawnStudents() {
   if (classes.some(c => String(c.id) === prevClass)) sel.value = prevClass;
   box.innerHTML = '<div class="mini-loading"><span class="spinner-sm"></span>불러오는 중...</div>';
   try {
-    const students = await api('students?is_active=eq.false&order=name.asc&select=*');
+    const students = await api('students?is_active=eq.false&leave_started_on=is.null&order=name.asc&select=*');
     if (!Array.isArray(students)) throw new Error('not_loaded');
     const leftAt = {};
     if (students.length) {
       // 퇴원 시각은 변경 이력(data_history)의 '재원→퇴원' 기록에서 찾는다. 못 읽어도 목록은 보여준다.
       try {
         const hist = await api(`data_history?table_name=eq.students&op=eq.UPDATE&row_id=in.(${students.map(s => s.id).join(',')})`
-          + `&old_row->>is_active=eq.true&new_row->>is_active=eq.false&order=changed_at.desc&select=row_id,changed_at`);
+          + `&new_row->>is_active=eq.false&new_row->>leave_started_on=is.null&or=(old_row->>is_active.eq.true,old_row->>leave_started_on.not.is.null)&order=changed_at.desc&select=row_id,changed_at`);
         if (Array.isArray(hist)) hist.forEach(h => { if (!leftAt[h.row_id]) leftAt[h.row_id] = h.changed_at; });
       } catch (e) {}
     }
@@ -15775,7 +15931,8 @@ async function restoreWithdrawn(id) {
   if (!s) return;
   const cname = classes.find(c => c.id === s.class_id)?.name || '원래 반';
   if (!confirm(`${s.name} 학생을 ${cname}으로 복귀할까요?\n학생 목록·점수 입력·문자 발송에 다시 나타납니다.`)) return;
-  const res = await apiRaw(`students?id=eq.${id}`, 'PATCH', { is_active: true });
+  const res = await apiReq(`students?id=eq.${id}&is_active=eq.false&leave_started_on=is.null&select=id`, 'PATCH', { is_active: true }, 'return=representation');
+  if (res.ok && res.data?.[0]?.id !== id) { refreshStudentList(); refreshLeaveCard(); refreshWithdrawnCard(); showToast('상태가 변경되었습니다. 명단을 다시 확인해 주세요.'); return; }
   if (!res.ok) { showToast(`❌ 복귀 처리에 실패했어요. (${res.status})`, 4000); return; }
   clearAdminCaches();
   showToast(`✅ ${s.name} 학생이 ${cname}으로 복귀했어요.`);
@@ -15863,7 +16020,7 @@ function renderStudentTable(students, showClass) {
       <td><textarea oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px'" onblur="updateStudentNote(${s.id}, this.value)" style="padding:8px 10px;border:1.5px solid var(--border);border-radius:6px;font-size:12px;font-family:'Noto Sans KR',sans-serif;width:160px;outline:none;resize:none;overflow:hidden;min-height:36px;line-height:1.5;vertical-align:middle">${s.note || ''}</textarea></td>
       <td style="white-space:nowrap">
         <div style="display:flex;gap:6px">
-          ${s.is_active ? `<button class="btn btn-danger btn-sm" onclick="toggleStudent(${s.id}, false)">퇴원</button>` : `<button class="btn btn-sm" style="background:var(--green-light);color:var(--green);border:1px solid #b7efd1" onclick="toggleStudent(${s.id}, true)">복귀</button>`}
+          ${s.is_active ? `<button class="btn btn-light btn-sm" onclick="editLeave(${s.id})">휴원</button><button class="btn btn-danger btn-sm" onclick="toggleStudent(${s.id}, false)">퇴원</button>` : `<button class="btn btn-sm" style="background:var(--green-light);color:var(--green);border:1px solid #b7efd1" onclick="toggleStudent(${s.id}, true)">복귀</button>`}
           <button class="btn btn-sm" style="background:#eff6ff;color:#1e40af;border:1px solid #bfdbfe" onclick="showMoveStudent(${s.id},'${s.name}',${s.class_id})">반 이동</button>
           <button class="btn btn-danger btn-sm" onclick="deleteStudent(${s.id},'${s.name}')">삭제</button>
         </div>
@@ -15881,7 +16038,7 @@ async function loadStudentList() {
   const all = await api(`students?class_id=eq.${classId}&order=name.asc&select=*`) || [];
   // 퇴원생은 이 목록에서 빼고 '퇴원생' 탭에서 따로 본다 (2026-11 요청)
   const students = all.filter(s => s.is_active !== false);
-  const hint = withdrawnHint(all.length - students.length, '이 반');
+  const hint = leaveHint(all) + withdrawnHint(all.filter(s => s.is_active === false && !s.leave_started_on).length, '이 반');
   if (!students.length) { container.innerHTML = '<p style="font-size:13px;color:var(--gray)">등록된 재원생이 없습니다.</p>' + hint; return; }
   container.innerHTML = renderStudentTable(students, false) + hint;
   initNoteHeights();
@@ -15914,8 +16071,8 @@ async function searchStudents() {
     container.innerHTML = '<div class="mini-loading"><span class="spinner-sm"></span>검색 중...</div>';
     const all = await api(`students?name=ilike.*${encodeURIComponent(q)}*&order=name.asc&select=*`) || [];
     const students = all.filter(s => s.is_active !== false);
-    const hint = withdrawnHint(all.length - students.length, '검색된');
-    if (!students.length) { container.innerHTML = '<p style="font-size:13px;color:var(--gray)">검색 결과가 없습니다.</p>' + hint; return; }
+    const hint = leaveHint(all) + withdrawnHint(all.filter(s => s.is_active === false && !s.leave_started_on).length, '검색된');
+    if (!students.length) { container.innerHTML = '<p style="font-size:13px;color:var(--gray)">검색된 재원생이 없습니다.</p>' + hint; return; }
     container.innerHTML = renderStudentTable(students, true) + hint;
     initNoteHeights();
   }, 300);
@@ -15953,7 +16110,8 @@ async function saveStudentContact(id, key, field) {
 
 async function toggleStudent(id, active) {
   if (!active && !confirm('퇴원 처리할까요?\n학생 목록에서 사라지고 맨 아래 [퇴원생] 목록으로 옮겨집니다.\n점수 기록은 그대로 남고, 언제든 복귀할 수 있습니다.')) return;
-  const res = await apiRaw(`students?id=eq.${id}`, 'PATCH', { is_active: active });
+  const res = await apiReq(`students?id=eq.${id}&is_active=eq.${!active}&leave_started_on=is.null&select=id`, 'PATCH', { is_active: active }, 'return=representation');
+  if (res.ok && res.data?.[0]?.id !== id) { refreshStudentList(); refreshLeaveCard(); refreshWithdrawnCard(); showToast('상태가 변경되었습니다. 명단을 다시 확인해 주세요.'); return; }
   if (!res.ok) { showToast(`❌ ${active ? '복귀' : '퇴원'} 처리에 실패했어요. (${res.status})`, 4000); return; }
   clearAdminCaches();   // 점수 탭 명단 캐시에 퇴원생이 남지 않게
   showToast(active ? '✅ 복귀 처리됐어요.' : '퇴원 처리됐어요. 맨 아래 [퇴원생] 목록에서 볼 수 있어요.', 3500);
