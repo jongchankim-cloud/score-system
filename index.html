@@ -67,6 +67,14 @@
         opacity: 0.6;
         cursor: default;
       }
+      #winter-clinic[hidden] { display:none }
+      #winter-clinic .wc-guide { font-size:14px; line-height:1.65; color:var(--navy); word-break:keep-all }
+      #winter-clinic .wc-date { margin:15px 0 7px; font-size:14px; font-weight:700; color:var(--navy) }
+      #winter-clinic .wc-grid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:6px }
+      #winter-clinic [data-slot] { min-height:44px; padding:6px 1px; border:1px solid var(--border); border-radius:9px; background:white; color:var(--navy); font-weight:600; font-family:inherit; font-size:14px; cursor:pointer }
+      #winter-clinic .wc-other { margin-top:14px; width:100% }
+      #winter-clinic [aria-pressed="true"] { background:#11695f; color:white; border-color:#11695f; font-weight:700 }
+      @media(max-width:380px) { #winter-clinic [data-slot] {font-size:12px} }
       /* 클리닉 신청 (2026-11) */
       .cb-current {
         background: var(--accent-light);
@@ -903,6 +911,11 @@
           <div class="student-class" id="result-class"></div>
         </div>
 
+        <div class="card" id="winter-clinic" hidden>
+          <div class="card-header"><h2>1/9·10 클리닉 / 보강 신청</h2></div>
+          <div class="card-body" id="winter-body" aria-live="polite"></div>
+        </div>
+
         <!-- 낼 과제가 있을 때만 (2026-12-26) -->
         <button type="button" class="hm-banner" id="hm-banner" style="display: none" onclick="switchTab('homework')"></button>
 
@@ -982,6 +995,10 @@
       // 예전 버전이 저장해 둔 PIN 평문 정보를 지운다
       try { localStorage.removeItem("vocab_auth"); } catch (e) {}
 
+      if (location.hash === "#clinic" && Date.now() < Date.parse("2027-01-10T20:00:00+09:00")) {
+        document.querySelector("#login-section h2").textContent = "1/9·10 클리닉 / 보강 신청";
+        document.querySelector("#login-section .btn-primary").textContent = "로그인하고 신청하기";
+      }
       let currentStudent = null;
       let currentWeeks = [];
       let allScores = [];
@@ -1240,6 +1257,7 @@
         }
 
         renderPeriodSelector();
+        loadWinterClinic();
         loadClinicBooking();
         hmStop();
         hmFetch(); // 과제 — 있으면 탭과 안내 줄이 나타난다
@@ -1253,6 +1271,81 @@
       let clinicState = null;
       let clinicBusy = false;
       let clinicPick = { date: "", hour: "", minute: "" };   // 고르는 중인 날짜·시·분 — 고르기만 해서는 아무것도 저장되지 않는다
+
+      // 첫 주 보강은 시험 주차·자동 면제와 별개로 운영한다.
+      let winterRequestId = 0;
+      const winterDates = { "2027-01-09":"1/9(토)", "2027-01-10":"1/10(일)" };
+      function winterLabel(slot) {
+        if (slot === "contact") return "주말 참석 불가 · 개별 조율 요청";
+        const [date,time] = slot.split("T");
+        return winterDates[date] + " " + time;
+      }
+      async function loadWinterClinic(change = null) {
+        const card = document.getElementById("winter-clinic");
+        const box = document.getElementById("winter-body");
+        const id = ++winterRequestId;
+        const student = currentStudent;
+        if (![16,17].includes(Number(student?.class_id)) || (!change && Date.now() >= Date.parse("2027-01-10T22:00:00+09:00"))) {
+          card.hidden = true;
+          return;
+        }
+        card.hidden = false;
+        box.textContent = change ? "신청 내역을 저장하고 있어요…" : "신청 내역을 확인하고 있어요…";
+        try {
+          const res = await fetch("/api/winter-clinic", change
+            ? {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(change)}
+            : {cache:"no-store"});
+          const state = await res.json();
+          if (id !== winterRequestId || student !== currentStudent) return;
+          if (!res.ok || state.sid !== Number(student.id)) throw new Error(state.message || "신청 내역을 확인할 수 없어요. 다시 조회해 주세요.");
+          const booked = state.choice;
+          const label = booked ? winterLabel(booked) : "";
+          const days = Object.entries(winterDates).map(([day,name]) => {
+            const times = state.available.filter(s => s.startsWith(day + "T"));
+            if (!times.length) return "";
+            return '<div class="wc-date">' + name + '</div><div class="wc-grid">' +
+              times.map(s => '<button type="button" data-slot="' + escapeHtml(s) + '" aria-label="' + escapeHtml(winterLabel(s)) + '" aria-pressed="false">' + escapeHtml(s.slice(11)) + '</button>').join("") + '</div>';
+          }).join("");
+          box.innerHTML = (booked ? '<div class="cb-current">' + (booked === "contact" ? "요청 접수" : "신청 완료") + '<br><b>' + escapeHtml(label) + '</b></div>' :
+            (change ? '<div class="cb-msg ok">신청을 취소했어요.</div>' : "")) +
+            (state.locked ? '<div class="cb-label">신청·변경 시간이 지났어요. 선생님께 문의해 주세요.</div>' :
+            '<div class="wc-guide">첫 주 결석 학생은 주말 중 하루, 등원할 시간 하나를 골라 주세요. <b>정원 제한은 없어요.</b></div>' +
+            '<div class="cb-note">수업 영상을 미리 보고 교재를 가져오세요. 22시에 끝나므로 3시간이 필요하면 19시까지 등원해 주세요.</div>' +
+            days +
+            '<button type="button" data-slot="contact" aria-pressed="false" class="wc-other">주말에 못 가요 · 개별 조율 요청</button>' +
+            '<button type="button" class="cb-submit" disabled></button>' +
+            (booked ? '<button type="button" class="cb-cancel">신청 취소</button>' : "") +
+            '<div class="cb-note">신청 즉시 반영되며 시작 전까지 변경·취소할 수 있어요. 별도 자동 문자는 발송되지 않아요.</div>');
+          if (state.locked) return;
+          const buttons = box.querySelectorAll("[data-slot]");
+          const submit = box.querySelector(".cb-submit");
+          let pick;
+          function select(slot) {
+            pick = slot;
+            buttons.forEach(b => b.setAttribute("aria-pressed",String(b.dataset.slot === pick)));
+            submit.disabled = !pick || pick === booked;
+            submit.textContent = !pick ? "등원 시간을 선택해 주세요" : pick === booked ? "이미 접수된 선택이에요" :
+              pick === "contact" ? "개별 조율 요청하기" : winterLabel(pick) + (booked ? "로 변경하기" : " 신청하기");
+          }
+          select(booked);
+          buttons.forEach(b => b.onclick = () => select(b.dataset.slot));
+          function save(choice) {
+            if (id !== winterRequestId || choice === booked) return;
+            loadWinterClinic({choice,version:state.version,sid:state.sid});
+          }
+          submit.onclick = () => {
+            if (pick && (!booked || confirm(label + " 신청을 " + winterLabel(pick) + "로 변경할까요?"))) save(pick);
+          };
+          if (booked) box.querySelector(".cb-cancel").onclick = () => {
+            if (confirm(label + " 신청을 취소할까요?")) save("");
+          };
+        } catch (err) {
+          if (id !== winterRequestId || student !== currentStudent) return;
+          box.innerHTML = '<div class="cb-msg err"></div><button type="button" class="cb-submit">신청 내역 다시 조회</button>';
+          box.firstElementChild.textContent = err.message && /[가-힣]/.test(err.message) ? err.message : "연결이 원활하지 않아요. 다시 조회해 주세요.";
+          box.lastElementChild.onclick = () => loadWinterClinic();
+        }
+      }
 
       async function loadClinicBooking() {
         const card = document.getElementById("clinic-book-card");
@@ -1272,7 +1365,8 @@
         const card = document.getElementById("clinic-book-card");
         const body = document.getElementById("clinic-book-body");
         const s = clinicState;
-        const offlineOK = !!(s && s.enabled);
+        const winterOnly = !document.getElementById("winter-clinic").hidden && !s?.week;
+        const offlineOK = !!(s && s.enabled && !winterOnly);
         // 온라인 클리닉(2026-12): 재시험 서버 상태가 있으면 카드 위에 오프라인 / 온라인 고르기를 붙인다.
         // null이면(서버 없음 · 온라인 신청 꺼짐 · 이번 주 없음 · 클리닉 필요 없음) 지금 카드 그대로.
         const oc = s && s.exempt ? null : ocCardParts(offlineOK);
@@ -4243,6 +4337,9 @@
         document.getElementById("mock-score-section").style.display = "none";
         document.getElementById("mock-score-section").innerHTML = "";
         document.getElementById("clinic-book-card").style.display = "none";
+        ++winterRequestId;
+        document.getElementById("winter-clinic").hidden = true;
+        document.getElementById("winter-body").replaceChildren();
         clinicState = null;
         hmStop();
         rtStop(); // 재시험 탭 폴링·시계·자동 저장을 멈추고 비운다 (온라인 클리닉, 2026-12)
